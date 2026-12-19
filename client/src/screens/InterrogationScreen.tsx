@@ -13,7 +13,7 @@
 
 import type { Dispatch } from 'react';
 import { CONFIG } from '../../../shared/config.js';
-import type { GameState } from '../../../shared/types.js';
+import type { AnalystStatementItem, GameState } from '../../../shared/types.js';
 import { EvidenceCardOverlay } from '../components/EvidenceCardOverlay.js';
 import { InspectorNotebook } from '../components/InspectorNotebook.js';
 import { InspectorSilhouette } from '../components/InspectorSilhouette.js';
@@ -27,22 +27,29 @@ import { logCall } from '../utils/logger.js';
 interface InterrogationScreenProps {
   state: GameState;
   dispatch: Dispatch<GameAction>;
+  /** Optional co-suspect prior statements prepended for Analyst & Inspector context. */
+  priorStatements?: AnalystStatementItem[];
 }
 
 /**
  * Renders the full-viewport dark amber-lit interrogation room.
  *
- * @param props - Active `GameState` and reducer `dispatch`.
+ * @param props - Active `GameState`, reducer `dispatch`, and optional `priorStatements`.
  * @returns Interrogation screen JSX.
  */
-export function InterrogationScreen({ state, dispatch }: InterrogationScreenProps) {
+export function InterrogationScreen({
+  state,
+  dispatch,
+  priorStatements,
+}: InterrogationScreenProps) {
   logCall('InterrogationScreen.render', {
     round: state.round,
     suspicion: state.suspicion,
     connectionStatus: state.connectionStatus,
+    priorStatementCount: priorStatements?.length ?? 0,
   });
 
-  const controller = useInterrogationController(state, dispatch);
+  const controller = useInterrogationController(state, dispatch, priorStatements);
 
   const pttDisabled =
     state.connectionStatus !== 'connected' ||

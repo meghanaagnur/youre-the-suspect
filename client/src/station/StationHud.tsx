@@ -12,34 +12,35 @@
  */
 
 import { CONFIG } from '../../../shared/config.js';
-import type { StationInteractable } from './stationLayout.js';
 import type { StationMachineState } from './stationStateMachine.js';
 import { logCall } from '../utils/logger.js';
 
 interface StationHudProps {
   machineState: StationMachineState;
-  nearby: StationInteractable | null;
+  nearbyPrompt: string | null;
+  unlockNotice: string | null;
   canLeaveRoom: boolean;
   showLeaveButton: boolean;
   onLeaveRoom: () => void;
 }
 
 /**
- * Renders contextual prompts, locked toast, leave button, and fade curtain.
+ * Renders contextual prompts, locked toast, unlock notice, leave button, and fade curtain.
  *
- * @param props - Station state, nearby interactable, leave availability, and handler.
+ * @param props - Station state, resolved prompt text, unlock notice, leave availability, and handler.
  * @returns Station HUD JSX.
  */
 export function StationHud({
   machineState,
-  nearby,
+  nearbyPrompt,
+  unlockNotice,
   canLeaveRoom,
   showLeaveButton,
   onLeaveRoom,
 }: StationHudProps) {
   logCall('StationHud.render', {
     mode: machineState.mode,
-    nearbyId: nearby?.id ?? null,
+    nearbyPrompt,
     fadeVisible: machineState.fadeVisible,
   });
 
@@ -48,8 +49,14 @@ export function StationHud({
       {machineState.mode === 'EXPLORING' && !machineState.isMapOpen && (
         <>
           <div className="station-controls-hint">
-            <span>WASD / ARROWS</span> Move &nbsp;·&nbsp; <span>E</span> Interact
+            <span>WASD / ARROWS</span> Move &nbsp;·&nbsp; <span>E</span> Interact &nbsp;·&nbsp; <span>R</span> Restart
           </div>
+
+          {unlockNotice && (
+            <div className="station-unlock-toast" role="status">
+              {unlockNotice}
+            </div>
+          )}
 
           {machineState.lockedMessage && (
             <div className="station-locked-toast" role="alert">
@@ -57,9 +64,9 @@ export function StationHud({
             </div>
           )}
 
-          {nearby && (
+          {nearbyPrompt && (
             <div className="station-prompt-pill" role="status">
-              {nearby.prompt}
+              {nearbyPrompt}
             </div>
           )}
         </>

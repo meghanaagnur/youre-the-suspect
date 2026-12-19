@@ -17,6 +17,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
 import {
+  distanceToDoor01,
   findNearestInteractable,
   resolvePlayerMovement,
   type StationInteractable,
@@ -34,6 +35,7 @@ interface PlayerControllerProps {
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
   onNearbyChange: (interactable: StationInteractable | null) => void;
+  onDoor01DistanceChange?: (distance: number) => void;
 }
 
 const _desiredCamPos = new THREE.Vector3();
@@ -60,6 +62,7 @@ export function PlayerController({
   keysRef,
   spawnRequest,
   onNearbyChange,
+  onDoor01DistanceChange,
 }: PlayerControllerProps) {
   const { camera } = useThree();
   const groupRef = useRef<THREE.Group | null>(null);
@@ -69,6 +72,7 @@ export function PlayerController({
   });
   const facingRef = useRef(Math.PI); // Facing north (-Z) toward hallway
   const lastNearbyIdRef = useRef<string | null>(null);
+  const lastDoor01DistRef = useRef<number>(-1);
   const initializedCamRef = useRef(false);
 
   // Teleport player when leaving interrogation back to hallway.
@@ -149,7 +153,7 @@ export function PlayerController({
     const clampedCamZ = Math.min(rawCamZ, 9.1);
     const inHallwayView = posRef.current.z < 1.5;
     const clampedCamX = inHallwayView
-      ? Math.max(-1.12, Math.min(1.12, rawCamX))
+      ? Math.max(-2.05, Math.min(2.05, rawCamX))
       : Math.max(-4.0, Math.min(4.0, rawCamX));
 
     _desiredCamPos.set(clampedCamX, CONFIG.STATION.CAMERA_HEIGHT, clampedCamZ);
@@ -180,6 +184,15 @@ export function PlayerController({
     if (nextId !== lastNearbyIdRef.current) {
       lastNearbyIdRef.current = nextId;
       onNearbyChange(nearby);
+    }
+
+    // Report quantized distance to Door 01 for smooth proximity eavesdrop subtitles.
+    if (onDoor01DistanceChange) {
+      const dist = Math.round(distanceToDoor01(posRef.current.x, posRef.current.z) * 10) / 10;
+      if (dist !== lastDoor01DistRef.current) {
+        lastDoor01DistRef.current = dist;
+        onDoor01DistanceChange(dist);
+      }
     }
   });
 

@@ -224,4 +224,28 @@ export const CONFIG = {
     FLOOR_COLOR: '#12141A',
     LIGHT_COLOR: '#F2B33D',
   },
+
+  /**
+   * Checkpoint 2 eavesdrop, knock, and dual-room door settings.
+   */
+  EAVESDROP: {
+    /** Distance from Door 01 (meters) inside which subtitles render at full opacity. */
+    FULL_OPACITY_DISTANCE: 2.5,
+    /** Distance from Door 01 (meters) at which subtitles fade completely out. */
+    FADE_OUT_DISTANCE: 4.0,
+    /** Team suspicion penalty added when the Inspector hears a knock at the door. */
+    KNOCK_SUSPICION_COST: 5,
+    /** Duration to show `*knock*` subtitle on screen (ms). */
+    KNOCK_FLASH_MS: 1200,
+    /** Duration to display the Inspector's reaction when knocking outside the window (ms). */
+    OUTSIDE_WINDOW_REACTION_MS: 2800,
+    /** Duration of Rohan NPC walking out of Room 01 toward the waiting area (ms). */
+    ROHAN_EXIT_DURATION_MS: 3200,
+    /** Duration to display the `"Your turn. Press [E] to enter."` unlock notice (ms). */
+    UNLOCK_NOTICE_MS: 5500,
+    /** World XZ center of Interrogation Room 01 door. */
+    DOOR_01_POSITION: { x: -1.3, z: -3.88 },
+    /** World XZ center of Interrogation Room 02 door. */
+    DOOR_02_POSITION: { x: 1.3, z: -3.88 },
+  },
 } as const;

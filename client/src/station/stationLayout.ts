@@ -15,7 +15,11 @@
 import { logCall } from '../utils/logger.js';
 
 /** Identifier for every interactive object inside the 3D station. */
-export type StationInteractableId = 'town-map' | 'evidence-door' | 'interrogation-door';
+export type StationInteractableId =
+  | 'town-map'
+  | 'evidence-door'
+  | 'interrogation-01-door'
+  | 'interrogation-door';
 
 /** Axis-aligned 2D rectangle on the XZ floor plane. */
 export interface FloorBounds {
@@ -41,10 +45,10 @@ export const WAITING_AREA_BOUNDS: FloorBounds = {
   maxZ: 9.6,
 };
 
-/** Short Hallway connecting Waiting Area to Interrogation Room. */
+/** Short Hallway connecting Waiting Area to Interrogation Rooms 01 and 02. */
 export const HALLWAY_BOUNDS: FloorBounds = {
-  minX: -1.6,
-  maxX: 1.6,
+  minX: -2.6,
+  maxX: 2.6,
   minZ: -4.0,
   maxZ: 2.0,
 };
@@ -76,16 +80,33 @@ export const STATION_INTERACTABLES: readonly StationInteractable[] = [
   {
     id: 'evidence-door',
     prompt: '[E] Evidence room (locked)',
-    x: -1.05,
-    z: -1.0,
+    x: -2.05,
+    z: -0.5,
+  },
+  {
+    id: 'interrogation-01-door',
+    prompt: '[E] Knock',
+    x: -1.3,
+    z: -3.2,
   },
   {
     id: 'interrogation-door',
     prompt: '[E] Enter interrogation room',
-    x: 0,
+    x: 1.3,
     z: -3.2,
   },
 ] as const;
+
+/**
+ * Computes horizontal distance in meters from `(x, z)` to Door 01 center.
+ *
+ * @param x - Player world X coordinate.
+ * @param z - Player world Z coordinate.
+ * @returns Euclidean distance in meters on the XZ plane.
+ */
+export function distanceToDoor01(x: number, z: number): number {
+  return Math.hypot(x - -1.3, z - -3.88);
+}
 
 /**
  * Checks whether a point `(x, z)` lies strictly inside a floor rectangle inset by `padding`.

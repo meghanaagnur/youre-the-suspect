@@ -44,6 +44,13 @@ export function App() {
     setInStation(true);
   }, []);
 
+  const handleRestartFromBriefing = useCallback(() => {
+    logCall('App.handleRestartFromBriefing', {});
+    dispatch({ type: 'RESET_GAME', keepNames: true });
+    dispatch({ type: 'SET_SCREEN', screen: 'briefing' });
+    setInStation(false);
+  }, []);
+
   return (
     <div className="app-shell">
       {!inStation && state.screen === 'title' && (
@@ -61,7 +68,11 @@ export function App() {
       )}
 
       {inStation && (
-        <StationExperience gameState={state} gameDispatch={dispatch} />
+        <StationExperience
+          gameState={state}
+          gameDispatch={dispatch}
+          onRestartFromBriefing={handleRestartFromBriefing}
+        />
       )}
     </div>
   );

@@ -33,6 +33,7 @@ interface UseStationControlsOptions {
   machineState: StationMachineState;
   onInteract: () => void;
   onCloseMap: () => void;
+  onRestartFromBriefing?: () => void;
 }
 
 /**
@@ -45,6 +46,7 @@ export function useStationControls({
   machineState,
   onInteract,
   onCloseMap,
+  onRestartFromBriefing,
 }: UseStationControlsOptions): MutableRefObject<MovementKeysState> {
   const keysRef = useRef<MovementKeysState>({
     forward: false,
@@ -56,10 +58,12 @@ export function useStationControls({
   const stateRef = useRef(machineState);
   const onInteractRef = useRef(onInteract);
   const onCloseMapRef = useRef(onCloseMap);
+  const onRestartRef = useRef(onRestartFromBriefing);
 
   stateRef.current = machineState;
   onInteractRef.current = onInteract;
   onCloseMapRef.current = onCloseMap;
+  onRestartRef.current = onRestartFromBriefing;
 
   useEffect(() => {
     logCall('useStationControls.modeSync', {
@@ -109,6 +113,13 @@ export function useStationControls({
         return;
       }
       const current = stateRef.current;
+
+      // Demo helper: R restarts cleanly from the Case Briefing screen.
+      if (event.code === 'KeyR' && !event.repeat && onRestartRef.current) {
+        event.preventDefault();
+        onRestartRef.current();
+        return;
+      }
 
       // In INTERROGATION mode, only swallow Space scroll — let existing PTT handle Space/Enter!
       if (current.mode === 'INTERROGATION') {

@@ -24,20 +24,26 @@ interface StationSceneProps {
   machineState: StationMachineState;
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
+  eavesdropPhase: 'running' | 'rohan-exiting' | 'unlocked';
+  rohanExitProgress: number;
   onNearbyChange: (interactable: StationInteractable | null) => void;
+  onDoor01DistanceChange?: (distance: number) => void;
 }
 
 /**
  * Renders the full-viewport R3F 3D scene for the walkable police station.
  *
- * @param props - State machine, movement keys ref, teleport target, and proximity handler.
+ * @param props - State machine, movement keys ref, teleport target, eavesdrop state, and callbacks.
  * @returns Full-screen WebGL canvas container JSX.
  */
 export function StationScene({
   machineState,
   keysRef,
   spawnRequest,
+  eavesdropPhase,
+  rohanExitProgress,
   onNearbyChange,
+  onDoor01DistanceChange,
 }: StationSceneProps) {
   logCall('StationScene.render', { mode: machineState.mode });
 
@@ -66,12 +72,16 @@ export function StationScene({
         <ambientLight intensity={0.82} color="#8ba2c9" />
         <directionalLight position={[2.5, 9, 6]} intensity={0.68} color="#a9c0e6" />
 
-        <StationArchitecture />
+        <StationArchitecture
+          eavesdropPhase={eavesdropPhase}
+          rohanExitProgress={rohanExitProgress}
+        />
         <PlayerController
           machineState={machineState}
           keysRef={keysRef}
           spawnRequest={spawnRequest}
           onNearbyChange={onNearbyChange}
+          onDoor01DistanceChange={onDoor01DistanceChange}
         />
       </Canvas>
     </div>

@@ -179,20 +179,42 @@ function LitDoorFrame({
   );
 }
 
+interface StationArchitectureProps {
+  eavesdropPhase: 'running' | 'rohan-exiting' | 'unlocked';
+  rohanExitProgress: number;
+}
+
 /**
- * Renders the complete 3D noir police station geometry and lighting.
+ * Renders the complete 3D noir police station geometry, dual interrogation doors,
+ * Rohan NPC exit animation, and lighting.
  *
- * @returns Three.js group containing Waiting Area, Hallway, and Interrogation Room.
+ * @param props - Active Room 01 eavesdrop phase and Rohan walk-out progress (`0..1`).
+ * @returns Three.js group containing Waiting Area, Hallway, and Interrogation Rooms.
  */
-export function StationArchitecture() {
-  logCall('StationArchitecture.render', {});
+export function StationArchitecture({
+  eavesdropPhase,
+  rohanExitProgress,
+}: StationArchitectureProps) {
+  logCall('StationArchitecture.render', { eavesdropPhase });
 
   const mapTexture = useMemo(() => createTownMapTexture(), []);
   const evidenceSignTexture = useMemo(
     () => createSignTexture('INVESTIGATORS ONLY', 'EVIDENCE ROOM · LOCKED', '#E5484D'),
     []
   );
-  const interrogationSignTexture = useMemo(
+  const door01OccupiedSign = useMemo(
+    () => createSignTexture('INTERROGATION 01', 'OCCUPIED · ROHAN', '#F2B33D'),
+    []
+  );
+  const door01VacantSign = useMemo(
+    () => createSignTexture('INTERROGATION 01', 'VACANT', '#8A93A6'),
+    []
+  );
+  const door02LockedSign = useMemo(
+    () => createSignTexture('INTERROGATION 02', 'WAIT FOR YOUR TURN', '#E5484D'),
+    []
+  );
+  const door02UnlockedSign = useMemo(
     () => createSignTexture('INTERROGATION 02', 'PRESS [E] TO ENTER', '#F2B33D'),
     []
   );
@@ -201,9 +223,24 @@ export function StationArchitecture() {
     return () => {
       mapTexture.dispose();
       evidenceSignTexture.dispose();
-      interrogationSignTexture.dispose();
+      door01OccupiedSign.dispose();
+      door01VacantSign.dispose();
+      door02LockedSign.dispose();
+      door02UnlockedSign.dispose();
     };
-  }, [mapTexture, evidenceSignTexture, interrogationSignTexture]);
+  }, [
+    mapTexture,
+    evidenceSignTexture,
+    door01OccupiedSign,
+    door01VacantSign,
+    door02LockedSign,
+    door02UnlockedSign,
+  ]);
+
+  const room02Unlocked = eavesdropPhase === 'unlocked';
+  const showRohanOutside = eavesdropPhase === 'rohan-exiting' || eavesdropPhase === 'unlocked';
+  const rohanZ = -3.35 + rohanExitProgress * 8.4; // Walks from Door 01 (-3.35) to Waiting Area (+5.05)
+  const rohanX = -1.3 + rohanExitProgress * -0.5;
 
   return (
     <group>
@@ -228,9 +265,9 @@ export function StationArchitecture() {
       <WallBox position={[-4.6, WALL_HEIGHT / 2, 5.85]} args={[WALL_THICKNESS, WALL_HEIGHT, 7.9]} />
       {/* East wall */}
       <WallBox position={[4.6, WALL_HEIGHT / 2, 5.85]} args={[WALL_THICKNESS, WALL_HEIGHT, 7.9]} />
-      {/* North split walls flanking hallway doorway (X: -1.6..1.6 open) */}
-      <WallBox position={[-3.1, WALL_HEIGHT / 2, 2.0]} args={[3.0, WALL_HEIGHT, WALL_THICKNESS]} />
-      <WallBox position={[3.1, WALL_HEIGHT / 2, 2.0]} args={[3.0, WALL_HEIGHT, WALL_THICKNESS]} />
+      {/* North split walls flanking wider hallway doorway (X: -2.6..2.6 open) */}
+      <WallBox position={[-3.6, WALL_HEIGHT / 2, 2.0]} args={[2.2, WALL_HEIGHT, WALL_THICKNESS]} />
+      <WallBox position={[3.6, WALL_HEIGHT / 2, 2.0]} args={[2.2, WALL_HEIGHT, WALL_THICKNESS]} />
 
       {/* Waiting Area Bench at (-2.3, 6.2) — cool dark slate */}
       <group position={[-2.3, 0, 6.2]}>
@@ -265,16 +302,16 @@ export function StationArchitecture() {
         </mesh>
       </group>
 
-      {/* ================= SHORT HALLWAY (X: -1.6..1.6, Z: -4.0..2.0) ================= */}
+      {/* ================= WIDER HALLWAY (X: -2.6..2.6, Z: -4.0..2.0) ================= */}
       <OverheadLamp x={0} z={-0.3} intensity={65} distance={10.5} angle={0.68} />
 
       {/* Hallway West Wall */}
-      <WallBox position={[-1.7, WALL_HEIGHT / 2, -1.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.2]} />
+      <WallBox position={[-2.7, WALL_HEIGHT / 2, -1.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.2]} />
       {/* Hallway East Wall */}
-      <WallBox position={[1.7, WALL_HEIGHT / 2, -1.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.2]} />
+      <WallBox position={[2.7, WALL_HEIGHT / 2, -1.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.2]} />
 
       {/* Evidence Room Locked Door (West wall) + Slightly Lit Frame + Sign */}
-      <group position={[-1.56, 0, -1.0]} rotation={[0, Math.PI / 2, 0]}>
+      <group position={[-2.56, 0, -0.5]} rotation={[0, Math.PI / 2, 0]}>
         <LitDoorFrame width={1.15} height={2.24} accentColor="#E5484D" emissiveIntensity={0.38} />
         <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.15, 2.24, 0.09]} />
@@ -292,34 +329,90 @@ export function StationArchitecture() {
         </mesh>
       </group>
 
-      {/* Interrogation Room Dividing Wall (Z = -4.0) with door */}
-      <WallBox position={[-2.85, WALL_HEIGHT / 2, -4.0]} args={[2.5, WALL_HEIGHT, WALL_THICKNESS]} />
-      <WallBox position={[2.85, WALL_HEIGHT / 2, -4.0]} args={[2.5, WALL_HEIGHT, WALL_THICKNESS]} />
-      <WallBox position={[0, WALL_HEIGHT / 2, -4.0]} args={[3.4, WALL_HEIGHT, WALL_THICKNESS]} color="#212836" />
+      {/* Interrogation Rooms Dividing Wall (Z = -4.0) */}
+      <WallBox position={[-3.35, WALL_HEIGHT / 2, -4.0]} args={[1.5, WALL_HEIGHT, WALL_THICKNESS]} />
+      <WallBox position={[3.35, WALL_HEIGHT / 2, -4.0]} args={[1.5, WALL_HEIGHT, WALL_THICKNESS]} />
+      <WallBox position={[0, WALL_HEIGHT / 2, -4.0]} args={[5.4, WALL_HEIGHT, WALL_THICKNESS]} color="#212836" />
 
-      {/* Interrogation Room Door on North End of Hallway + Slightly Lit Amber Frame */}
-      <group position={[0, 0, -3.88]}>
-        <LitDoorFrame width={1.25} height={2.24} accentColor="#F2B33D" emissiveIntensity={0.42} />
+      {/* INTERROGATION 01 Door (Left, X = -1.3) — Rohan's Room */}
+      <group position={[-1.3, 0, -3.88]}>
+        <LitDoorFrame
+          width={1.2}
+          height={2.24}
+          accentColor={eavesdropPhase === 'running' ? '#F2B33D' : '#556078'}
+          emissiveIntensity={eavesdropPhase === 'running' ? 0.42 : 0.14}
+        />
         <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.25, 2.24, 0.08]} />
-          <meshStandardMaterial color="#262d3b" roughness={0.66} metalness={0.3} />
+          <boxGeometry args={[1.2, 2.24, 0.08]} />
+          <meshStandardMaterial color="#252c3b" roughness={0.66} metalness={0.3} />
         </mesh>
-        {/* Door handle */}
-        <mesh position={[0.42, 1.05, 0.07]}>
+        <mesh position={[0.4, 1.05, 0.07]}>
           <boxGeometry args={[0.14, 0.05, 0.06]} />
           <meshStandardMaterial color="#F2B33D" metalness={0.7} roughness={0.3} />
         </mesh>
-        {/* Wired glass window slit */}
         <mesh position={[0, 1.62, 0.05]}>
-          <planeGeometry args={[0.62, 0.28]} />
-          <meshBasicMaterial color="#F2B33D" opacity={0.28} transparent />
+          <planeGeometry args={[0.6, 0.28]} />
+          <meshBasicMaterial
+            color="#F2B33D"
+            opacity={eavesdropPhase === 'running' ? 0.34 : 0.08}
+            transparent
+          />
         </mesh>
-        {/* Door Sign */}
         <mesh position={[0, 2.66, 0.05]}>
           <planeGeometry args={[1.56, 0.48]} />
-          <meshBasicMaterial map={interrogationSignTexture} />
+          <meshBasicMaterial
+            map={eavesdropPhase === 'running' ? door01OccupiedSign : door01VacantSign}
+          />
         </mesh>
       </group>
+
+      {/* INTERROGATION 02 Door (Right, X = +1.3) — Player's Room */}
+      <group position={[1.3, 0, -3.88]}>
+        <LitDoorFrame
+          width={1.2}
+          height={2.24}
+          accentColor={room02Unlocked ? '#F2B33D' : '#E5484D'}
+          emissiveIntensity={room02Unlocked ? 0.48 : 0.32}
+        />
+        <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.2, 2.24, 0.08]} />
+          <meshStandardMaterial color="#262d3b" roughness={0.66} metalness={0.3} />
+        </mesh>
+        <mesh position={[0.4, 1.05, 0.07]}>
+          <boxGeometry args={[0.14, 0.05, 0.06]} />
+          <meshStandardMaterial
+            color={room02Unlocked ? '#F2B33D' : '#E5484D'}
+            metalness={0.7}
+            roughness={0.3}
+          />
+        </mesh>
+        <mesh position={[0, 1.62, 0.05]}>
+          <planeGeometry args={[0.6, 0.28]} />
+          <meshBasicMaterial
+            color={room02Unlocked ? '#F2B33D' : '#E5484D'}
+            opacity={room02Unlocked ? 0.32 : 0.16}
+            transparent
+          />
+        </mesh>
+        <mesh position={[0, 2.66, 0.05]}>
+          <planeGeometry args={[1.56, 0.48]} />
+          <meshBasicMaterial map={room02Unlocked ? door02UnlockedSign : door02LockedSign} />
+        </mesh>
+      </group>
+
+      {/* Scripted NPC Rohan walking out of Room 01 toward the Waiting Area */}
+      {showRohanOutside && (
+        <group position={[rohanX, 0.85, rohanZ]}>
+          <mesh castShadow>
+            <capsuleGeometry args={[0.29, 0.88, 8, 14]} />
+            <meshStandardMaterial color="#c99b66" roughness={0.68} metalness={0.08} />
+          </mesh>
+          <mesh position={[0, 0.4, 0.26]}>
+            <boxGeometry args={[0.24, 0.09, 0.08]} />
+            <meshStandardMaterial color="#202530" />
+          </mesh>
+        </group>
+      )}
 
       {/* ================= INTERROGATION ROOM (X: -4..4, Z: -10..-4) ================= */}
       <OverheadLamp x={0} z={-7.0} intensity={82} distance={11.5} angle={0.7} />

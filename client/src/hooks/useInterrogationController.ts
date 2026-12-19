@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import type { FunctionCall } from '@google/genai';
 import { CONFIG } from '../../../shared/config.js';
 import type {
+  AnalystStatementItem,
   EvidenceId,
   GameState,
   SuspectSlot,
@@ -76,7 +77,8 @@ function resolveSuspectSlot(
  */
 export function useInterrogationController(
   state: GameState,
-  dispatch: Dispatch<GameAction>
+  dispatch: Dispatch<GameAction>,
+  priorStatements: AnalystStatementItem[] = []
 ): InterrogationController {
   const [inspectorAudioLevel, setInspectorAudioLevel] = useState(0);
   const [micAudioLevel, setMicAudioLevel] = useState(0);
@@ -84,6 +86,9 @@ export function useInterrogationController(
 
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  const priorStatementsRef = useRef<AnalystStatementItem[]>(priorStatements);
+  priorStatementsRef.current = priorStatements;
 
   const liveClientRef = useRef<InspectorLiveClient | null>(null);
   const micRef = useRef<PcmMicCapture | null>(null);
@@ -289,9 +294,10 @@ export function useInterrogationController(
     async (speakerSlot: SuspectSlot) => {
       const snapshot = stateRef.current;
       const latestSpeaker = snapshot.suspects[speakerSlot];
-      const statements = snapshot.transcript
+      const liveStatements = snapshot.transcript
         .filter((entry) => entry.kind === 'dialogue' && entry.text.trim().length > 0)
         .map((entry) => ({ speaker: entry.speaker, text: entry.text.trim() }));
+      const statements = [...priorStatementsRef.current, ...liveStatements];
 
       if (statements.length < 2) {
         return;
@@ -300,6 +306,7 @@ export function useInterrogationController(
       logCall('useInterrogationController.runAnalystCheck', {
         latestSpeaker,
         statementCount: statements.length,
+        priorStatementCount: priorStatementsRef.current.length,
       });
 
       const revealedEvidence = CONFIG.CASE_FILE.evidence
@@ -666,8 +673,14 @@ export function useInterrogationController(
               }
               dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connected', error: micWarning });
               dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+              const priorContext =
+                priorStatementsRef.current.length > 0
+                  ? ` Earlier, your co-suspect told me: ${priorStatementsRef.current
+                      .map((entry) => `${entry.speaker}: "${entry.text}"`)
+                      .join(' ')}`
+                  : '';
               liveClient.sendContextText(
-                `[Begin interrogation. Round 1 of ${CONFIG.GAME_RULES.TOTAL_ROUNDS}. Suspect 1 is ${suspect1} and Suspect 2 is ${suspect2}. Call set_current_suspect and ask your sharp opening question now.]`,
+                `[Begin interrogation. Round 1 of ${CONFIG.GAME_RULES.TOTAL_ROUNDS}. Suspect 1 is ${suspect1} and Suspect 2 is ${suspect2}.${priorContext} Call set_current_suspect and ask your sharp opening question now.]`,
                 true
               );
             },

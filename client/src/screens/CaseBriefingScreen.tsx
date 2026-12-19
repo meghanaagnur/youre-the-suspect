@@ -13,6 +13,7 @@
 import { useEffect, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { SuspectsPair } from '../../../shared/types.js';
+import { STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 
 interface CaseBriefingScreenProps {
@@ -69,6 +70,28 @@ export function CaseBriefingScreen({ suspects, onContinue }: CaseBriefingScreenP
 
         <div className="briefing-instruction">
           You have 60 seconds to agree on your story. Then the Inspector will question you.
+        </div>
+
+        <div
+          className="briefing-instruction"
+          style={{
+            marginTop: '0.9rem',
+            background: 'rgba(18, 20, 26, 0.78)',
+            borderColor: 'rgba(242, 239, 230, 0.22)',
+            color: '#F2EFE6',
+          }}
+        >
+          <div
+            style={{
+              fontSize: '0.74rem',
+              letterSpacing: '0.14em',
+              color: '#F2B33D',
+              marginBottom: '0.35rem',
+            }}
+          >
+            {STORY_CASE.agreedStoryTitle}
+          </div>
+          {STORY_CASE.agreedStoryText}
         </div>
 
         <div className="briefing-players">

@@ -2,7 +2,7 @@
 
 > Noir voice interrogation web game where an AI police inspector (Inspector Deshmukh, Pune Police) questions two suspects sharing one laptop.
 
-**Status:** Checkpoint 1 + station polish complete — cool dark blue-grey noir 3D station with over-the-shoulder camera, focused amber light pools, lit door frames, fog, and single-line centered prompts wrapping the untouched black-box interrogation game.
+**Status:** Checkpoint 2 complete & acceptance-tested — scripted Room 01 eavesdrop + knock mechanic, Rohan NPC exit, dual-door hallway, `R` demo restart, and `priorStatements` hand-off into Room 02 all verified live with `gemini-4-live` and `gemini-4-neon`.
 
 ## 1. Architecture Overview
 
@@ -71,7 +71,24 @@ Zero existing interrogation files, hooks, audio engines, reducers, or backend fi
 ### Central Config (`shared/config.ts` → `CONFIG.STATION`)
 Added `WALK_SPEED`, `PLAYER_RADIUS`, `CAMERA_DISTANCE`, `CAMERA_HEIGHT`, `CAMERA_LOOK_AHEAD_Y`, `CAMERA_SMOOTHNESS`, `INTERACTION_DISTANCE`, `TRANSITION_FADE_MS`, `LOCKED_TOAST_MS`, spawn/hallway/seated/CCTV coordinates, and station palette tokens.
 
-## 7. Change Log
+## 7. Checkpoint 2 — Eavesdrop + Knock
+
+### Golden Rule Compliance
+The **only** edit inside interrogation code was adding an optional `priorStatements?: AnalystStatementItem[]` prop to `InterrogationScreen.tsx` and `useInterrogationController.ts`, prepending those statements to the Analyst's statement log and passing `"Earlier, your co-suspect told me: ..."` into the Inspector's opening cue. Zero other interrogation or backend files changed.
+
+### Data-First Story & Config
+- `client/src/story/case.ts`: Single editable data file containing `STORY_CASE` (agreed story card, Room 02 locked/unlocked copy, `*knock*` SFX text, reaction line, ~70s dual-branch timeline with `isKnockWindow` at `40–46s`), `getBranchDurationSec`, `getActiveStoryLine`, and `buildPriorStatements(knockSucceeded)`.
+- `shared/config.ts` → `CONFIG.EAVESDROP`: `FULL_OPACITY_DISTANCE` (`2.5m`), `FADE_OUT_DISTANCE` (`4.0m`), `KNOCK_SUSPICION_COST` (`5`), SFX/reaction/exit/unlock durations, and Door 01 / Door 02 world coordinates.
+
+### New & Updated Station Modules
+- `client/src/station/knockAudio.ts`: Web Audio API procedural double wooden-door knock synthesizer.
+- `client/src/station/useEavesdropScene.ts`: Continuous background timeline timer (keeps running while player walks away), single-use knock logic, 6-second valid knock window, `rohan-exiting` → `unlocked` transitions, and `priorStatements` builder.
+- `client/src/station/EavesdropSubtitles.tsx`: Muffled faded-edge bottom subtitles with smooth linear distance fade (`<= 2.5m` full, `2.5–4.0m` fading, `> 4.0m` hidden) and amber pulsing border + `[E] KNOCK NOW` hint during the knock window.
+- `stationLayout.ts` & `StationArchitecture.tsx`: Widened hallway (`X: -2.6..2.6`), side-by-side **INTERROGATION 01** (`OCCUPIED · ROHAN` → `VACANT`) and **INTERROGATION 02** (`WAIT FOR YOUR TURN` → `PRESS [E] TO ENTER`), locked Evidence Room on West wall, and Rohan NPC capsule walking out to the Waiting Area when his scene ends.
+- `useStationControls.ts` & `App.tsx`: Added debug key `R` to restart cleanly from the Case Briefing screen.
+- `CaseBriefingScreen.tsx`: Added `"YOUR AGREED STORY WITH ROHAN"` dossier card.
+
+## 8. Change Log
 
 - **Step 1 (initial):** Created `.gitignore`, `GEMINI.md`, `Design.md`, root `package.json`, `shared/config.ts`, `shared/types.ts`, and `shared/sanitizeLog.ts`.
 - **Step 2 (backend):** Built Express + TypeScript server with `logger.ts`, `geminiClient.ts`, `inspectorPromptBuilder.ts`, `ephemeralTokenService.ts`, `analystService.ts`, `healthRoutes.ts`, `liveRoutes.ts`, `analystRoutes.ts`, and `index.ts`. Added `server/.env.example` and ignored `server/.env`.
@@ -88,3 +105,4 @@ Added `WALK_SPEED`, `PLAYER_RADIUS`, `CAMERA_DISTANCE`, `CAMERA_HEIGHT`, `CAMERA
   - Verified live browser interrogation at `http://localhost:5173`: green `CONNECTED` badge, live `INSPECTOR:` Marathi-flavored opening transcript streaming into the notebook, `set_current_suspect("Meghana")` amber glow highlight, and active hesitation countdown (`Meghana, answer within 4s...`).
 - **Checkpoint 1 (`checkpoint 1: walkable station`):** Built walkable 3D police station under `client/src/station/` with React 18–compatible `three`, `@react-three/fiber@^8.17.10`, and `@react-three/drei@^9.117.3`. Verified baseline commit `36f986d` (`working 2D interrogation`), zero modifications to existing interrogation/server code, clean builds, and full browser acceptance test: Waiting Area camera (fixed wall clipping), `"TOWN MAP"` (`E`/`Esc`), locked Evidence Room (`"Locked: investigators only"`), Interrogation Room fade + fixed `CAM 02` CCTV overlay + live Inspector Deshmukh + hold `Space` Push-to-Talk + `"Leave room"` back to hallway.
 - **Station Polish (`station polish`):** Updated only `shared/config.ts` (`CONFIG.STATION`) and `client/src/station/*` (zero interrogation edits): single-line centered snug `.station-prompt-pill` with shortened `[E] Evidence room (locked)`, pulled-back higher over-the-shoulder camera (`CAMERA_DISTANCE: 4.4`, `CAMERA_HEIGHT: 3.5`, `CAMERA_SHOULDER_OFFSET_X: 0.85`, `CAMERA_LOOK_OFFSET_X: 0.55`, `CAMERA_LOOK_AHEAD_Z: 2.6`), raised ceiling (`4.4m`) and South wall (`Z = 9.7`), cool blue-grey hemisphere/ambient/directional fill + subtle fog (`#111622`, `8.5–22`), focused downward amber `<spotLight>` pools under each lamp, cool slate bench/capsule tones, and slightly lit 3-piece frames on both doors (red trim on Evidence Room, amber trim on Interrogation 02). Verified in browser at `1280×800`.
+- **Checkpoint 2 (`checkpoint 2: eavesdrop and knock`):** Added data-first `client/src/story/case.ts`, `CONFIG.EAVESDROP`, briefing alibi card, optional `priorStatements` hand-off (verified minimal Golden Rule diff), procedural knock audio, continuous Room 01 eavesdrop timeline with distance-faded muffled subtitles + pulsing amber knock window, dual-door hallway + Rohan NPC exit animation, `"Locked: wait for your turn"` → `"Your turn. Press [E] to enter."`, and `R` debug restart. Moved `.station-locked-toast` to `top: 3.9rem` to prevent any overlap with bottom subtitles. Verified live Analyst branching (`no-knock` `9:30` vs `9:00` → `contradiction: true, severity: 2`; `knock` clarification vs `9:00` → `contradiction: false`) and full browser acceptance test (`Suspicion 5`, `CONNECTED`, Inspector references Rohan's prior statements).

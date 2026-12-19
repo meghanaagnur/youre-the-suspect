@@ -202,7 +202,7 @@
 
 .station-locked-toast {
   position: fixed;
-  bottom: 6rem;
+  top: 3.9rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
@@ -216,6 +216,7 @@
   color: #f2efe6;
   box-shadow: 0 10px 28px rgba(229, 72, 77, 0.4);
   pointer-events: none;
+  white-space: nowrap;
 }
 
 /* Leave room button floating cleanly in the top center during interrogation */
@@ -329,4 +330,101 @@
 @keyframes cctvBlink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.25; }
+}
+
+/* ================= EAVESDROP SUBTITLES & UNLOCK NOTICE ================= */
+.eavesdrop-subtitle-wrap {
+  position: fixed;
+  bottom: 5.3rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  max-width: min(760px, calc(100vw - 2rem));
+  width: max-content;
+  pointer-events: none;
+  transition: opacity 160ms linear, filter 160ms linear;
+}
+
+.eavesdrop-subtitle-box {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  background: rgba(12, 16, 24, 0.84);
+  border: 1px solid rgba(242, 239, 230, 0.16);
+  border-radius: 5px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.94rem;
+  line-height: 1.4;
+  color: #e6e2d6;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  /* Subtle muffled faded-edge vignette */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 5%, black 95%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, black 5%, black 95%, transparent 100%);
+}
+
+.eavesdrop-subtitle-wrap.knock-window .eavesdrop-subtitle-box {
+  border-color: #f2b33d;
+  animation: knockWindowPulse 950ms infinite ease-in-out;
+}
+
+.eavesdrop-speaker.inspector {
+  color: #f2b33d;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.eavesdrop-speaker.rohan {
+  color: #8fd0ff;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.eavesdrop-sfx {
+  color: #f2b33d;
+  font-style: italic;
+  letter-spacing: 0.14em;
+  font-size: 1.04rem;
+}
+
+.eavesdrop-knock-hint {
+  margin-left: 0.45rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 3px;
+  background: rgba(242, 179, 61, 0.22);
+  border: 1px solid #f2b33d;
+  color: #f2b33d;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+}
+
+.station-unlock-toast {
+  position: fixed;
+  top: 3.9rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  padding: 0.65rem 1.35rem;
+  background: rgba(26, 30, 39, 0.96);
+  border: 1px solid #f2b33d;
+  border-radius: 4px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  color: #f2b33d;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(242, 179, 61, 0.35);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@keyframes knockWindowPulse {
+  0%, 100% {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 10px rgba(242, 179, 61, 0.25);
+  }
+  50% {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 28px rgba(242, 179, 61, 0.75);
+  }
 }
