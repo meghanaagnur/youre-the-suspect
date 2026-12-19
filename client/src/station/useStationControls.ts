@@ -32,9 +32,11 @@ export interface MovementKeysState {
 interface UseStationControlsOptions {
   machineState: StationMachineState;
   alibiPrepActive?: boolean;
+  alibiFallbackActive?: boolean;
   onInteract: () => void;
   onCloseMap: () => void;
   onToggleMap?: () => void;
+  onToggleCaseFile?: () => void;
   onAlibiChoice?: (key: '1' | '2' | '3') => void;
   onFinishAlibiPrep?: () => void;
   onStandFromBench?: () => void;
@@ -50,9 +52,11 @@ interface UseStationControlsOptions {
 export function useStationControls({
   machineState,
   alibiPrepActive = false,
+  alibiFallbackActive = false,
   onInteract,
   onCloseMap,
   onToggleMap,
+  onToggleCaseFile,
   onAlibiChoice,
   onFinishAlibiPrep,
   onStandFromBench,
@@ -67,9 +71,11 @@ export function useStationControls({
 
   const stateRef = useRef(machineState);
   const alibiActiveRef = useRef(alibiPrepActive);
+  const alibiFallbackRef = useRef(alibiFallbackActive);
   const onInteractRef = useRef(onInteract);
   const onCloseMapRef = useRef(onCloseMap);
   const onToggleMapRef = useRef(onToggleMap);
+  const onToggleCaseFileRef = useRef(onToggleCaseFile);
   const onAlibiChoiceRef = useRef(onAlibiChoice);
   const onFinishAlibiRef = useRef(onFinishAlibiPrep);
   const onStandFromBenchRef = useRef(onStandFromBench);
@@ -77,9 +83,11 @@ export function useStationControls({
 
   stateRef.current = machineState;
   alibiActiveRef.current = alibiPrepActive;
+  alibiFallbackRef.current = alibiFallbackActive;
   onInteractRef.current = onInteract;
   onCloseMapRef.current = onCloseMap;
   onToggleMapRef.current = onToggleMap;
+  onToggleCaseFileRef.current = onToggleCaseFile;
   onAlibiChoiceRef.current = onAlibiChoice;
   onFinishAlibiRef.current = onFinishAlibiPrep;
   onStandFromBenchRef.current = onStandFromBench;
@@ -161,8 +169,14 @@ export function useStationControls({
 
       // EXPLORING mode rules:
       if (event.code === 'Space') {
-        // Space does nothing in EXPLORING and never scrolls or moves the character.
+        // Never scroll the page; during live Voice Alibi Prep, `useAlibiPrep` also receives Space for PTT.
         event.preventDefault();
+        return;
+      }
+
+      if (event.code === 'KeyC' && !event.repeat && onToggleCaseFileRef.current) {
+        event.preventDefault();
+        onToggleCaseFileRef.current();
         return;
       }
 
@@ -184,9 +198,12 @@ export function useStationControls({
         return;
       }
 
-      // Alibi Prep dialogue choices (1-3) and Enter to start Rohan's interrogation.
+      // Hall Alibi Prep controls: Enter finishes prep; 1-3 pick fallback choices when in fallback mode.
       if (alibiActiveRef.current && !current.isMapOpen && !event.repeat) {
-        if (event.code === 'Digit1' || event.code === 'Digit2' || event.code === 'Digit3') {
+        if (
+          alibiFallbackRef.current &&
+          (event.code === 'Digit1' || event.code === 'Digit2' || event.code === 'Digit3')
+        ) {
           event.preventDefault();
           const key = event.code.replace('Digit', '') as '1' | '2' | '3';
           onAlibiChoiceRef.current?.(key);
@@ -197,6 +214,11 @@ export function useStationControls({
           onFinishAlibiRef.current?.();
           return;
         }
+      }
+
+      // Player stays seated beside Leo on the bench while Alibi Prep is active.
+      if (alibiActiveRef.current) {
+        return;
       }
 
       if (event.code === 'KeyE' && !event.repeat && canInteract(current)) {

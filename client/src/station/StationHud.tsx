@@ -2,45 +2,61 @@
  * Station HUD Overlay (`client/src/station/StationHud.tsx`)
  *
  * Feature:
- *   Displays lightweight exploration controls, contextual `[E]` interaction prompts,
- *   seated bench stand-up hint, locked-door feedback, persistent agreed story card,
- *   the fade-to-black transition curtain, and the floating `"Leave room"` button during
- *   interrogation.
+ *   Displays the top-left compact Case File card (`C` to expand), Hall controls hint,
+ *   contextual `[E]` interaction prompts, seated bench stand-up hint, locked-door toast,
+ *   bottom-right live/frozen structured `AgreedStoryCard`, fade-to-black curtain, and
+ *   floating `"Leave room"` button during interrogation.
  *
  * Use cases:
- *   - Guide players exploring the Hall, sitting on the bench, eavesdropping at the door,
- *     and knocking on the glass with minimal clutter.
- *   - Let players cleanly leave the interrogation room between questions to return to the Hall.
+ *   - Keep the Hall bench voice alibi and exploration clean and clutter-free.
+ *   - Keep the frozen Agreed Story card visible throughout the rest of the game.
  */
 
 import { CONFIG } from '../../../shared/config.js';
+import type { AgreedStoryData } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
+import { AgreedStoryCard } from './AgreedStoryCard.js';
+import { CaseFileMiniCard } from './CaseFileMiniCard.js';
 import type { StationMachineState } from './stationStateMachine.js';
 
 interface StationHudProps {
   machineState: StationMachineState;
+  playerName: string;
+  alibiPrepActive: boolean;
+  caseFileExpanded: boolean;
+  onToggleCaseFile: () => void;
   nearbyPrompt: string | null;
   unlockNotice: string | null;
-  agreedStoryText: string;
-  showAgreedStory: boolean;
+  agreedStory: AgreedStoryData;
+  isExtractingStory: boolean;
+  isStoryFrozen: boolean;
+  isLiveVoiceAlibi: boolean;
+  isGeneratingScript: boolean;
   canLeaveRoom: boolean;
   showLeaveButton: boolean;
   onLeaveRoom: () => void;
 }
 
 /**
- * Renders contextual prompts, persistent agreed story card, locked toast, unlock notice,
+ * Renders top-left Case File mini card, controls, prompts, bottom-right Agreed Story card,
  * leave button, and fade curtain.
  *
- * @param props - Station state, resolved prompt text, unlock notice, agreed story, leave availability, and handler.
+ * @param props - Station state, player name, alibi/story state, and callbacks.
  * @returns Station HUD JSX.
  */
 export function StationHud({
   machineState,
+  playerName,
+  alibiPrepActive,
+  caseFileExpanded,
+  onToggleCaseFile,
   nearbyPrompt,
   unlockNotice,
-  agreedStoryText,
-  showAgreedStory,
+  agreedStory,
+  isExtractingStory,
+  isStoryFrozen,
+  isLiveVoiceAlibi,
+  isGeneratingScript,
   canLeaveRoom,
   showLeaveButton,
   onLeaveRoom,
@@ -55,10 +71,21 @@ export function StationHud({
     <>
       {machineState.mode === 'EXPLORING' && !machineState.isMapOpen && (
         <>
-          <div className="station-controls-hint">
-            <span>WASD</span> Move &nbsp;·&nbsp; <span>E</span> Interact &nbsp;·&nbsp;{' '}
-            <span>M</span> Map &nbsp;·&nbsp; <span>R</span> Restart
-          </div>
+          <CaseFileMiniCard expanded={caseFileExpanded} onToggle={onToggleCaseFile} />
+
+          {!alibiPrepActive && (
+            <div className="station-controls-hint shifted">
+              <span>WASD</span> Move &nbsp;·&nbsp; <span>E</span> Interact &nbsp;·&nbsp;{' '}
+              <span>C</span> Case &nbsp;·&nbsp; <span>M</span> Map &nbsp;·&nbsp; <span>R</span>{' '}
+              Restart
+            </div>
+          )}
+
+          {isGeneratingScript && !alibiPrepActive && (
+            <div className="station-unlock-toast" role="status">
+              Moreau is reviewing your file before questioning Leo…
+            </div>
+          )}
 
           {unlockNotice && (
             <div className="station-unlock-toast" role="status">
@@ -72,30 +99,30 @@ export function StationHud({
             </div>
           )}
 
-          {machineState.isSeatedOnBench ? (
-            <div className="station-prompt-pill" role="status">
-              [E] or [ESC] Stand up
-            </div>
-          ) : (
-            nearbyPrompt && (
+          {!alibiPrepActive &&
+            (machineState.isSeatedOnBench ? (
               <div className="station-prompt-pill" role="status">
-                {nearbyPrompt}
+                [E] or [ESC] Stand up
               </div>
-            )
-          )}
+            ) : (
+              nearbyPrompt && (
+                <div className="station-prompt-pill" role="status">
+                  {nearbyPrompt}
+                </div>
+              )
+            ))}
         </>
       )}
 
-      {showAgreedStory && !machineState.isMapOpen && (
-        <aside
-          className={`agreed-story-hud ${
-            machineState.mode === 'INTERROGATION' ? 'compact' : ''
-          }`}
-          aria-label="Your Cover Plan"
-        >
-          <div className="agreed-story-label">YOUR COVER PLAN</div>
-          <div className="agreed-story-body">{agreedStoryText}</div>
-        </aside>
+      {!machineState.isMapOpen && (
+        <AgreedStoryCard
+          playerName={playerName}
+          agreedStory={agreedStory}
+          isLiveUpdating={alibiPrepActive && isLiveVoiceAlibi}
+          isExtracting={isExtractingStory}
+          isFrozen={isStoryFrozen}
+          compact={machineState.mode === 'INTERROGATION'}
+        />
       )}
 
       {showLeaveButton && machineState.mode === 'INTERROGATION' && (

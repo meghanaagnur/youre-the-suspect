@@ -11,8 +11,11 @@
  */
 
 import { Router, type Request, type Response } from 'express';
-import type { LiveTokenRequest } from '../../../shared/types.js';
-import { mintLiveEphemeralToken } from '../services/ephemeralTokenService.js';
+import type { LeoLiveTokenRequest, LiveTokenRequest } from '../../../shared/types.js';
+import {
+  mintLeoLiveEphemeralToken,
+  mintLiveEphemeralToken,
+} from '../services/ephemeralTokenService.js';
 import { MissingApiKeyError } from '../services/geminiClient.js';
 import { logCall, logError } from '../utils/logger.js';
 
@@ -63,4 +66,46 @@ async function handleCreateLiveToken(
   }
 }
 
+/**
+ * Handles `POST /api/live/leo-token` to mint a locked ephemeral token for Leo's bench voice session.
+ *
+ * @param req - Express request carrying `{ playerName }`.
+ * @param res - Express response returning `{ token, model, expiresAt }` or an error JSON.
+ */
+async function handleCreateLeoLiveToken(
+  req: Request<unknown, unknown, Partial<LeoLiveTokenRequest>>,
+  res: Response
+): Promise<void> {
+  const playerName = typeof req.body?.playerName === 'string' ? req.body.playerName.trim() : '';
+  logCall('liveRoutes.handleCreateLeoLiveToken', { playerName });
+
+  if (!playerName) {
+    res.status(400).json({ error: 'playerName is required.' });
+    return;
+  }
+
+  try {
+    const tokenPayload = await mintLeoLiveEphemeralToken(playerName);
+    res.json(tokenPayload);
+  } catch (error) {
+    if (error instanceof MissingApiKeyError) {
+      res.status(503).json({
+        code: 'MISSING_API_KEY',
+        error: error.message,
+      });
+      return;
+    }
+
+    logError('Failed to mint Leo Live API ephemeral token', error, { playerName });
+    res.status(500).json({
+      code: 'LEO_LIVE_TOKEN_FAILED',
+      error:
+        error instanceof Error
+          ? error.message
+          : 'Failed to create Leo Gemini Live ephemeral token.',
+    });
+  }
+}
+
 liveRouter.post('/token', handleCreateLiveToken);
+liveRouter.post('/leo-token', handleCreateLeoLiveToken);

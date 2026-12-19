@@ -40,6 +40,7 @@ import type { MovementKeysState } from './useStationControls.js';
 interface PlayerControllerProps {
   playerPreset: PlayerPresetId;
   machineState: StationMachineState;
+  alibiPrepActive: boolean;
   isKnockWindowOpen: boolean;
   fileSlamTrigger: number;
   keysRef: MutableRefObject<MovementKeysState>;
@@ -50,6 +51,16 @@ interface PlayerControllerProps {
 
 const _desiredCamPos = new THREE.Vector3();
 const _lookTarget = new THREE.Vector3();
+const _alibiCamPos = new THREE.Vector3(
+  CONFIG.STATION.ALIBI_BENCH_CAMERA_POSITION.x,
+  CONFIG.STATION.ALIBI_BENCH_CAMERA_POSITION.y,
+  CONFIG.STATION.ALIBI_BENCH_CAMERA_POSITION.z
+);
+const _alibiCamTarget = new THREE.Vector3(
+  CONFIG.STATION.ALIBI_BENCH_CAMERA_TARGET.x,
+  CONFIG.STATION.ALIBI_BENCH_CAMERA_TARGET.y,
+  CONFIG.STATION.ALIBI_BENCH_CAMERA_TARGET.z
+);
 const _cctvPos = new THREE.Vector3(
   CONFIG.STATION.CCTV_CAMERA_POSITION.x,
   CONFIG.STATION.CCTV_CAMERA_POSITION.y,
@@ -80,6 +91,7 @@ const _benchCamTarget = new THREE.Vector3(
 export function PlayerController({
   playerPreset,
   machineState,
+  alibiPrepActive,
   isKnockWindowOpen,
   fileSlamTrigger,
   keysRef,
@@ -137,9 +149,11 @@ export function PlayerController({
     const inInterrogation = isInterrogationMode(machineState);
     const poseKey = inInterrogation
       ? 'interrogation'
-      : machineState.isSeatedOnBench
-        ? 'bench'
-        : 'hall';
+      : alibiPrepActive
+        ? 'alibi-bench'
+        : machineState.isSeatedOnBench
+          ? 'bench'
+          : 'hall';
     const poseChanged = lastPoseKeyRef.current !== poseKey;
     lastPoseKeyRef.current = poseKey;
 
@@ -169,6 +183,37 @@ export function PlayerController({
         camera.position.z += Math.sin(t * 0.85) * amp * 0.5;
       }
       camera.lookAt(_cctvTarget);
+
+      if (lastNearbyIdRef.current !== null) {
+        lastNearbyIdRef.current = null;
+        onNearbyChange(null);
+      }
+      return;
+    }
+
+    // During the 90-second Hall Voice Alibi Prep, seat the player right beside Leo on the bench.
+    if (alibiPrepActive) {
+      group.position.set(
+        CONFIG.STATION.BENCH_PLAYER_SIT_POSITION.x,
+        CONFIG.STATION.BENCH_SEAT_TOP_Y,
+        CONFIG.STATION.BENCH_PLAYER_SIT_POSITION.z
+      );
+      group.rotation.y = -Math.PI * 0.72; // Angled slightly toward Leo on the left
+      updateCharacterAnimation(
+        built,
+        { mode: 'sit', snap: poseChanged },
+        state.clock.elapsedTime,
+        dt
+      );
+
+      if (!initializedCamRef.current) {
+        camera.position.copy(_alibiCamPos);
+        initializedCamRef.current = true;
+      } else {
+        const alibiAlpha = 1 - Math.exp(-CONFIG.STATION.CAMERA_SMOOTHNESS * dt);
+        camera.position.lerp(_alibiCamPos, alibiAlpha);
+      }
+      camera.lookAt(_alibiCamTarget);
 
       if (lastNearbyIdRef.current !== null) {
         lastNearbyIdRef.current = null;

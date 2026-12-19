@@ -632,6 +632,7 @@ interface StationArchitectureProps {
   escalationTierId: EscalationTierId;
   fileSlamTrigger: number;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
+  leoAudioRef?: MutableRefObject<LiveAudioBridge>;
 }
 
 /**
@@ -652,6 +653,7 @@ export function StationArchitecture({
   escalationTierId,
   fileSlamTrigger,
   inspectorAudioRef,
+  leoAudioRef,
 }: StationArchitectureProps) {
   logCall('StationArchitecture.render', {
     eavesdropPhase,
@@ -704,11 +706,11 @@ export function StationArchitecture({
     (eavesdropPhase === 'rohan-entering' && rohanEnterProgress > 0.42 && rohanEnterProgress < 0.85) ||
     (eavesdropPhase === 'rohan-exiting' && rohanExitProgress > 0.15 && rohanExitProgress < 0.58);
 
-  // Compute Rohan's position & pose across all Station V2 phases.
+  // Compute Leo's position & pose across all Station V2 phases.
   let rohanX: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.x;
   let rohanY: number = CONFIG.STATION.BENCH_SEAT_TOP_Y;
   let rohanZ: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.z;
-  let rohanRotY = Math.PI; // Facing -Z toward the glass
+  let rohanRotY = eavesdropPhase === 'waiting' ? Math.PI * 0.72 : Math.PI; // Angled toward player during bench alibi prep!
   let rohanMode: 'sit' | 'walk' | 'talk' | 'idle' = 'sit';
   let rohanSpeed = 0;
   let rohanFidget = true;
@@ -1117,7 +1119,7 @@ export function StationArchitecture({
         )}
       </group>
 
-      {/* Real 3D Blocky Leo NPC (Hall bench -> walks through door -> interrogation chair -> bench) */}
+      {/* Real 3D Blocky Leo NPC (Hall bench live voice -> walks through door -> interrogation chair -> bench) */}
       {!inInterrogationMode && (
         <CharacterFigure
           spec={LEO_SPEC}
@@ -1128,6 +1130,7 @@ export function StationArchitecture({
           speed={rohanSpeed}
           fidget={rohanFidget}
           audioLevel={rohanAudioLevel}
+          audioRef={eavesdropPhase === 'waiting' ? leoAudioRef : undefined}
         />
       )}
 

@@ -245,3 +245,52 @@ export interface MugshotGenerateResponse {
   portraitBase64: string;
   mimeType: string;
 }
+
+/** Structured alibi details for one suspect extracted live from the bench conversation. */
+export interface AlibiPersonSummary {
+  place: string;
+  times: string;
+  witnesses: string;
+}
+
+/** Live structured "Agreed Story" object extracted by Gemini 4 Neon every ~10 seconds. */
+export interface AgreedStoryData {
+  player_alibi: AlibiPersonSummary;
+  leo_alibi: AlibiPersonSummary;
+  open_points: string[];
+}
+
+/** Payload sent from client to `POST /api/live/leo-token`. */
+export interface LeoLiveTokenRequest {
+  playerName: string;
+}
+
+/** Payload sent from client to `POST /api/alibi/extract`. */
+export interface AlibiExtractRequest {
+  playerName: string;
+  transcript: AnalystStatementItem[];
+}
+
+/** Single generated dialogue line in Leo's dynamic interrogation script. */
+export interface GeneratedInterrogationLine {
+  speaker: 'INSPECTOR' | 'LEO';
+  text: string;
+}
+
+/** Structured dynamic Leo interrogation script returned by `POST /api/alibi/generate-script`. */
+export interface GeneratedLeoScript {
+  /** Alternating Inspector/Leo lines where Leo sticks to his agreed alibi (6–7 lines). */
+  preKeyLines: GeneratedInterrogationLine[];
+  /** Key moment where Inspector Moreau asks Leo where the player was around 21:40 (knock window). */
+  keyQuestion: string;
+  /** Variant when player does NOT knock: Leo vouches for the player (+10 suspicion). */
+  noKnockLines: GeneratedInterrogationLine[];
+  /** Variant when player knocks on the glass: Leo stays disciplined and refuses to vouch. */
+  knockLines: GeneratedInterrogationLine[];
+}
+
+/** Payload sent from client to `POST /api/alibi/generate-script`. */
+export interface GenerateLeoScriptRequest {
+  playerName: string;
+  agreedStory: AgreedStoryData;
+}

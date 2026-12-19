@@ -3,16 +3,16 @@
  *
  * Feature:
  *   Top-level wrapper hosting the Station V2 two-space 3D police station (dim Hall +
- *   bright Interrogation Room separated by one huge 6 m glass wall), Hall Alibi Prep,
- *   bench watching (`[E] Sit and watch`), door-only eavesdrop subtitles, glass knocking
- *   (`[E] Knock on the glass`), noir paper Town Map (`E` or `M`), fade transitions,
- *   CCTV overlay, live mugshot capture, and the unmodified black-box `<InterrogationScreen>`
- *   and `<EndingExperience>` components.
+ *   bright Interrogation Room separated by one huge 6 m glass wall), the 90-second
+ *   Hall bench Voice Alibi with Leo (second Gemini Live session + live Agreed Story
+ *   card + 3-choice fallback), top-left expandable Case File mini card (`C`), dynamic
+ *   Leo interrogation + glass knock (`+10` vouching if un-knocked), Museum Floor Plan
+ *   (`E` or `M`), escalation effects, character mugshot, and endings.
  *
  * Use cases:
- *   - Coordinate your alibi with Rohan on the Hall bench, watch him walk into the room
- *     and get questioned clearly through the 6 m glass, eavesdrop at the door, knock on
- *     the glass during the window, then enter via `[E] Your turn`.
+ *   - Coordinate your alibi with Leo by live voice on the Hall bench, watch him walk
+ *     into the room and get questioned on what you actually agreed, eavesdrop at the door,
+ *     knock on the glass during the key moment, then enter via `[E] Your turn`.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
@@ -50,8 +50,9 @@ interface StationExperienceProps {
 }
 
 /**
- * Mounts the Station V2 walkable Hall + single Interrogation Room with huge glass wall,
- * preserving all interrogation, Analyst, story, character mugshot, and ending systems.
+ * Mounts the Station V2 walkable Hall + single Interrogation Room with Leo's live
+ * voice alibi prep, dynamic Leo interrogation, escalation tiers, character mugshots,
+ * and endings.
  *
  * @param props - Shared interrogation `GameState`, `gameDispatch`, preset, and restart callback.
  * @returns Full-viewport station shell JSX.
@@ -69,10 +70,14 @@ export function StationExperience({
   );
   const [nearby, setNearby] = useState<StationInteractable | null>(null);
   const [doorDistance, setDoorDistance] = useState<number>(99);
+  const [caseFileExpanded, setCaseFileExpanded] = useState(false);
   const [spawnRequest, setSpawnRequest] = useState<{ id: number; x: number; z: number } | null>(
     null
   );
   const [fileSlamTrigger, setFileSlamTrigger] = useState(0);
+
+  const inspectorAudioRef = useRef<LiveAudioBridge>({ level: 0, isSpeaking: false });
+  const leoAudioRef = useRef<LiveAudioBridge>({ level: 0, isSpeaking: false });
 
   const escalationTier = getEscalationTier(gameState.suspicion);
   const lastTierIdRef = useRef<EscalationTierId>(escalationTier.id);
@@ -92,8 +97,13 @@ export function StationExperience({
     }
   }, [escalationTier.id, machineState.mode, gameState.screen]);
 
-  const alibiPrep = useAlibiPrep();
-  const eavesdrop = useEavesdropScene(!alibiPrep.isActive, gameState.suspects.suspect1);
+  const alibiPrep = useAlibiPrep(gameState.suspects.suspect1, leoAudioRef);
+  const eavesdrop = useEavesdropScene(
+    !alibiPrep.isActive,
+    gameState.suspects.suspect1,
+    alibiPrep.generatedTimeline,
+    alibiPrep.isGeneratingScript
+  );
   const mugshot = useMugshotSession({
     isClosingForArrest: gameState.isClosingForArrest,
     screen: gameState.screen,
@@ -107,7 +117,6 @@ export function StationExperience({
   const lockedTimerRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const spawnCounterRef = useRef(0);
-  const inspectorAudioRef = useRef<LiveAudioBridge>({ level: 0, isSpeaking: false });
 
   nearbyRef.current = nearby;
   eavesdropRef.current = eavesdrop;
@@ -143,6 +152,11 @@ export function StationExperience({
     machineDispatch({ type: current.isMapOpen ? 'CLOSE_MAP' : 'OPEN_MAP' });
   }, []);
 
+  const handleToggleCaseFile = useCallback(() => {
+    logCall('StationExperience.handleToggleCaseFile', {});
+    setCaseFileExpanded((prev) => !prev);
+  }, []);
+
   const handleStandFromBench = useCallback(() => {
     logCall('StationExperience.handleStandFromBench', {});
     machineDispatch({ type: 'STAND_FROM_BENCH' });
@@ -150,10 +164,14 @@ export function StationExperience({
 
   const handleEnterInterrogation = useCallback(() => {
     const knockCost = eavesdropRef.current.knockSuspicionPenalty;
+    const vouchCost = eavesdropRef.current.vouchingSuspicionPenalty;
     logCall('StationExperience.handleEnterInterrogation', {
       knockSucceeded: eavesdropRef.current.knockSucceeded,
+      leoVouched: eavesdropRef.current.leoVouched,
       knockCost,
+      vouchCost,
     });
+    setCaseFileExpanded(false);
     machineDispatch({ type: 'START_ENTER_INTERROGATION' });
 
     if (transitionTimerRef.current !== null) {
@@ -166,6 +184,13 @@ export function StationExperience({
           type: 'ADD_SUSPICION',
           amount: knockCost,
           reason: 'knock heard',
+        });
+      }
+      if (vouchCost > 0) {
+        gameDispatch({
+          type: 'ADD_SUSPICION',
+          amount: vouchCost,
+          reason: 'Leo vouched for you',
         });
       }
       gameDispatch({ type: 'SET_SCREEN', screen: 'interrogation' });
@@ -239,9 +264,11 @@ export function StationExperience({
   const keysRef = useStationControls({
     machineState,
     alibiPrepActive: alibiPrep.isActive,
+    alibiFallbackActive: alibiPrep.mode === 'fallback',
     onInteract: handleInteract,
     onCloseMap: handleCloseMap,
     onToggleMap: handleToggleMap,
+    onToggleCaseFile: handleToggleCaseFile,
     onAlibiChoice: alibiPrep.selectChoice,
     onFinishAlibiPrep: alibiPrep.finishPrep,
     onStandFromBench: handleStandFromBench,
@@ -271,6 +298,7 @@ export function StationExperience({
       <StationScene
         playerPreset={playerPreset}
         machineState={machineState}
+        alibiPrepActive={alibiPrep.isActive}
         keysRef={keysRef}
         spawnRequest={spawnRequest}
         nearbyInteractableId={nearby?.id ?? null}
@@ -291,12 +319,14 @@ export function StationExperience({
         escalationTierId={escalationTier.id}
         fileSlamTrigger={fileSlamTrigger}
         inspectorAudioRef={inspectorAudioRef}
+        leoAudioRef={leoAudioRef}
         onNearbyChange={setNearby}
         onDoorDistanceChange={setDoorDistance}
       />
 
       <AlibiPrepOverlay
         prep={alibiPrep}
+        playerName={gameState.suspects.suspect1}
         hidden={machineState.isMapOpen || machineState.mode !== 'EXPLORING'}
       />
 
@@ -307,8 +337,8 @@ export function StationExperience({
         visible={machineState.mode === 'EXPLORING' && !machineState.isMapOpen}
       />
 
-      {machineState.mode === 'INTERROGATION' && (
-        gameState.screen === 'verdict' ? (
+      {machineState.mode === 'INTERROGATION' &&
+        (gameState.screen === 'verdict' ? (
           <EndingExperience
             gameState={gameState}
             knockUsed={eavesdrop.knockUsed}
@@ -329,20 +359,26 @@ export function StationExperience({
               />
             </div>
           </>
-        )
-      )}
+        ))}
 
       <TownMapOverlay open={machineState.isMapOpen} onClose={handleCloseMap} />
 
       {gameState.screen !== 'verdict' && (
         <StationHud
           machineState={machineState}
+          playerName={gameState.suspects.suspect1}
+          alibiPrepActive={alibiPrep.isActive}
+          caseFileExpanded={caseFileExpanded}
+          onToggleCaseFile={handleToggleCaseFile}
           nearbyPrompt={alibiPrep.isActive ? null : nearbyPrompt}
           unlockNotice={
             eavesdrop.unlockNoticeVisible ? 'Your turn. Press [E] at the door to enter.' : null
           }
-          agreedStoryText={alibiPrep.agreedStoryText}
-          showAgreedStory={true}
+          agreedStory={alibiPrep.agreedStory}
+          isExtractingStory={alibiPrep.isExtracting}
+          isStoryFrozen={alibiPrep.isFrozen}
+          isLiveVoiceAlibi={alibiPrep.mode === 'voice'}
+          isGeneratingScript={alibiPrep.isGeneratingScript}
           canLeaveRoom={canLeaveRoom}
           showLeaveButton={true}
           onLeaveRoom={handleLeaveRoom}

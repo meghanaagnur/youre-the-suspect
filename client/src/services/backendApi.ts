@@ -3,23 +3,28 @@
  *
  * Feature:
  *   Typed fetch wrappers for communicating with the local Express backend
- *   (`/api/health`, `/api/live/token`, `/api/analyst/check`, `/api/closing/*`).
+ *   (`/api/health`, `/api/live/token`, `/api/live/leo-token`, `/api/alibi/*`,
+ *   `/api/analyst/check`, `/api/closing/*`, `/api/mugshot/generate`).
  *
  * Use cases:
  *   - Check backend and `GEMINI_API_KEY` readiness on the Title screen.
- *   - Mint single-use `v1beta` ephemeral tokens for the Live API Inspector.
+ *   - Mint single-use `v1beta` ephemeral tokens for Inspector Moreau and Leo.
+ *   - Extract live Agreed Story JSON and generate Leo's custom interrogation script.
  *   - Submit full statement logs to the Gemini 4 Neon Analyst agent.
- *   - Request the post-Round-5 final follow-up question and closing verdict line.
  */
 
 import { CONFIG } from '../../../shared/config.js';
 import type {
+  AgreedStoryData,
+  AlibiExtractRequest,
   AnalystCheckRequest,
   AnalystCheckResponse,
   ClosingLineRequest,
   ClosingLineResponse,
   FinalFollowUpRequest,
   FinalFollowUpResponse,
+  GeneratedLeoScript,
+  GenerateLeoScriptRequest,
   HealthResponse,
   LiveTokenResponse,
   MugshotGenerateRequest,
@@ -79,7 +84,7 @@ export async function fetchHealth(): Promise<HealthResponse> {
 }
 
 /**
- * Requests a single-use locked `v1beta` ephemeral token for Gemini 4 Live.
+ * Requests a single-use locked `v1beta` ephemeral token for Inspector Moreau's Live session.
  *
  * @param suspect1 - Display name of Suspect 1.
  * @param suspect2 - Display name of Suspect 2.
@@ -106,10 +111,94 @@ export async function requestLiveToken(
 }
 
 /**
+ * Requests a single-use locked `v1beta` ephemeral token for Leo's bench voice alibi session.
+ *
+ * @param playerName - Display name of the player.
+ * @returns `LiveTokenResponse` containing `{ token, model, expiresAt }`.
+ */
+export async function requestLeoLiveToken(playerName: string): Promise<LiveTokenResponse> {
+  logCall('backendApi.requestLeoLiveToken', { playerName });
+  const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/live/leo-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ playerName }),
+  });
+  const payload = await parseJsonOrThrow<LiveTokenResponse>(response);
+  logGeminiCall({
+    scope: 'backend.leoLiveToken',
+    model: payload.model,
+    prompt: { playerName },
+    output: { tokenIssued: true, expiresAt: payload.expiresAt },
+  });
+  return payload;
+}
+
+/**
+ * Sends the live bench alibi transcript to Gemini 4 Neon to extract the structured Agreed Story card.
+ *
+ * @param request - `{ playerName, transcript }`.
+ * @returns Structured `AgreedStoryData`.
+ */
+export async function requestAlibiExtract(
+  request: AlibiExtractRequest
+): Promise<AgreedStoryData> {
+  logCall('backendApi.requestAlibiExtract', {
+    playerName: request.playerName,
+    lineCount: request.transcript.length,
+  });
+  const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/alibi/extract`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  const result = await parseJsonOrThrow<AgreedStoryData>(response);
+  logGeminiCall({
+    scope: 'backend.alibiExtract',
+    model: CONFIG.MODELS.ANALYST,
+    prompt: { playerName: request.playerName, lineCount: request.transcript.length },
+    output: result,
+  });
+  return result;
+}
+
+/**
+ * Generates Leo's 10–12 line custom interrogation script from the frozen Agreed Story.
+ *
+ * @param request - `{ playerName, agreedStory }`.
+ * @returns Structured `GeneratedLeoScript`.
+ */
+export async function requestGenerateLeoScript(
+  request: GenerateLeoScriptRequest
+): Promise<GeneratedLeoScript> {
+  logCall('backendApi.requestGenerateLeoScript', {
+    playerName: request.playerName,
+    playerPlace: request.agreedStory.player_alibi.place,
+    leoPlace: request.agreedStory.leo_alibi.place,
+  });
+  const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/alibi/generate-script`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  const result = await parseJsonOrThrow<GeneratedLeoScript>(response);
+  logGeminiCall({
+    scope: 'backend.generateLeoScript',
+    model: CONFIG.MODELS.ANALYST,
+    prompt: { playerName: request.playerName },
+    output: {
+      preKeyCount: result.preKeyLines.length,
+      noKnockCount: result.noKnockLines.length,
+      knockCount: result.knockLines.length,
+    },
+  });
+  return result;
+}
+
+/**
  * Sends the full interrogation statement log to the server-side Analyst agent.
  *
  * @param request - Chronological statements, revealed evidence, case summary, and suspects.
- * @returns Structured JSON contradiction report from Gemini 4 Neon.
+ * @returns Structured JSON contradiction/vouching report from Gemini 4 Neon.
  */
 export async function requestAnalystCheck(
   request: AnalystCheckRequest
@@ -146,8 +235,7 @@ export async function requestAnalystCheck(
 }
 
 /**
- * Requests ONE post-Round-5 final follow-up question targeting the weakest point
- * in the player's transcript from Gemini 4 Neon.
+ * Requests ONE final follow-up question targeting the weakest point in the transcript.
  *
  * @param request - Suspects, public case summary, revealed evidence, and transcript.
  * @returns Structured `{ question, weakPoint }` response.
@@ -185,8 +273,7 @@ export async function requestFinalFollowUp(
 }
 
 /**
- * Requests Inspector Deshmukh's closing accusation or release line matched to
- * the binary outcome decided by game logic.
+ * Requests Inspector Moreau's closing accusation or release line matched to the outcome.
  *
  * @param request - Outcome (`ARRESTED` | `WALK FREE`), suspicion, transcript, and contradictions.
  * @returns Structured `{ outcome, line, citedContradiction }` response.
@@ -227,10 +314,10 @@ export async function requestClosingLine(
 }
 
 /**
- * Sends a single memory-only webcam frame to the backend Nano Banana 2.1 endpoint.
+ * Sends a single in-memory 3D character render to the backend Nano Banana 2.1 endpoint.
  * Logs strictly metadata/lengths — never image data.
  *
- * @param request - Single webcam frame `{ imageBase64, mimeType }`.
+ * @param request - Character render `{ imageBase64, mimeType }`.
  * @param signal - Optional `AbortSignal` to cancel generation on Walk Free / timeout / reset.
  * @returns Generated B&W portrait `{ portraitBase64, mimeType }`.
  */

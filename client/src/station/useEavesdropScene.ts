@@ -1,35 +1,36 @@
 /**
- * Eavesdrop & Knock Timeline Hook (`client/src/station/useEavesdropScene.ts`)
+ * Eavesdrop & Glass Knock Timeline Hook (`client/src/station/useEavesdropScene.ts`)
  *
  * Feature:
- *   Drives Rohan's full station lifecycle:
- *     `waiting` (seated on bench during Alibi Prep)
- *     -> `rohan-entering` (walking to Door 01)
- *     -> `running` (scripted Room 01 interrogation timeline + knock window)
- *     -> `rohan-exiting` (walking out of Room 01 toward the Waiting Area)
- *     -> `unlocked` (Room 02 unlocked, `"Your turn. Press [E] to enter."`).
+ *   Drives Leo's full station lifecycle using either the dynamically generated
+ *   10–12 line script built from the player's actual Voice Alibi with Leo OR the
+ *   fallback timeline from `/story/case.ts`:
+ *     `waiting` (seated on bench during 90s Alibi Prep)
+ *     -> `rohan-entering` (walking through the door into the Interrogation Room)
+ *     -> `running` (alternating Inspector Moreau / Leo lines + glass knock window)
+ *     -> `rohan-exiting` (walking out back to the Hall bench)
+ *     -> `unlocked` (`[E] Your turn`).
  *
  * Use cases:
- *   - Keep Rohan's Room 01 timer paused until the Waiting Room Alibi Prep finishes.
- *   - Run the alternating Inspector/Rohan dialogue continuously even when player walks away.
- *   - Personalize `[player]` inside Rohan's chai-stall claim and pass `priorStatements`
- *     into Room 02.
+ *   - Support dynamic Gemini 4 Neon scripts where Leo sticks to his agreed alibi and
+ *     either vouches for the player (no knock -> +10 suspicion) or stays disciplined (knock).
+ *   - Run continuously even while the player walks away from the door.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { AnalystStatementItem } from '../../../shared/types.js';
 import {
-  buildPriorStatements,
-  getActiveStoryLine,
-  getBranchDurationSec,
+  formatLineForPlayer,
   STORY_CASE,
+  type StoryBranch,
   type StorySpeaker,
+  type StoryTimelineLine,
 } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 import { playDoorKnockSound } from './knockAudio.js';
 
-/** Lifecycle phase of Rohan's scripted Room 01 scene. */
+/** Lifecycle phase of Leo's interrogation scene. */
 export type EavesdropPhase =
   | 'waiting'
   | 'rohan-entering'
@@ -52,7 +53,10 @@ export interface EavesdropSceneController {
   isKnockWindowOpen: boolean;
   knockUsed: boolean;
   knockSucceeded: boolean;
+  /** True when Leo vouched for the player (no valid knock landed during the key moment). */
+  leoVouched: boolean;
   knockSuspicionPenalty: number;
+  vouchingSuspicionPenalty: number;
   rohanEnterProgress: number;
   rohanExitProgress: number;
   unlockNoticeVisible: boolean;
@@ -61,17 +65,69 @@ export interface EavesdropSceneController {
   resetScene: () => void;
 }
 
+/** Computes total duration in seconds for a branch in `timeline`. */
+function computeTimelineDuration(
+  timeline: readonly StoryTimelineLine[],
+  knockSucceeded: boolean
+): number {
+  const branch: StoryBranch = knockSucceeded ? 'knock' : 'no-knock';
+  let maxEnd = 0;
+  for (const line of timeline) {
+    if ((line.branch === 'shared' || line.branch === branch) && line.endSec > maxEnd) {
+      maxEnd = line.endSec;
+    }
+  }
+  return maxEnd;
+}
+
+/** Finds the active timed line at `elapsedSec` inside `timeline`. */
+function findActiveLine(
+  timeline: readonly StoryTimelineLine[],
+  elapsedSec: number,
+  knockSucceeded: boolean,
+  playerName: string
+): StoryTimelineLine | null {
+  const branch: StoryBranch = knockSucceeded ? 'knock' : 'no-knock';
+  for (const line of timeline) {
+    if (line.branch !== 'shared' && line.branch !== branch) continue;
+    if (elapsedSec >= line.startSec && elapsedSec < line.endSec) {
+      return { ...line, text: formatLineForPlayer(line.text, playerName) };
+    }
+  }
+  return null;
+}
+
+/** Builds chronological `priorStatements` from the active timeline & branch. */
+function buildTimelinePriorStatements(
+  timeline: readonly StoryTimelineLine[],
+  knockSucceeded: boolean,
+  playerName: string
+): AnalystStatementItem[] {
+  const branch: StoryBranch = knockSucceeded ? 'knock' : 'no-knock';
+  return timeline
+    .filter((line) => line.branch === 'shared' || line.branch === branch)
+    .filter((line) => !(knockSucceeded && line.id === 'k1'))
+    .map((line) => ({
+      speaker: line.speaker,
+      text: formatLineForPlayer(line.text, playerName),
+    }));
+}
+
 /**
- * Runs Rohan's bench wait, Room 01 entry, scripted eavesdrop + knock timeline,
- * and Room 01 exit animation.
+ * Runs Leo's bench wait, room entry, dynamic or fallback interrogation timeline,
+ * glass knock window, and exit back to the Hall bench.
  *
- * @param started - True once Waiting Room Alibi Prep has finished.
- * @param playerName - Active Suspect 1 name used for `[player]` line substitution.
- * @returns Live eavesdrop state, animation progress values, and action handlers.
+ * @param started - True once Hall Alibi Prep has finished.
+ * @param playerName - Active Suspect 1 display name.
+ * @param customTimeline - Dynamically generated 10–12 line script (or `null` for default).
+ * @param isGeneratingScript - True while waiting for `POST /api/alibi/generate-script`.
+ * @returns Live eavesdrop state, animation progress values, penalties, and handlers.
  */
 export function useEavesdropScene(
   started: boolean,
-  playerName: string
+  playerName: string,
+  customTimeline: StoryTimelineLine[] | null = null,
+  isGeneratingScript = false
 ): EavesdropSceneController {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [phase, setPhase] = useState<EavesdropPhase>('waiting');
@@ -83,6 +139,11 @@ export function useEavesdropScene(
   const [rohanExitProgress, setRohanExitProgress] = useState(0);
   const [unlockNoticeVisible, setUnlockNoticeVisible] = useState(false);
 
+  const activeTimeline: readonly StoryTimelineLine[] = useMemo(
+    () => (customTimeline && customTimeline.length > 0 ? customTimeline : STORY_CASE.timeline),
+    [customTimeline]
+  );
+
   const knockSfxTimerRef = useRef<number | null>(null);
   const reactionTimerRef = useRef<number | null>(null);
   const unlockNoticeTimerRef = useRef<number | null>(null);
@@ -90,11 +151,15 @@ export function useEavesdropScene(
   const knockUsedRef = useRef(false);
   const knockSucceededRef = useRef(false);
   const elapsedRef = useRef(0);
+  const timelineRef = useRef<readonly StoryTimelineLine[]>(activeTimeline);
+  const generatingRef = useRef(isGeneratingScript);
 
   phaseRef.current = phase;
   knockUsedRef.current = knockUsed;
   knockSucceededRef.current = knockSucceeded;
   elapsedRef.current = elapsedSec;
+  timelineRef.current = activeTimeline;
+  generatingRef.current = isGeneratingScript;
 
   useEffect(() => {
     return () => {
@@ -104,26 +169,24 @@ export function useEavesdropScene(
     };
   }, []);
 
-  // Kick off Rohan walking from bench into Room 01 as soon as Alibi Prep finishes.
+  // Kick off Leo walking from the bench into the Interrogation Room once Alibi Prep finishes.
   useEffect(() => {
     if (started && phase === 'waiting') {
-      logCall('useEavesdropScene.beginRohanEntry', {});
+      logCall('useEavesdropScene.beginLeoEntry', {});
       setPhase('rohan-entering');
     }
   }, [started, phase]);
 
-  // Animate Rohan walking from Waiting Area bench to Door 01.
+  // Animate Leo walking from the Hall bench through the door to the suspect chair.
   useEffect(() => {
-    if (phase !== 'rohan-entering') {
-      return;
-    }
+    if (phase !== 'rohan-entering') return;
 
     const startTime = Date.now();
     const duration = CONFIG.ALIBI_PREP.ROHAN_WALK_IN_DURATION_MS;
     const interval = window.setInterval(() => {
       const progress = Math.min(1, (Date.now() - startTime) / duration);
       setRohanEnterProgress(progress);
-      if (progress >= 1) {
+      if (progress >= 1 && !generatingRef.current) {
         window.clearInterval(interval);
         setElapsedSec(0);
         setPhase('running');
@@ -133,16 +196,14 @@ export function useEavesdropScene(
     return () => window.clearInterval(interval);
   }, [phase]);
 
-  // Main continuous timeline timer (runs regardless of player distance to Door 01).
+  // Main continuous timeline timer (runs regardless of player distance to door).
   useEffect(() => {
-    if (phase !== 'running') {
-      return;
-    }
+    if (phase !== 'running') return;
 
     const startedAt = Date.now() - elapsedRef.current * 1000;
     const interval = window.setInterval(() => {
       const nextSec = (Date.now() - startedAt) / 1000;
-      const maxSec = getBranchDurationSec(knockSucceededRef.current);
+      const maxSec = computeTimelineDuration(timelineRef.current, knockSucceededRef.current);
       if (nextSec >= maxSec) {
         setElapsedSec(maxSec);
         setPhase('rohan-exiting');
@@ -155,11 +216,9 @@ export function useEavesdropScene(
     return () => window.clearInterval(interval);
   }, [phase]);
 
-  // Animate Rohan NPC walking out of Room 01 toward the Waiting Area.
+  // Animate Leo walking back out of the Interrogation Room to sit on the Hall bench.
   useEffect(() => {
-    if (phase !== 'rohan-exiting') {
-      return;
-    }
+    if (phase !== 'rohan-exiting') return;
 
     const startTime = Date.now();
     const duration = CONFIG.EAVESDROP.ROHAN_EXIT_DURATION_MS;
@@ -185,9 +244,9 @@ export function useEavesdropScene(
   const activeTimelineLine = useMemo(
     () =>
       phase === 'running'
-        ? getActiveStoryLine(elapsedSec, knockSucceeded, playerName)
+        ? findActiveLine(activeTimeline, elapsedSec, knockSucceeded, playerName)
         : null,
-    [phase, elapsedSec, knockSucceeded, playerName]
+    [activeTimeline, phase, elapsedSec, knockSucceeded, playerName]
   );
 
   const isKnockWindowOpen = Boolean(
@@ -195,11 +254,10 @@ export function useEavesdropScene(
   );
 
   const triggerKnock = useCallback(() => {
-    if (phaseRef.current !== 'running' || knockUsedRef.current) {
-      return;
-    }
+    if (phaseRef.current !== 'running' || knockUsedRef.current) return;
 
-    const currentStory = getActiveStoryLine(
+    const currentStory = findActiveLine(
+      timelineRef.current,
       elapsedRef.current,
       knockSucceededRef.current,
       playerName
@@ -221,9 +279,10 @@ export function useEavesdropScene(
       setShowKnockSfx(false);
     }, CONFIG.EAVESDROP.KNOCK_FLASH_MS);
 
-    if (inWindow) {
+    if (inWindow && currentStory) {
       setKnockSucceeded(true);
-      setElapsedSec(46.01);
+      // Jump straight to the first KNOCK branch line right after the key question ends.
+      setElapsedSec(currentStory.endSec + 0.02);
     } else {
       setShowOutsideReaction(true);
       if (reactionTimerRef.current !== null) {
@@ -251,15 +310,6 @@ export function useEavesdropScene(
     setUnlockNoticeVisible(false);
   }, []);
 
-  /**
-   * Adapts subtitle display wording to Station V2's single-room glass-wall layout
-   * without modifying the immutable `/story/case.ts` story data file.
-   */
-  const adaptLineForGlassLayout = (text: string): string =>
-    text
-      .replace(/at the door\?/gi, 'at the glass?')
-      .replace(/Send your friend into Room 02\./gi, 'Send your friend in.');
-
   const currentLine: ActiveSubtitleLine | null = useMemo(() => {
     if (showKnockSfx) {
       return {
@@ -271,7 +321,7 @@ export function useEavesdropScene(
     if (showOutsideReaction) {
       return {
         speaker: STORY_CASE.knockReactionLine.speaker,
-        text: adaptLineForGlassLayout(STORY_CASE.knockReactionLine.text),
+        text: STORY_CASE.knockReactionLine.text,
         isKnockWindow: false,
       };
     }
@@ -280,17 +330,20 @@ export function useEavesdropScene(
     }
     return {
       speaker: activeTimelineLine.speaker,
-      text: adaptLineForGlassLayout(activeTimelineLine.text),
+      text: activeTimelineLine.text,
       isKnockWindow: Boolean(activeTimelineLine.isKnockWindow && !knockUsed),
     };
   }, [showKnockSfx, showOutsideReaction, activeTimelineLine, knockUsed]);
 
   const priorStatements = useMemo(
-    () => buildPriorStatements(knockSucceeded, playerName),
-    [knockSucceeded, playerName]
+    () => buildTimelinePriorStatements(activeTimeline, knockSucceeded, playerName),
+    [activeTimeline, knockSucceeded, playerName]
   );
 
+  // Without a valid knock during the key moment, Leo vouches for the player (+10 suspicion).
+  const leoVouched = !knockSucceeded;
   const knockSuspicionPenalty = knockUsed ? CONFIG.EAVESDROP.KNOCK_SUSPICION_COST : 0;
+  const vouchingSuspicionPenalty = leoVouched ? CONFIG.GAME_RULES.SUSPICION_DELTAS.VOUCHING : 0;
 
   return {
     phase,
@@ -299,7 +352,9 @@ export function useEavesdropScene(
     isKnockWindowOpen,
     knockUsed,
     knockSucceeded,
+    leoVouched,
     knockSuspicionPenalty,
+    vouchingSuspicionPenalty,
     rohanEnterProgress,
     rohanExitProgress,
     unlockNoticeVisible,

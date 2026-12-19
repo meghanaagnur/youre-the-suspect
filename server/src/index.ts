@@ -17,6 +17,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CONFIG } from '../../shared/config.js';
+import { alibiRouter } from './routes/alibiRoutes.js';
 import { analystRouter } from './routes/analystRoutes.js';
 import { closingRouter } from './routes/closingRoutes.js';
 import { healthRouter } from './routes/healthRoutes.js';
@@ -70,6 +71,7 @@ export function createApp(): express.Express {
 
   app.use(`${CONFIG.NETWORK.API_PREFIX}/health`, healthRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/live`, liveRouter);
+  app.use(`${CONFIG.NETWORK.API_PREFIX}/alibi`, alibiRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/analyst`, analystRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/closing`, closingRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/mugshot`, mugshotRouter);

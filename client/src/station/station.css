@@ -690,3 +690,326 @@
   border: 2px solid #f2b33d;
   box-shadow: 0 32px 90px rgba(0, 0, 0, 0.85), inset 0 0 40px rgba(0, 0, 0, 0.4);
 }
+
+/* ================= VOICE ALIBI WITH LEO: CASE FILE MINI CARD & LIVE AGREED STORY ================= */
+.case-file-mini-card {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 28;
+  width: 286px;
+  background: rgba(16, 20, 28, 0.92);
+  border: 1px solid rgba(242, 179, 61, 0.48);
+  border-left: 3px solid #f2b33d;
+  border-radius: 5px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62);
+  overflow: hidden;
+  transition: width 160ms ease;
+}
+
+.case-file-mini-card.expanded {
+  width: min(410px, calc(100vw - 2rem));
+}
+
+.case-file-mini-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.78rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.case-file-mini-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.case-file-mini-code {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  color: #f2b33d;
+}
+
+.case-file-mini-name {
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.94rem;
+  letter-spacing: 0.05em;
+  color: #f2efe6;
+  text-transform: uppercase;
+}
+
+.case-file-mini-toggle {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.68rem;
+  color: #c9ced8;
+  padding: 0.18rem 0.42rem;
+  border: 1px solid rgba(242, 239, 230, 0.22);
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.case-file-mini-teaser {
+  margin: 0;
+  padding: 0 0.78rem 0.58rem;
+  font-size: 0.73rem;
+  line-height: 1.38;
+  color: #b7bfce;
+}
+
+.case-file-mini-body {
+  padding: 0.2rem 0.78rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border-top: 1px solid rgba(242, 239, 230, 0.1);
+}
+
+.case-file-mini-meta {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.7rem;
+  color: #f2b33d;
+  padding-top: 0.35rem;
+}
+
+.case-file-mini-summary {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.46;
+  color: #e4e1d8;
+}
+
+.case-file-mini-secret {
+  padding: 0.5rem 0.62rem;
+  background: rgba(229, 72, 77, 0.13);
+  border: 1px solid rgba(229, 72, 77, 0.45);
+  border-radius: 4px;
+}
+
+.case-file-mini-secret-tag {
+  display: block;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  color: #ff797d;
+  margin-bottom: 0.2rem;
+}
+
+.case-file-mini-secret p {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.42;
+  color: #f2efe6;
+}
+
+.station-controls-hint.shifted {
+  top: 5.75rem;
+}
+
+/* Bottom-right live structured Agreed Story card */
+.agreed-story-hud.live-card {
+  top: auto;
+  left: auto;
+  right: 1rem;
+  bottom: 1rem;
+  width: 288px;
+  max-width: calc(100vw - 2rem);
+  padding: 0.68rem 0.82rem;
+  background: rgba(15, 19, 27, 0.93);
+  border: 1px solid rgba(242, 179, 61, 0.52);
+  border-left: 3px solid #f2b33d;
+  border-radius: 5px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  z-index: 27;
+}
+
+.agreed-story-hud.live-card.compact {
+  bottom: 6.4rem;
+  right: 1rem;
+  width: 236px;
+  padding: 0.5rem 0.65rem;
+  opacity: 0.9;
+}
+
+.agreed-story-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.agreed-story-chip {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.11em;
+  padding: 0.12rem 0.4rem;
+  border-radius: 2px;
+}
+
+.agreed-story-chip.live {
+  background: rgba(78, 185, 134, 0.2);
+  border: 1px solid rgba(105, 224, 168, 0.55);
+  color: #9bf2d0;
+}
+
+.agreed-story-chip.updating {
+  background: rgba(242, 179, 61, 0.2);
+  border: 1px solid rgba(242, 179, 61, 0.65);
+  color: #f2b33d;
+}
+
+.agreed-story-chip.frozen {
+  background: rgba(201, 206, 216, 0.14);
+  border: 1px solid rgba(201, 206, 216, 0.35);
+  color: #d6dce6;
+}
+
+.agreed-story-section {
+  border-top: 1px solid rgba(242, 239, 230, 0.08);
+  padding-top: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+}
+
+.agreed-story-who {
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.09em;
+  color: #f2b33d;
+}
+
+.agreed-story-who.warn {
+  color: #ff8c66;
+}
+
+.agreed-story-line {
+  font-size: 0.74rem;
+  line-height: 1.32;
+  color: #f2efe6;
+}
+
+.agreed-story-line span {
+  color: #9ca5b6;
+  margin-right: 0.22rem;
+}
+
+.agreed-story-open {
+  border-top: 1px solid rgba(242, 239, 230, 0.08);
+  padding-top: 0.35rem;
+}
+
+.agreed-story-open ul {
+  margin: 0.18rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #d9cfc0;
+}
+
+/* Voice Alibi Push-to-Talk Panel */
+.voice-alibi-panel {
+  width: min(560px, calc(100vw - 22rem));
+}
+
+.voice-alibi-bubble-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.voice-fallback-link {
+  background: transparent;
+  border: 1px solid rgba(242, 239, 230, 0.22);
+  color: #b7bfce;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.66rem;
+  padding: 0.16rem 0.48rem;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.voice-fallback-link:hover {
+  border-color: #f2b33d;
+  color: #f2b33d;
+}
+
+.voice-fallback-note {
+  font-size: 0.7rem;
+  color: #f2b33d;
+}
+
+.voice-player-echo {
+  margin: 0.45rem 0 0;
+  padding-top: 0.38rem;
+  border-top: 1px solid rgba(242, 239, 230, 0.12);
+  font-size: 0.78rem;
+  color: #a9d2ff;
+}
+
+.voice-ptt-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.85rem 1.2rem;
+  background: rgba(24, 30, 40, 0.94);
+  border: 1.5px solid #f2b33d;
+  border-radius: 6px;
+  color: #f2efe6;
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.98rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
+  transition: background 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+
+.voice-ptt-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.voice-ptt-btn.active {
+  background: rgba(242, 179, 61, 0.24);
+  box-shadow: 0 0 24px rgba(242, 179, 61, 0.42);
+  transform: translateY(1px);
+}
+
+.voice-ptt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f2b33d;
+}
+
+.voice-ptt-btn.active .voice-ptt-dot {
+  background: #e5484d;
+  box-shadow: 0 0 10px #e5484d;
+}
+
+.voice-ptt-meter {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  background: #f2b33d;
+  transform-origin: left center;
+  transition: transform 60ms linear;
+}

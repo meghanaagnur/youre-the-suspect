@@ -98,10 +98,21 @@ export function TruthPanelContent({
 
   const knockCount = knockUsed ? 1 : 0;
   const decisiveClue = pickDecisiveClue(contradictions, revealedEvidence, playerName);
-  const leoFate =
-    variant === 'arrested'
-      ? STORY_CASE.roles.leoFateArrested
-      : STORY_CASE.roles.leoFateWalkFree;
+  // Exact 3-way Leo's Fate rule:
+  // - Leo didn't vouch (valid glass knock landed) -> "Leo walked free"
+  // - Leo vouched AND player was arrested -> "Leo was arrested too"
+  // - Otherwise (Leo vouched while player walked free) -> "Leo is under investigation"
+  const leoVouched = !knockSucceeded;
+  const leoFateHeadline = !leoVouched
+    ? 'Leo walked free'
+    : variant === 'arrested'
+      ? 'Leo was arrested too'
+      : 'Leo is under investigation';
+  const leoFateDetail = !leoVouched
+    ? 'He stayed disciplined under Moreau’s questioning and never vouched for you.'
+    : variant === 'arrested'
+      ? 'His vouching slip tied you together, and his initials on the 21:55 delivery note sealed it.'
+      : 'His vouching slip kept Moreau’s eyes on him — and the loading-dock note still bears his initials.';
 
   return (
     <div className="ending-truth-panel">
@@ -201,7 +212,7 @@ export function TruthPanelContent({
             color: '#2d313a',
           }}
         >
-          <strong>LEO&apos;S FATE:</strong> {leoFate}
+          <strong>LEO&apos;S FATE: {leoFateHeadline}</strong> — {leoFateDetail}
         </div>
       </div>
 

@@ -30,6 +30,7 @@ import type { MovementKeysState } from './useStationControls.js';
 interface StationSceneProps {
   playerPreset: PlayerPresetId;
   machineState: StationMachineState;
+  alibiPrepActive: boolean;
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
   nearbyInteractableId: StationInteractableId | null;
@@ -42,6 +43,7 @@ interface StationSceneProps {
   escalationTierId: EscalationTierId;
   fileSlamTrigger: number;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
+  leoAudioRef?: MutableRefObject<LiveAudioBridge>;
   onNearbyChange: (interactable: StationInteractable | null) => void;
   onDoorDistanceChange?: (distance: number) => void;
 }
@@ -55,6 +57,7 @@ interface StationSceneProps {
 export function StationScene({
   playerPreset,
   machineState,
+  alibiPrepActive,
   keysRef,
   spawnRequest,
   nearbyInteractableId,
@@ -67,6 +70,7 @@ export function StationScene({
   escalationTierId,
   fileSlamTrigger,
   inspectorAudioRef,
+  leoAudioRef,
   onNearbyChange,
   onDoorDistanceChange,
 }: StationSceneProps) {
@@ -121,10 +125,12 @@ export function StationScene({
           escalationTierId={escalationTierId}
           fileSlamTrigger={fileSlamTrigger}
           inspectorAudioRef={inspectorAudioRef}
+          leoAudioRef={leoAudioRef}
         />
         <PlayerController
           playerPreset={playerPreset}
           machineState={machineState}
+          alibiPrepActive={alibiPrepActive}
           isKnockWindowOpen={isKnockWindowOpen}
           fileSlamTrigger={fileSlamTrigger}
           keysRef={keysRef}

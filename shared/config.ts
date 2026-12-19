@@ -41,6 +41,10 @@ export const CONFIG = {
     VOICE_NAME: 'Charon',
     /** Regional English accent pairing smoothly with French noir phrasing. */
     LANGUAGE_CODE: 'en-GB',
+    /** Younger, quick, nervous-energy prebuilt voice for Leo's Live Alibi session. */
+    LEO_VOICE_NAME: 'Puck',
+    /** Language hint for Leo's Live API session. */
+    LEO_LANGUAGE_CODE: 'en-US',
     /** Native microphone input PCM sample rate expected by Gemini Live API. */
     INPUT_SAMPLE_RATE: 16000,
     /** Native audio output PCM sample rate emitted by Gemini Live API. */
@@ -317,6 +321,10 @@ export const CONFIG = {
     SEATED_POSITION: { x: 0.35, z: -2.85 },
     /** Seated player facing yaw inside the interrogation room (facing -X toward Inspector). */
     SEATED_ROTATION_Y: -Math.PI / 2,
+    /** Fixed bench-prep camera framing both Leo and the player seated together on the bench. */
+    ALIBI_BENCH_CAMERA_POSITION: { x: 1.65, y: 1.92, z: 1.35 },
+    /** Target point between Leo and the player on the Hall bench during Alibi Prep. */
+    ALIBI_BENCH_CAMERA_TARGET: { x: -0.45, y: 1.08, z: 3.55 },
     /** Player seated coordinates on the right half of the long wooden Hall bench. */
     BENCH_PLAYER_SIT_POSITION: { x: 0.35, z: 3.55 },
     /** Fixed seated camera viewing the interrogation room clearly through the 6m glass wall. */
@@ -368,14 +376,18 @@ export const CONFIG = {
   },
 
   /**
-   * Checkpoint 3A Hall Alibi Prep settings.
+   * Hall Voice Alibi Prep settings with Leo (second Gemini Live session).
    */
   ALIBI_PREP: {
-    /** Countdown duration for coordinating story with Rohan on arrival (seconds). */
-    DURATION_SECONDS: 60,
-    /** Time for Rohan NPC to walk from the Hall bench through the door into the interrogation room (ms). */
+    /** Countdown duration for coordinating voice alibi with Leo on the bench (90 seconds). */
+    DURATION_SECONDS: 90,
+    /** Interval (ms) between background Gemini 4 Neon agreed-story extractions (~10 s). */
+    EXTRACT_INTERVAL_MS: 10000,
+    /** Duration per spoken line when scheduling Leo's generated interrogation script (seconds). */
+    GENERATED_LINE_SECONDS: 6,
+    /** Time for Leo NPC to walk from the Hall bench through the door into the interrogation room (ms). */
     ROHAN_WALK_IN_DURATION_MS: 3800,
-    /** Seated Rohan NPC coordinates on the left half of the Hall wooden bench (top Y = 0.51). */
+    /** Seated Leo NPC coordinates on the left half of the Hall wooden bench (top Y = 0.51). */
     BENCH_SIT_POSITION: { x: -1.35, y: 0.51, z: 3.55 },
   },
 

@@ -1,14 +1,16 @@
 /**
- * Hall Alibi Prep Overlay (`client/src/station/AlibiPrepOverlay.tsx`)
+ * Hall Voice Alibi Prep Overlay (`client/src/station/AlibiPrepOverlay.tsx`)
  *
  * Feature:
- *   Renders the 60-second `"ALIBI PREP"` timer bar at the top, the player's
- *   one-time Private Plan card, and Leo's speech bubble with 3 clickable /
- *   `1`–`3` keyboard reply choices.
+ *   Renders the 90-second `"ALIBI PREP"` timer bar at the top and either:
+ *   - **Live Voice mode**: Leo's live speech captions, `HOLD [SPACE] TO TALK TO LEO`
+ *     Push-to-Talk bar with audio level meter, and a fallback toggle button.
+ *   - **Fallback 3-choice mode**: Leo's speech bubble + 3 clickable / `1`–`3` reply choices
+ *     when mic permission is denied or the Live session fails.
  *
  * Use cases:
- *   - Let the player quickly lock in their separate-station cover plan before
- *     Leo goes into the interrogation room.
+ *   - Coordinate a real spoken alibi with Leo on the Hall bench for 90 seconds.
+ *   - Seamlessly fall back to 3 text choices so the game can never stall.
  */
 
 import { STORY_CASE } from '../story/case.js';
@@ -17,6 +19,7 @@ import type { AlibiPrepController } from './useAlibiPrep.js';
 
 interface AlibiPrepOverlayProps {
   prep: AlibiPrepController;
+  playerName: string;
   hidden: boolean;
 }
 
@@ -33,22 +36,23 @@ function formatClock(totalSeconds: number): string {
 }
 
 /**
- * Renders the Hall Alibi Prep timer, Private Plan card, and Leo dialogue box.
+ * Renders the 90-second Hall Voice Alibi timer and either Live PTT controls or 3-choice fallback.
  *
- * @param props - Active `AlibiPrepController` and flag hiding overlay while Museum Map is open.
- * @returns Alibi Prep overlay JSX or null when prep is finished or map is open.
+ * @param props - Active `AlibiPrepController`, player name, and hidden flag (when map open).
+ * @returns Alibi Prep overlay JSX or null when finished/hidden.
  */
-export function AlibiPrepOverlay({ prep, hidden }: AlibiPrepOverlayProps) {
+export function AlibiPrepOverlay({ prep, playerName, hidden }: AlibiPrepOverlayProps) {
   if (!prep.isActive || hidden) {
     return null;
   }
 
   logCall('AlibiPrepOverlay.render', {
+    mode: prep.mode,
     secondsLeft: prep.secondsLeft,
-    privateCardVisible: prep.privateCardVisible,
+    voiceStatus: prep.voiceStatus,
   });
 
-  const urgent = prep.secondsLeft <= 10;
+  const urgent = prep.secondsLeft <= 15;
 
   return (
     <>
@@ -60,46 +64,96 @@ export function AlibiPrepOverlay({ prep, hidden }: AlibiPrepOverlayProps) {
         </button>
       </div>
 
-      {prep.privateCardVisible && (
-        <aside className="private-secret-card" role="dialog" aria-label="Your Private Plan">
-          <div className="private-secret-stamp">PRIVATE · DO NOT TELL MOREAU</div>
-          <p className="private-secret-text">{STORY_CASE.roles.playerSecret}</p>
+      {prep.mode === 'voice' ? (
+        <section className="rohan-dialog-panel voice-alibi-panel" aria-label="Voice Alibi with Leo">
+          <div className="rohan-bubble">
+            <div className="voice-alibi-bubble-head">
+              <span className="rohan-speaker-tag">
+                LEO (on the bench) ·{' '}
+                {prep.voiceStatus === 'connecting'
+                  ? 'CONNECTING…'
+                  : prep.isLeoSpeaking
+                    ? 'SPEAKING'
+                    : 'LISTENING'}
+              </span>
+              <button
+                type="button"
+                className="voice-fallback-link"
+                onClick={() => prep.switchToFallback('Switched to quick choices.')}
+              >
+                Use text choices
+              </button>
+            </div>
+            <p className="rohan-bubble-text">
+              {prep.latestLeoLine
+                ? `“${prep.latestLeoLine}”`
+                : prep.voiceStatus === 'connecting'
+                  ? 'Connecting voice line with Leo…'
+                  : 'Hold Space to coordinate your alibi with Leo.'}
+            </p>
+            {prep.latestPlayerLine && (
+              <p className="voice-player-echo">
+                <strong>{playerName.toUpperCase()}:</strong> {prep.latestPlayerLine}
+              </p>
+            )}
+          </div>
+
           <button
             type="button"
-            className="btn-secondary"
-            style={{ padding: '0.4rem 0.9rem', fontSize: '0.76rem', alignSelf: 'flex-end' }}
-            onClick={prep.dismissPrivateCard}
+            className={`voice-ptt-btn ${prep.isPlayerTalking ? 'active' : ''}`}
+            disabled={prep.voiceStatus !== 'connected'}
+            onMouseDown={prep.startTalkingToLeo}
+            onMouseUp={prep.stopTalkingToLeo}
+            onMouseLeave={prep.stopTalkingToLeo}
+            onTouchStart={(e) => {
+              e.preventDefault();
+              prep.startTalkingToLeo();
+            }}
+            onTouchEnd={prep.stopTalkingToLeo}
           >
-            Got it
+            <span className="voice-ptt-dot" aria-hidden="true" />
+            <span>
+              {prep.isPlayerTalking
+                ? 'TALKING TO LEO — RELEASE [SPACE] WHEN DONE'
+                : 'HOLD [SPACE] TO TALK TO LEO'}
+            </span>
+            <span
+              className="voice-ptt-meter"
+              style={{ transform: `scaleX(${Math.min(1, prep.micLevel * 5)})` }}
+              aria-hidden="true"
+            />
           </button>
-        </aside>
+        </section>
+      ) : (
+        <section className="rohan-dialog-panel" aria-label="Fallback Alibi Choices with Leo">
+          <div className="rohan-bubble">
+            <div className="voice-alibi-bubble-head">
+              <span className="rohan-speaker-tag">LEO (on the bench · QUICK CHOICES)</span>
+              {prep.fallbackReason && (
+                <span className="voice-fallback-note">{prep.fallbackReason}</span>
+              )}
+            </div>
+            <p className="rohan-bubble-text">&ldquo;{prep.partnerBubble}&rdquo;</p>
+          </div>
+
+          <div className="rohan-choices">
+            {STORY_CASE.alibiPrep.choices.map((choice) => {
+              const picked = prep.selectedKeys.includes(choice.key);
+              return (
+                <button
+                  key={choice.key}
+                  type="button"
+                  className={`rohan-choice-btn ${picked ? 'picked' : ''}`}
+                  onClick={() => prep.selectChoice(choice.key)}
+                >
+                  <span className="rohan-choice-key">{choice.key}</span>
+                  <span>{choice.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
-
-      <section className="rohan-dialog-panel" aria-label={`Talk with ${STORY_CASE.coSuspectName}`}>
-        <div className="rohan-bubble">
-          <span className="rohan-speaker-tag">
-            {STORY_CASE.coSuspectName.toUpperCase()} (on the bench)
-          </span>
-          <p className="rohan-bubble-text">&ldquo;{prep.partnerBubble}&rdquo;</p>
-        </div>
-
-        <div className="rohan-choices">
-          {STORY_CASE.alibiPrep.choices.map((choice) => {
-            const picked = prep.selectedKeys.includes(choice.key);
-            return (
-              <button
-                key={choice.key}
-                type="button"
-                className={`rohan-choice-btn ${picked ? 'picked' : ''}`}
-                onClick={() => prep.selectChoice(choice.key)}
-              >
-                <span className="rohan-choice-key">{choice.key}</span>
-                <span>{choice.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
     </>
   );
 }
