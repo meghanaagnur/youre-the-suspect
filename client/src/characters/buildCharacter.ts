@@ -172,12 +172,27 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   accessories.name = 'accessories';
 
   // ---------------- LEGS (short chunky toy proportions, hip pivot at y = 0.50 -> shoe bottom = 0.000) ----------------
+  const bottomStyle = spec.accessories.bottomStyle ?? 'trousers';
   const buildLeg = (side: -1 | 1, name: string): THREE.Group => {
     const leg = new THREE.Group();
     leg.name = name;
     leg.position.set(side * 0.135, CHARACTER_STANDING_HIP_Y, 0);
-    leg.add(makeBox(0.18, 0.42, 0.2, spec.trousersColor, [0, -0.21, 0]));
-    leg.add(makeBox(0.2, 0.1, 0.27, spec.shoeColor, [0, -0.45, 0.035]));
+
+    if (bottomStyle === 'skirt') {
+      // Upper thigh covered by skirt colour + lower bare shin + shoe (animates cleanly when walking/sitting).
+      leg.add(makeBox(0.205, 0.21, 0.22, spec.trousersColor, [0, -0.105, 0]));
+      leg.add(makeBox(0.145, 0.21, 0.155, spec.skinColor, [0, -0.315, 0]));
+      leg.add(makeBox(0.185, 0.095, 0.255, spec.shoeColor, [0, -0.4525, 0.03]));
+    } else if (bottomStyle === 'jeans') {
+      // Chunky denim leg + subtle rolled cuff at the ankle + sneaker shoe.
+      leg.add(makeBox(0.185, 0.36, 0.205, spec.trousersColor, [0, -0.18, 0]));
+      leg.add(makeBox(0.195, 0.06, 0.215, '#c4cdd9', [0, -0.39, 0]));
+      leg.add(makeBox(0.205, 0.1, 0.275, spec.shoeColor, [0, -0.45, 0.035]));
+    } else {
+      // Classic straight trousers.
+      leg.add(makeBox(0.18, 0.42, 0.2, spec.trousersColor, [0, -0.21, 0]));
+      leg.add(makeBox(0.2, 0.1, 0.27, spec.shoeColor, [0, -0.45, 0.035]));
+    }
     return leg;
   };
   const legL = buildLeg(-1, 'legL');
@@ -195,12 +210,66 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   // Subtle neck collar block
   torso.add(makeCyl(0.1, 0.11, 0.09, 6, spec.skinColor, [0, 0.55, 0]));
 
-  // Optional open jacket / hoodie layered over inner shirt or kurta
+  // Skirt waistband + A-line upper hem staying clear of chair seats when seated
+  if (bottomStyle === 'skirt') {
+    torso.add(makeBox(0.48, 0.065, 0.3, spec.trousersColor, [0, 0.02, 0]));
+    torso.add(makeBox(0.51, 0.11, 0.32, spec.trousersColor, [0, -0.04, 0]));
+  } else if (bottomStyle === 'jeans') {
+    // Jeans waistband & brass button detail
+    torso.add(makeBox(0.475, 0.055, 0.295, spec.trousersColor, [0, 0.025, 0]));
+    torso.add(
+      makeBox(0.05, 0.045, 0.03, '#d7b665', [0, 0.025, 0.145], undefined, {
+        roughness: 0.35,
+        metalness: 0.65,
+      })
+    );
+  }
+
+  // Optional open jacket / coat / waistcoat layered over inner shirt
   if (spec.accessories.outerLayerColor && spec.accessories.innerShirtColor) {
     torso.add(makeBox(0.22, 0.5, 0.03, spec.accessories.innerShirtColor, [0, 0.26, 0.135]));
     // Subtle collar/lapel ridges framing the open outer layer
     torso.add(makeBox(0.08, 0.5, 0.035, spec.accessories.outerLayerColor, [-0.15, 0.26, 0.138]));
     torso.add(makeBox(0.08, 0.5, 0.035, spec.accessories.outerLayerColor, [0.15, 0.26, 0.138]));
+  }
+
+  // Formal waiter waistcoat V-neck collar + bow tie + buttons
+  if (spec.accessories.waiterVest) {
+    torso.add(makeBox(0.14, 0.055, 0.045, '#181a20', [0, 0.48, 0.148]));
+    torso.add(makeBox(0.04, 0.04, 0.05, '#f2b33d', [0, 0.48, 0.152]));
+    torso.add(makeBox(0.032, 0.032, 0.03, '#d8d2c5', [0, 0.3, 0.152]));
+    torso.add(makeBox(0.032, 0.032, 0.03, '#d8d2c5', [0, 0.18, 0.152]));
+  }
+
+  // Crisp button-down shirt collar & vertical placket
+  if (spec.accessories.shirtCollar) {
+    torso.add(makeBox(0.13, 0.06, 0.045, spec.torsoColor, [-0.085, 0.505, 0.13], [0, 0, -0.25]));
+    torso.add(makeBox(0.13, 0.06, 0.045, spec.torsoColor, [0.085, 0.505, 0.13], [0, 0, 0.25]));
+    torso.add(makeBox(0.05, 0.44, 0.02, '#e8e4da', [0, 0.25, 0.138]));
+  }
+
+  // Hoodie folded hood behind neck, drawstrings, and kangaroo pocket
+  if (spec.accessories.hoodieStyle) {
+    torso.add(makeBox(0.36, 0.16, 0.14, spec.torsoColor, [0, 0.51, -0.15], [0.22, 0, 0]));
+    torso.add(makeBox(0.32, 0.15, 0.04, spec.torsoColor, [0, 0.13, 0.148]));
+    torso.add(makeBox(0.022, 0.17, 0.025, '#e8e4da', [-0.065, 0.41, 0.148]));
+    torso.add(makeBox(0.022, 0.17, 0.025, '#e8e4da', [0.065, 0.41, 0.148]));
+  }
+
+  // Long noir trench/overcoat hem & open side/back flaps staying clear of seat when seated
+  if (spec.accessories.longCoatHem) {
+    torso.add(makeBox(0.49, 0.12, 0.3, spec.torsoColor, [0, -0.025, -0.005]));
+    torso.add(makeBox(0.16, 0.15, 0.28, spec.torsoColor, [-0.17, -0.05, -0.01]));
+    torso.add(makeBox(0.16, 0.15, 0.28, spec.torsoColor, [0.17, -0.05, -0.01]));
+    torso.add(makeBox(0.48, 0.16, 0.06, spec.torsoColor, [0, -0.055, -0.135]));
+  }
+
+  // Cozy neck scarf wrapped around collar + hanging front end
+  if (spec.accessories.scarfColor) {
+    const sc = spec.accessories.scarfColor;
+    torso.add(makeBox(0.34, 0.11, 0.33, sc, [0, 0.535, 0.01]));
+    torso.add(makeBox(0.115, 0.34, 0.045, sc, [0.075, 0.34, 0.16], [0, 0, -0.06]));
+    torso.add(makeBox(0.105, 0.22, 0.04, sc, [-0.06, 0.4, 0.158], [0, 0, 0.08]));
   }
 
   // Optional longer kurta hem falling slightly past waist without clipping chair seats when seated
@@ -258,10 +327,14 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     arm.position.set(side * 0.31, 0.45, 0);
 
     if (spec.accessories.rolledSleeves) {
-      // Upper rolled khaki sleeve + lower exposed skin forearm
+      // Upper rolled sleeve + cuff + lower exposed skin forearm
       arm.add(makeBox(0.16, 0.2, 0.17, spec.sleeveColor, [0, -0.09, 0]));
       arm.add(makeBox(0.175, 0.05, 0.185, spec.sleeveColor, [0, -0.19, 0]));
       arm.add(makeBox(0.135, 0.2, 0.14, spec.skinColor, [0, -0.29, 0]));
+    } else if (spec.accessories.shortSleeves) {
+      // T-shirt short sleeve + bare lower arm
+      arm.add(makeBox(0.165, 0.16, 0.175, spec.sleeveColor, [0, -0.075, 0]));
+      arm.add(makeBox(0.135, 0.23, 0.14, spec.skinColor, [0, -0.265, 0]));
     } else {
       arm.add(makeBox(0.155, 0.37, 0.165, spec.sleeveColor, [0, -0.18, 0]));
     }
@@ -353,10 +426,103 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
       hair.add(makeHairBox(0.38, 0.07, 0.06, spec.hairColor, [0, 0.35, 0.19]));
       break;
     }
+    case 'short': {
+      hair.add(makeHairBox(0.44, 0.13, 0.42, spec.hairColor, [0, 0.39, -0.01]));
+      hair.add(makeHairBox(0.44, 0.2, 0.11, spec.hairColor, [0, 0.27, -0.175]));
+      hair.add(makeHairBox(0.3, 0.075, 0.16, spec.hairColor, [0.04, 0.455, 0.08], [0, 0, -0.09]));
+      hair.add(makeHairBox(0.055, 0.12, 0.16, spec.hairColor, [-0.215, 0.29, -0.01]));
+      hair.add(makeHairBox(0.055, 0.12, 0.16, spec.hairColor, [0.215, 0.29, -0.01]));
+      break;
+    }
+    case 'buzz': {
+      hair.add(makeHairBox(0.43, 0.075, 0.41, spec.hairColor, [0, 0.4, -0.005]));
+      hair.add(makeHairBox(0.43, 0.15, 0.08, spec.hairColor, [0, 0.305, -0.175]));
+      hair.add(makeHairBox(0.04, 0.09, 0.16, spec.hairColor, [-0.205, 0.32, -0.02]));
+      hair.add(makeHairBox(0.04, 0.09, 0.16, spec.hairColor, [0.205, 0.32, -0.02]));
+      break;
+    }
+    case 'curly': {
+      // Chunky uneven curly crown & side curls
+      hair.add(makeHairBox(0.45, 0.14, 0.43, spec.hairColor, [0, 0.38, -0.01]));
+      hair.add(makeHairBox(0.46, 0.26, 0.14, spec.hairColor, [0, 0.25, -0.18]));
+      hair.add(makeHairBox(0.17, 0.14, 0.17, spec.hairColor, [-0.14, 0.47, 0.08], [0.1, 0, -0.15]));
+      hair.add(makeHairBox(0.18, 0.15, 0.18, spec.hairColor, [0.02, 0.49, 0.04], [-0.08, 0.12, 0.06]));
+      hair.add(makeHairBox(0.16, 0.13, 0.16, spec.hairColor, [0.16, 0.46, 0.07], [0.08, 0, 0.18]));
+      hair.add(makeHairBox(0.18, 0.14, 0.17, spec.hairColor, [-0.11, 0.47, -0.11], [-0.1, 0, -0.1]));
+      hair.add(makeHairBox(0.17, 0.14, 0.17, spec.hairColor, [0.12, 0.47, -0.1], [0.1, 0, 0.12]));
+      hair.add(makeHairBox(0.11, 0.2, 0.2, spec.hairColor, [-0.23, 0.28, -0.02]));
+      hair.add(makeHairBox(0.11, 0.2, 0.2, spec.hairColor, [0.23, 0.28, -0.02]));
+      break;
+    }
+    case 'long': {
+      hair.add(makeHairBox(0.45, 0.14, 0.43, spec.hairColor, [0, 0.38, -0.01]));
+      hair.add(makeHairBox(0.45, 0.58, 0.13, spec.hairColor, [0, 0.12, -0.19]));
+      hair.add(makeHairBox(0.085, 0.4, 0.22, spec.hairColor, [-0.22, 0.16, -0.02]));
+      hair.add(makeHairBox(0.085, 0.4, 0.22, spec.hairColor, [0.22, 0.16, -0.02]));
+      hair.add(makeHairBox(0.38, 0.08, 0.08, spec.hairColor, [0, 0.35, 0.185]));
+      break;
+    }
+    case 'ponytail': {
+      hair.add(makeHairBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.38, -0.01]));
+      hair.add(makeHairBox(0.44, 0.26, 0.12, spec.hairColor, [0, 0.25, -0.17]));
+      hair.add(makeHairBox(0.38, 0.075, 0.065, spec.hairColor, [0, 0.35, 0.188]));
+      // Hair tie + blocky hanging ponytail at back of head
+      hair.add(makeBox(0.12, 0.06, 0.08, '#f2b33d', [0, 0.3, -0.24]));
+      hair.add(makeHairBox(0.14, 0.36, 0.12, spec.hairColor, [0, 0.12, -0.29], [0.16, 0, 0]));
+      break;
+    }
+    case 'bald': {
+      // Clean bare scalp — intentionally no hair blocks.
+      break;
+    }
   }
   head.add(hair);
 
   // ---------------- HEAD ACCESSORIES ----------------
+  if (spec.accessories.eyeGlasses) {
+    const frameColor = '#1e222b';
+    head.add(makeBox(0.135, 0.085, 0.028, frameColor, [-0.095, 0.23, 0.214]));
+    head.add(makeBox(0.135, 0.085, 0.028, frameColor, [0.095, 0.23, 0.214]));
+    head.add(makeBox(0.055, 0.024, 0.028, frameColor, [0, 0.235, 0.214]));
+    // Temple arms extending back toward ears
+    head.add(makeBox(0.024, 0.024, 0.22, frameColor, [-0.215, 0.235, 0.1]));
+    head.add(makeBox(0.024, 0.024, 0.22, frameColor, [0.215, 0.235, 0.1]));
+    // Subtle reflective lenses
+    head.add(makeBox(0.095, 0.055, 0.032, '#9ec4e8', [-0.095, 0.23, 0.215], undefined, {
+      roughness: 0.18,
+      metalness: 0.55,
+    }));
+    head.add(makeBox(0.095, 0.055, 0.032, '#9ec4e8', [0.095, 0.23, 0.215], undefined, {
+      roughness: 0.18,
+      metalness: 0.55,
+    }));
+  }
+
+  if (spec.accessories.earringsColor) {
+    const eColor = spec.accessories.earringsColor;
+    head.add(
+      makeBox(0.038, 0.068, 0.038, eColor, [-0.245, 0.125, 0.01], undefined, {
+        roughness: 0.25,
+        metalness: 0.78,
+      })
+    );
+    head.add(
+      makeBox(0.038, 0.068, 0.038, eColor, [0.245, 0.125, 0.01], undefined, {
+        roughness: 0.25,
+        metalness: 0.78,
+      })
+    );
+  }
+
+  if (spec.accessories.casualCapColor) {
+    const capColor = spec.accessories.casualCapColor;
+    const capGroup = new THREE.Group();
+    capGroup.name = 'casualCap';
+    capGroup.add(makeBox(0.46, 0.13, 0.44, capColor, [0, 0.455, -0.01]));
+    capGroup.add(makeBox(0.06, 0.025, 0.06, '#f2b33d', [0, 0.525, -0.01]));
+    capGroup.add(makeBox(0.42, 0.032, 0.22, capColor, [0, 0.395, 0.25], [0.08, 0, 0]));
+    accessories.add(capGroup);
+  }
   if (spec.accessories.moustache) {
     // Thick black Inspector Deshmukh moustache
     head.add(makeBox(0.22, 0.065, 0.055, '#151414', [0, 0.11, 0.218]));

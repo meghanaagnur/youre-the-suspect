@@ -13,8 +13,38 @@
 
 import type * as THREE from 'three';
 
-/** Selectable player character preset IDs shown on the Title screen. */
+/** Selectable player character preset IDs (legacy compatibility). */
 export type PlayerPresetId = 'amber-dupatta' | 'denim-jacket' | 'red-kurta';
+
+/** Character Creator hair styles built from blocky boxes/cylinders. */
+export type CustomHairStyle = 'short' | 'buzz' | 'curly' | 'long' | 'ponytail' | 'bald';
+
+/** Character Creator top garment styles. */
+export type CustomTopStyle =
+  | 't-shirt'
+  | 'shirt'
+  | 'jacket'
+  | 'hoodie'
+  | 'long-coat'
+  | 'waiter-vest';
+
+/** Character Creator bottom garment styles. */
+export type CustomBottomStyle = 'trousers' | 'jeans' | 'skirt';
+
+/** Character Creator accessory options. */
+export type CustomAccessoryId = 'none' | 'glasses' | 'cap' | 'scarf' | 'earrings' | 'bag';
+
+/** Serializable custom player look persisted in `localStorage`. */
+export interface PlayerLook {
+  skinColor: string;
+  hairStyle: CustomHairStyle;
+  hairColor: string;
+  topStyle: CustomTopStyle;
+  topColor: string;
+  bottomStyle: CustomBottomStyle;
+  bottomColor: string;
+  accessory: CustomAccessoryId;
+}
 
 /** Supported procedural animation states. */
 export type CharacterAnimMode = 'idle' | 'walk' | 'sit' | 'talk';
@@ -25,7 +55,8 @@ export type HairStyleId =
   | 'messy-blocks'
   | 'long-bob'
   | 'short-crop'
-  | 'high-bun';
+  | 'high-bun'
+  | CustomHairStyle;
 
 /** Optional outfit and prop accessories attached to the blocky rig. */
 export interface CharacterAccessoriesSpec {
@@ -39,8 +70,28 @@ export interface CharacterAccessoriesSpec {
   moustache?: boolean;
   /** Reading glasses pushed up onto the forehead. */
   foreheadGlasses?: boolean;
+  /** Eyeglasses worn over the eyes (Character Creator). */
+  eyeGlasses?: boolean;
+  /** Casual peaked baseball/flat cap (Character Creator). */
+  casualCapColor?: string;
+  /** Cozy wrapped neck scarf with hanging front end (Character Creator). */
+  scarfColor?: string;
+  /** Pair of drop earrings hanging below both ears (Character Creator). */
+  earringsColor?: string;
   /** Rolled-up sleeves revealing lower skin forearms. */
   rolledSleeves?: boolean;
+  /** Short t-shirt sleeves exposing bare skin below upper arm. */
+  shortSleeves?: boolean;
+  /** Crisp shirt collar + button placket detail. */
+  shirtCollar?: boolean;
+  /** Hoodie hood resting behind the neck + kangaroo pocket. */
+  hoodieStyle?: boolean;
+  /** Long trench/overcoat hem & side flaps below the waist. */
+  longCoatHem?: boolean;
+  /** Formal catering waiter waistcoat with white shirt + bow tie. */
+  waiterVest?: boolean;
+  /** Bottom garment geometry mode (`trousers`, `jeans`, `skirt`). */
+  bottomStyle?: CustomBottomStyle;
   /** Leather waist belt with small brass buckle. */
   beltColor?: string;
   /** Open outer jacket / hoodie color draped over `innerShirtColor`. */
@@ -51,11 +102,11 @@ export interface CharacterAccessoriesSpec {
   longKurtaHem?: boolean;
   /** Draped dupatta scarf over one shoulder (amber dupatta preset). */
   dupattaColor?: string;
-  /** Backpack strap crossing one shoulder with a small back pack (Rohan). */
+  /** Backpack strap crossing one shoulder with a small back pack (Leo/Rohan). */
   backpackStrapColor?: string;
-  /** Small crossbody shoulder bag (Red kurta preset). */
+  /** Small crossbody shoulder bag. */
   shoulderBagColor?: string;
-  /** Smartphone held in the right hand (Rohan). */
+  /** Smartphone held in the right hand (Leo). */
   holdsPhone?: boolean;
 }
 

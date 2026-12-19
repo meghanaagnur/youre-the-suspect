@@ -20,7 +20,7 @@ import { CONFIG } from '../../../shared/config.js';
 import { getEscalationTier } from '../../../shared/escalation.js';
 import type { EscalationTierId, GameState } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
-import type { PlayerPresetId } from '../characters/characterTypes.js';
+import type { CharacterSpec } from '../characters/characterTypes.js';
 import { EndingExperience } from '../endings/EndingExperience.js';
 import { useMugshotSession } from '../mugshot/useMugshotSession.js';
 import { InterrogationScreen } from '../screens/InterrogationScreen.js';
@@ -45,7 +45,7 @@ import { useStationControls } from './useStationControls.js';
 interface StationExperienceProps {
   gameState: GameState;
   gameDispatch: Dispatch<GameAction>;
-  playerPreset: PlayerPresetId;
+  playerSpec: CharacterSpec;
   onRestartFromBriefing: () => void;
 }
 
@@ -54,13 +54,13 @@ interface StationExperienceProps {
  * voice alibi prep, dynamic Leo interrogation, escalation tiers, character mugshots,
  * and endings.
  *
- * @param props - Shared interrogation `GameState`, `gameDispatch`, preset, and restart callback.
+ * @param props - Shared interrogation `GameState`, `gameDispatch`, player spec, and restart callback.
  * @returns Full-viewport station shell JSX.
  */
 export function StationExperience({
   gameState,
   gameDispatch,
-  playerPreset,
+  playerSpec,
   onRestartFromBriefing,
 }: StationExperienceProps) {
   const [machineState, machineDispatch] = useReducer(
@@ -108,7 +108,7 @@ export function StationExperience({
     isClosingForArrest: gameState.isClosingForArrest,
     screen: gameState.screen,
     verdictIsArrested: gameState.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD,
-    playerPreset,
+    playerSpec,
   });
 
   const nearbyRef = useRef<StationInteractable | null>(null);
@@ -296,7 +296,7 @@ export function StationExperience({
   return (
     <div className="station-root">
       <StationScene
-        playerPreset={playerPreset}
+        playerSpec={playerSpec}
         machineState={machineState}
         alibiPrepActive={alibiPrep.isActive}
         keysRef={keysRef}

@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { ScreenId } from '../../../shared/types.js';
-import type { PlayerPresetId } from '../characters/characterTypes.js';
+import type { CharacterSpec } from '../characters/characterTypes.js';
 import { requestMugshotPortrait } from '../services/backendApi.js';
 import { logCall, logError, logInfo } from '../utils/logger.js';
 import { renderPresetMugshotPair } from './renderPresetMugshot.js';
@@ -27,7 +27,7 @@ interface UseMugshotSessionOptions {
   isClosingForArrest: boolean;
   screen: ScreenId;
   verdictIsArrested: boolean;
-  playerPreset: PlayerPresetId;
+  playerSpec: CharacterSpec;
 }
 
 export interface MugshotSessionResult {
@@ -51,7 +51,7 @@ export function useMugshotSession({
   isClosingForArrest,
   screen,
   verdictIsArrested,
-  playerPreset,
+  playerSpec,
 }: UseMugshotSessionOptions): MugshotSessionResult {
   const [status, setStatus] = useState<MugshotStatus>('idle');
   const [generatedPortraitUrl, setGeneratedPortraitUrl] = useState<string | null>(null);
@@ -106,8 +106,8 @@ export function useMugshotSession({
     let cancelled = false;
 
     const runCharacterMugshot = async (): Promise<void> => {
-      logCall('useMugshotSession.runCharacterMugshot', { playerPreset });
-      const { colorBase64, plainBwDataUrl } = renderPresetMugshotPair(playerPreset);
+      logCall('useMugshotSession.runCharacterMugshot', { characterId: playerSpec.id });
+      const { colorBase64, plainBwDataUrl } = renderPresetMugshotPair(playerSpec);
 
       if (cancelled || !mountedRef.current) {
         return;
@@ -164,7 +164,7 @@ export function useMugshotSession({
     return () => {
       cancelled = true;
     };
-  }, [arrestTriggered, clearTimeoutHandle, playerPreset]);
+  }, [arrestTriggered, clearTimeoutHandle, playerSpec]);
 
   // Walk Free: ensure nothing is retained or displayed.
   useEffect(() => {

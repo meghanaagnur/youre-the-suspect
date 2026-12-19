@@ -13,37 +13,46 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { HealthResponse, SuspectsPair } from '../../../shared/types.js';
-import { PresetPicker } from '../characters/PresetPicker.js';
-import type { PlayerPresetId } from '../characters/characterTypes.js';
+import { CharacterCreatorModal } from '../characters/CharacterCreatorModal.js';
+import { CharacterCreatorPreview } from '../characters/CharacterCreatorPreview.js';
+import type { CharacterSpec, PlayerLook } from '../characters/characterTypes.js';
 import { fetchHealth } from '../services/backendApi.js';
 import { logCall, logError } from '../utils/logger.js';
 
 interface TitleScreenProps {
   initialSuspects: SuspectsPair;
-  selectedPreset: PlayerPresetId;
-  onSelectPreset: (id: PlayerPresetId) => void;
+  playerLook: PlayerLook;
+  playerSpec: CharacterSpec;
+  onSaveLook: (look: PlayerLook) => void;
   onStart: (suspects: SuspectsPair) => void;
 }
 
 /**
- * Renders the noir title screen with suspect name inputs, 3D character preset picker,
- * and Start action.
+ * Renders the noir title screen with suspect name inputs, a compact 3D preview
+ * alongside the `CUSTOMIZE` button (opening the Character Creator), and Start action.
  *
- * @param props - Initial suspect names, selected preset, and callbacks.
+ * @param props - Initial suspect names, current custom look/spec, and callbacks.
  * @returns Title screen JSX.
  */
 export function TitleScreen({
   initialSuspects,
-  selectedPreset,
-  onSelectPreset,
+  playerLook,
+  playerSpec,
+  onSaveLook,
   onStart,
 }: TitleScreenProps) {
   const [suspect1, setSuspect1] = useState(initialSuspects.suspect1);
   const [suspect2, setSuspect2] = useState(initialSuspects.suspect2);
+  const [creatorOpen, setCreatorOpen] = useState(false);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
 
-  logCall('TitleScreen.render', { suspect1, suspect2, apiKeyConfigured: health?.apiKeyConfigured });
+  logCall('TitleScreen.render', {
+    suspect1,
+    suspect2,
+    creatorOpen,
+    apiKeyConfigured: health?.apiKeyConfigured,
+  });
 
   useEffect(() => {
     let active = true;
@@ -93,7 +102,28 @@ export function TitleScreen({
           Inspector watching every word.
         </p>
 
-        <PresetPicker selectedId={selectedPreset} onSelect={onSelectPreset} />
+        <div className="title-character-strip">
+          <div className="title-character-thumb">
+            {!creatorOpen && <CharacterCreatorPreview spec={playerSpec} interactive={false} />}
+          </div>
+          <div className="title-character-info">
+            <span className="title-character-kicker">YOUR SUSPECT LOOK</span>
+            <span className="title-character-summary">{playerSpec.outfitSummary}</span>
+            <p className="title-character-hint">
+              Ready to play as-is, or customize skin, hair, outfit &amp; accessories.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="title-customize-btn"
+            onClick={() => {
+              logCall('TitleScreen.openCharacterCreator', {});
+              setCreatorOpen(true);
+            }}
+          >
+            CUSTOMIZE
+          </button>
+        </div>
 
         <form className="suspect-form" onSubmit={handleSubmit}>
           <div className="input-row">
@@ -162,6 +192,17 @@ export function TitleScreen({
           Headphones recommended to prevent speaker echo during live voice questioning.
         </p>
       </section>
+
+      {creatorOpen && (
+        <CharacterCreatorModal
+          initialLook={playerLook}
+          onDone={(nextLook) => {
+            onSaveLook(nextLook);
+            setCreatorOpen(false);
+          }}
+          onCancel={() => setCreatorOpen(false)}
+        />
+      )}
     </main>
   );
 }

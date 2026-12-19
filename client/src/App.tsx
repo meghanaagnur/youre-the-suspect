@@ -12,10 +12,14 @@
  *   - Skip the old full-screen text briefing page in favor of the Hall bench + mini card.
  */
 
-import { useCallback, useReducer, useState } from 'react';
+import { useCallback, useMemo, useReducer, useState } from 'react';
 import type { SuspectsPair } from '../../shared/types.js';
-import { loadSavedPlayerPreset, savePlayerPreset } from './characters/cast.js';
-import type { PlayerPresetId } from './characters/characterTypes.js';
+import type { PlayerLook } from './characters/characterTypes.js';
+import {
+  loadSavedPlayerLook,
+  playerLookToSpec,
+  savePlayerLook,
+} from './characters/playerLook.js';
 import './characters/characters.css';
 import './endings/endings.css';
 import './mugshot/mugshot.css';
@@ -36,16 +40,25 @@ export function App() {
   );
   const [inStation, setInStation] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
-  const [playerPreset, setPlayerPreset] = useState<PlayerPresetId>(() =>
-    loadSavedPlayerPreset()
-  );
+  const [playerLook, setPlayerLook] = useState<PlayerLook>(() => loadSavedPlayerLook());
 
-  logCall('App.render', { screen: state.screen, inStation, playerPreset });
+  const playerSpec = useMemo(() => playerLookToSpec(playerLook), [playerLook]);
 
-  const handleSelectPreset = useCallback((id: PlayerPresetId) => {
-    logCall('App.handleSelectPreset', { id });
-    savePlayerPreset(id);
-    setPlayerPreset(id);
+  logCall('App.render', {
+    screen: state.screen,
+    inStation,
+    playerLookId: playerSpec.id,
+  });
+
+  const handleSaveLook = useCallback((look: PlayerLook) => {
+    logCall('App.handleSaveLook', {
+      hairStyle: look.hairStyle,
+      topStyle: look.topStyle,
+      bottomStyle: look.bottomStyle,
+      accessory: look.accessory,
+    });
+    savePlayerLook(look);
+    setPlayerLook(look);
   }, []);
 
   /** Goes straight from Title Screen into the 3D Hall bench alibi prep with Leo. */
@@ -71,8 +84,9 @@ export function App() {
       {!inStation && state.screen === 'title' && (
         <TitleScreen
           initialSuspects={state.suspects}
-          selectedPreset={playerPreset}
-          onSelectPreset={handleSelectPreset}
+          playerLook={playerLook}
+          playerSpec={playerSpec}
+          onSaveLook={handleSaveLook}
           onStart={handleStartInHall}
         />
       )}
@@ -82,7 +96,7 @@ export function App() {
           key={sessionKey}
           gameState={state}
           gameDispatch={dispatch}
-          playerPreset={playerPreset}
+          playerSpec={playerSpec}
           onRestartFromBriefing={handleRestartFromHall}
         />
       )}

@@ -21,8 +21,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
 import { updateCharacterAnimation } from '../characters/animateCharacter.js';
 import { buildCharacter } from '../characters/buildCharacter.js';
-import { getPlayerPresetSpec } from '../characters/cast.js';
-import type { PlayerPresetId } from '../characters/characterTypes.js';
+import type { CharacterSpec } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
 import {
   distanceToInterrogationDoor,
@@ -38,7 +37,7 @@ import {
 import type { MovementKeysState } from './useStationControls.js';
 
 interface PlayerControllerProps {
-  playerPreset: PlayerPresetId;
+  playerSpec: CharacterSpec;
   machineState: StationMachineState;
   alibiPrepActive: boolean;
   isKnockWindowOpen: boolean;
@@ -89,7 +88,7 @@ const _benchCamTarget = new THREE.Vector3(
  * @returns Player character Three.js group.
  */
 export function PlayerController({
-  playerPreset,
+  playerSpec,
   machineState,
   alibiPrepActive,
   isKnockWindowOpen,
@@ -120,10 +119,7 @@ export function PlayerController({
     }
   }, [fileSlamTrigger]);
 
-  const built = useMemo(
-    () => buildCharacter(getPlayerPresetSpec(playerPreset)),
-    [playerPreset]
-  );
+  const built = useMemo(() => buildCharacter(playerSpec), [playerSpec]);
 
   useEffect(() => {
     return () => {

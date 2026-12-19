@@ -437,6 +437,104 @@ export const CONFIG = {
   },
 
   /**
+   * Character Creator ("CUSTOMIZE" button) options, palettes, and turntable settings.
+   */
+  CHARACTER_CREATOR: {
+    /** localStorage key persisting the player's customized look JSON. */
+    STORAGE_KEY: 'yts_player_look_v1',
+    /** Horizontal drag sensitivity (radians per CSS pixel) for spinning the 3D preview. */
+    DRAG_SENSITIVITY: 0.011,
+    /** Gentle auto-rotation angular velocity (rad/s) while the user is not dragging. */
+    AUTO_ROTATE_SPEED: 0.52,
+    /** 8 natural skin tone swatches. */
+    SKIN_SWATCHES: [
+      { label: 'Porcelain', hex: '#f4d3bd' },
+      { label: 'Ivory', hex: '#e7bc9e' },
+      { label: 'Warm Peach', hex: '#d8a17a' },
+      { label: 'Golden Tan', hex: '#c78c62' },
+      { label: 'Caramel', hex: '#b07248' },
+      { label: 'Chestnut', hex: '#8e5737' },
+      { label: 'Espresso', hex: '#6c3e26' },
+      { label: 'Deep Umber', hex: '#4a291a' },
+    ],
+    /** 6 selectable hair styles. */
+    HAIR_STYLES: [
+      { id: 'short' as const, label: 'Short' },
+      { id: 'buzz' as const, label: 'Buzz' },
+      { id: 'curly' as const, label: 'Curly' },
+      { id: 'long' as const, label: 'Long' },
+      { id: 'ponytail' as const, label: 'Ponytail' },
+      { id: 'bald' as const, label: 'Bald' },
+    ],
+    /** 8 selectable hair colour swatches. */
+    HAIR_COLORS: [
+      { label: 'Jet Black', hex: '#181414' },
+      { label: 'Espresso', hex: '#38251a' },
+      { label: 'Chestnut', hex: '#5c3a25' },
+      { label: 'Auburn', hex: '#873d24' },
+      { label: 'Honey Blonde', hex: '#c89e5a' },
+      { label: 'Platinum', hex: '#dcd4c4' },
+      { label: 'Silver Grey', hex: '#8e95a3' },
+      { label: 'Burgundy', hex: '#692235' },
+    ],
+    /** 6 selectable top styles. */
+    TOP_STYLES: [
+      { id: 't-shirt' as const, label: 'T-Shirt' },
+      { id: 'shirt' as const, label: 'Shirt' },
+      { id: 'jacket' as const, label: 'Jacket' },
+      { id: 'hoodie' as const, label: 'Hoodie' },
+      { id: 'long-coat' as const, label: 'Long Coat' },
+      { id: 'waiter-vest' as const, label: 'Waiter Vest' },
+    ],
+    /** Curated noir/gala quick-pick swatches alongside the Top colour picker. */
+    TOP_QUICK_COLORS: [
+      '#232833',
+      '#165c64',
+      '#366cb5',
+      '#9e2f38',
+      '#b87d32',
+      '#4d5a47',
+      '#5b4372',
+      '#d8d2c5',
+    ],
+    /** 3 selectable bottom styles. */
+    BOTTOM_STYLES: [
+      { id: 'trousers' as const, label: 'Trousers' },
+      { id: 'jeans' as const, label: 'Jeans' },
+      { id: 'skirt' as const, label: 'Skirt' },
+    ],
+    /** Curated quick-pick swatches alongside the Bottom colour picker. */
+    BOTTOM_QUICK_COLORS: [
+      '#1c212b',
+      '#2f4b78',
+      '#3c3531',
+      '#595d68',
+      '#8d7a62',
+      '#e3dccb',
+    ],
+    /** 6 selectable accessories. */
+    ACCESSORIES: [
+      { id: 'none' as const, label: 'None' },
+      { id: 'glasses' as const, label: 'Glasses' },
+      { id: 'cap' as const, label: 'Cap' },
+      { id: 'scarf' as const, label: 'Scarf' },
+      { id: 'earrings' as const, label: 'Earrings' },
+      { id: 'bag' as const, label: 'Bag' },
+    ],
+    /** Deterministic baseline look restored when pressing RESET. */
+    DEFAULT_LOOK: {
+      skinColor: '#d8a17a',
+      hairStyle: 'short' as const,
+      hairColor: '#181414',
+      topStyle: 'waiter-vest' as const,
+      topColor: '#232833',
+      bottomStyle: 'trousers' as const,
+      bottomColor: '#1c212b',
+      accessory: 'none' as const,
+    },
+  },
+
+  /**
    * Character-based mugshot generation (Nano Banana 2.1) and 15-second plain-render fallback.
    */
   MUGSHOT: {

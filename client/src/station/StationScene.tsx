@@ -18,7 +18,7 @@ import { Canvas } from '@react-three/fiber';
 import { CONFIG } from '../../../shared/config.js';
 import type { EscalationTierId } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
-import type { PlayerPresetId } from '../characters/characterTypes.js';
+import type { CharacterSpec } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
 import { PlayerController } from './PlayerController.js';
 import { StationArchitecture } from './StationArchitecture.js';
@@ -28,7 +28,7 @@ import type { EavesdropPhase } from './useEavesdropScene.js';
 import type { MovementKeysState } from './useStationControls.js';
 
 interface StationSceneProps {
-  playerPreset: PlayerPresetId;
+  playerSpec: CharacterSpec;
   machineState: StationMachineState;
   alibiPrepActive: boolean;
   keysRef: MutableRefObject<MovementKeysState>;
@@ -55,7 +55,7 @@ interface StationSceneProps {
  * @returns Full-screen WebGL canvas container JSX.
  */
 export function StationScene({
-  playerPreset,
+  playerSpec,
   machineState,
   alibiPrepActive,
   keysRef,
@@ -78,7 +78,7 @@ export function StationScene({
     mode: machineState.mode,
     cctvBlackAndWhite,
     escalationTierId,
-    playerPreset,
+    playerSpecId: playerSpec.id,
   });
 
   // In Tier 4 ("Final warning") / arrest inside the room, dim room lights to ONLY the hanging lamp.
@@ -128,7 +128,7 @@ export function StationScene({
           leoAudioRef={leoAudioRef}
         />
         <PlayerController
-          playerPreset={playerPreset}
+          playerSpec={playerSpec}
           machineState={machineState}
           alibiPrepActive={alibiPrepActive}
           isKnockWindowOpen={isKnockWindowOpen}

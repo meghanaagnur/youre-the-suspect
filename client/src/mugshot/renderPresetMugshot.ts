@@ -17,8 +17,7 @@
 
 import * as THREE from 'three';
 import { buildCharacter } from '../characters/buildCharacter.js';
-import { getPlayerPresetSpec } from '../characters/cast.js';
-import type { PlayerPresetId } from '../characters/characterTypes.js';
+import type { CharacterSpec } from '../characters/characterTypes.js';
 import { logCall, logError } from '../utils/logger.js';
 
 /** Result returned by `renderPresetMugshotPair`. */
@@ -114,15 +113,15 @@ function renderSilhouetteFallback(width: number, height: number): CharacterMugsh
 }
 
 /**
- * Renders the player's chosen 3D blocky character facing the camera (head and shoulders,
+ * Renders the player's customized 3D blocky character facing the camera (head and shoulders,
  * flat flash lighting, plain light-grey backdrop) into both a colour base64 PNG for
  * Nano Banana 2 and a B&W flash-graded plain fallback data URL.
  *
- * @param presetId - Selected `PlayerPresetId`.
+ * @param playerSpec - Player's customized `CharacterSpec`.
  * @returns `{ colorBase64, plainBwDataUrl }` held strictly in memory.
  */
-export function renderPresetMugshotPair(presetId: PlayerPresetId): CharacterMugshotRenderPair {
-  logCall('renderPresetMugshot.renderPresetMugshotPair', { presetId });
+export function renderPresetMugshotPair(playerSpec: CharacterSpec): CharacterMugshotRenderPair {
+  logCall('renderPresetMugshot.renderPresetMugshotPair', { characterId: playerSpec.id });
   const width = 600;
   const height = 750;
 
@@ -154,7 +153,7 @@ export function renderPresetMugshotPair(presetId: PlayerPresetId): CharacterMugs
     rim.position.set(-1.4, 2.1, -1.8);
     scene.add(ambient, flash, rim);
 
-    built = buildCharacter(getPlayerPresetSpec(presetId));
+    built = buildCharacter(playerSpec);
     built.group.position.set(0, 0, 0);
     built.group.rotation.set(0, 0, 0);
     scene.add(built.group);
@@ -187,7 +186,7 @@ export function renderPresetMugshotPair(presetId: PlayerPresetId): CharacterMugs
     return { colorBase64, plainBwDataUrl };
   } catch (error) {
     logError('3D character mugshot render failed; falling back to 2D silhouette', error, {
-      presetId,
+      characterId: playerSpec.id,
     });
     return renderSilhouetteFallback(width, height);
   } finally {
@@ -202,9 +201,9 @@ export function renderPresetMugshotPair(presetId: PlayerPresetId): CharacterMugs
 /**
  * Convenience helper returning only the plain B&W 3D character render data URL.
  *
- * @param presetId - Selected `PlayerPresetId`.
+ * @param playerSpec - Player's customized `CharacterSpec`.
  * @returns Plain B&W PNG data URL.
  */
-export function renderPresetMugshotDataUrl(presetId: PlayerPresetId): string {
-  return renderPresetMugshotPair(presetId).plainBwDataUrl;
+export function renderPresetMugshotDataUrl(playerSpec: CharacterSpec): string {
+  return renderPresetMugshotPair(playerSpec).plainBwDataUrl;
 }
