@@ -18,11 +18,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import { getEscalationTier } from '../../../shared/escalation.js';
-import type { EscalationTierId, GameState, MugshotConsent } from '../../../shared/types.js';
+import type { EscalationTierId, GameState } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { EndingExperience } from '../endings/EndingExperience.js';
-import { CameraCaptureOverlay } from '../mugshot/CameraCaptureOverlay.js';
 import { useMugshotSession } from '../mugshot/useMugshotSession.js';
 import { InterrogationScreen } from '../screens/InterrogationScreen.js';
 import type { GameAction } from '../state/gameReducer.js';
@@ -47,22 +46,20 @@ interface StationExperienceProps {
   gameState: GameState;
   gameDispatch: Dispatch<GameAction>;
   playerPreset: PlayerPresetId;
-  mugshotConsent: MugshotConsent;
   onRestartFromBriefing: () => void;
 }
 
 /**
  * Mounts the Station V2 walkable Hall + single Interrogation Room with huge glass wall,
- * preserving all interrogation, Analyst, story, mugshot, and ending systems untouched.
+ * preserving all interrogation, Analyst, story, character mugshot, and ending systems.
  *
- * @param props - Shared interrogation `GameState`, `gameDispatch`, preset, consent, and restart callback.
+ * @param props - Shared interrogation `GameState`, `gameDispatch`, preset, and restart callback.
  * @returns Full-viewport station shell JSX.
  */
 export function StationExperience({
   gameState,
   gameDispatch,
   playerPreset,
-  mugshotConsent,
   onRestartFromBriefing,
 }: StationExperienceProps) {
   const [machineState, machineDispatch] = useReducer(
@@ -98,9 +95,7 @@ export function StationExperience({
   const alibiPrep = useAlibiPrep();
   const eavesdrop = useEavesdropScene(!alibiPrep.isActive, gameState.suspects.suspect1);
   const mugshot = useMugshotSession({
-    consent: mugshotConsent,
-    inRoom02Interrogation:
-      machineState.mode === 'INTERROGATION' && gameState.screen === 'interrogation',
+    isClosingForArrest: gameState.isClosingForArrest,
     screen: gameState.screen,
     verdictIsArrested: gameState.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD,
     playerPreset,
@@ -325,10 +320,6 @@ export function StationExperience({
         ) : (
           <>
             {escalationTier.cctvActive && <CctvOverlay />}
-            <CameraCaptureOverlay
-              isCameraOn={mugshot.isCameraOn}
-              countdown={mugshot.countdownSeconds}
-            />
             <div className="station-interrogation-overlay">
               <InterrogationScreen
                 state={gameState}

@@ -408,26 +408,18 @@ export const CONFIG = {
   },
 
   /**
-   * Checkpoint 5 live webcam mugshot generation (Nano Banana 2.1) and privacy/fallback rules.
+   * Character-based mugshot generation (Nano Banana 2.1) and 15-second plain-render fallback.
    */
   MUGSHOT: {
-    /** Exact Nano Banana 2.1 prompt turning the player photo into a 1970s B&W mugshot portrait. */
+    /** Exact Nano Banana 2.1 prompt turning the 3D character render into a gritty B&W police mugshot. */
     PROMPT:
-      'Turn this person into a black-and-white 1970s police mugshot portrait: head and shoulders, facing the camera, neutral expression, harsh flash lighting, plain light-grey backdrop, film grain. Keep their likeness, hair and clothing. One person only. No text, no placard, no numbers.',
+      'Turn this character into a gritty black-and-white police mugshot photo, same character, same outfit and colours, facing the camera, harsh flash, film grain. No text.',
     /** Output aspect ratio requested from Nano Banana 2.1 (`3:4` portrait). */
     ASPECT_RATIO: '3:4' as const,
     /** Output resolution requested from Nano Banana 2.1 (`1K` = 896x1200 for fast generation). */
     IMAGE_SIZE: '1K' as const,
-    /** Countdown seconds shown next to "CAMERA ON" in Room 02 before snapping one frame. */
-    COUNTDOWN_SECONDS: 3,
-    /** Max width (px) for downscaling the webcam frame before JPEG upload. */
-    CAPTURE_MAX_WIDTH: 640,
-    /** JPEG quality (0..1) for the captured single webcam frame. */
-    CAPTURE_JPEG_QUALITY: 0.85,
-    /** Max ms to wait after arrest if background generation is still running before using 3D fallback. */
-    ARREST_WAIT_TIMEOUT_MS: 20000,
-    /** localStorage key storing explicit mugshot camera consent (`"yes"` | `"no"`). */
-    CONSENT_STORAGE_KEY: 'yts_mugshot_consent',
+    /** Max ms to wait for Nano Banana 2.1 after arrest before using the plain 3D character render (15 s). */
+    ARREST_WAIT_TIMEOUT_MS: 15000,
   },
 
   /**

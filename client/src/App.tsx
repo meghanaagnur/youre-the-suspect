@@ -12,11 +12,10 @@
  */
 
 import { useCallback, useReducer, useState } from 'react';
-import type { MugshotConsent, SuspectsPair } from '../../shared/types.js';
+import type { SuspectsPair } from '../../shared/types.js';
 import { loadSavedPlayerPreset, savePlayerPreset } from './characters/cast.js';
 import type { PlayerPresetId } from './characters/characterTypes.js';
 import './characters/characters.css';
-import { loadMugshotConsent, saveMugshotConsent } from './mugshot/consentStorage.js';
 import './mugshot/mugshot.css';
 import { CaseBriefingScreen } from './screens/CaseBriefingScreen.js';
 import { TitleScreen } from './screens/TitleScreen.js';
@@ -39,22 +38,13 @@ export function App() {
   const [playerPreset, setPlayerPreset] = useState<PlayerPresetId>(() =>
     loadSavedPlayerPreset()
   );
-  const [mugshotConsent, setMugshotConsent] = useState<MugshotConsent>(() =>
-    loadMugshotConsent()
-  );
 
-  logCall('App.render', { screen: state.screen, inStation, playerPreset, mugshotConsent });
+  logCall('App.render', { screen: state.screen, inStation, playerPreset });
 
   const handleSelectPreset = useCallback((id: PlayerPresetId) => {
     logCall('App.handleSelectPreset', { id });
     savePlayerPreset(id);
     setPlayerPreset(id);
-  }, []);
-
-  const handleSelectMugshotConsent = useCallback((choice: 'yes' | 'no') => {
-    logCall('App.handleSelectMugshotConsent', { choice });
-    saveMugshotConsent(choice);
-    setMugshotConsent(choice);
   }, []);
 
   const handleStartBriefing = useCallback((suspects: SuspectsPair) => {
@@ -81,9 +71,7 @@ export function App() {
         <TitleScreen
           initialSuspects={state.suspects}
           selectedPreset={playerPreset}
-          mugshotConsent={mugshotConsent}
           onSelectPreset={handleSelectPreset}
-          onSelectMugshotConsent={handleSelectMugshotConsent}
           onStart={handleStartBriefing}
         />
       )}
@@ -100,7 +88,6 @@ export function App() {
           gameState={state}
           gameDispatch={dispatch}
           playerPreset={playerPreset}
-          mugshotConsent={mugshotConsent}
           onRestartFromBriefing={handleRestartFromBriefing}
         />
       )}

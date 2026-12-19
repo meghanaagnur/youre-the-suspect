@@ -1,15 +1,16 @@
 /**
- * Live Mugshot Generation Service (`server/src/services/mugshotService.ts`)
+ * Character Mugshot Generation Service (`server/src/services/mugshotService.ts`)
  *
  * Feature:
  *   Server-side Nano Banana 2.1 (`CONFIG.MODELS.MUGSHOT`) image-editing service using
- *   the modern `@google/genai` Interactions API to transform ONE webcam snapshot into
- *   a black-and-white 1970s police mugshot portrait (head and shoulders, no text).
+ *   the modern `@google/genai` Interactions API to transform the player's 3D character
+ *   render into a gritty black-and-white police mugshot photo (same character, outfit,
+ *   and colours; harsh flash; film grain; no text).
  *
  * Use cases:
- *   - Run in the background after the player enters Interrogation Room 02 so the
- *     portrait is ready if they are arrested.
- *   - Keep both the input photo and generated portrait strictly in memory with
+ *   - Invoked upon arrest to turn the offscreen 3D character portrait into a gritty B&W
+ *     police mugshot composed inside the game's height chart and placard.
+ *   - Keep both the input render and generated portrait strictly in memory with
  *     `store: false`, zero disk writes, and zero image bytes in logs.
  */
 
@@ -25,7 +26,7 @@ import { createInteractionsClient } from './geminiClient.js';
  * Generates a 1970s B&W police mugshot portrait in memory using Nano Banana 2.1.
  * Never persists the input or output image to disk and never logs raw base64 bytes.
  *
- * @param request - Base64-encoded single webcam frame and validated MIME type.
+ * @param request - Base64-encoded 3D character render and validated MIME type.
  * @returns Generated portrait `{ portraitBase64, mimeType }` held only in memory.
  */
 export async function generateMugshotPortrait(
@@ -107,7 +108,7 @@ export async function generateMugshotPortrait(
     });
     throw error;
   } finally {
-    // Discard the original webcam frame reference immediately after generation finishes or fails.
+    // Discard the input character render reference immediately after generation finishes or fails.
     imagePayload = null;
     request.imageBase64 = '';
   }

@@ -1,15 +1,18 @@
 /**
- * 3D Character Fallback Mugshot Renderer (`client/src/mugshot/renderPresetMugshot.ts`)
+ * 3D Character Mugshot Renderer (`client/src/mugshot/renderPresetMugshot.ts`)
  *
  * Feature:
- *   Renders the player's chosen blocky 3D character preset facing the camera
- *   (head and shoulders) with harsh flat flash lighting, plain light-grey backdrop,
- *   grayscale 1970s police mugshot grade, and subtle film grain.
+ *   Renders the player's chosen blocky 3D character facing the camera
+ *   (head and shoulders, flat flash lighting, plain light-grey backdrop) to an
+ *   in-memory image. Produces BOTH:
+ *   - `colorBase64`: full-colour PNG base64 sent to Nano Banana 2 so it preserves
+ *     the exact character, outfit, and colours.
+ *   - `plainBwDataUrl`: B&W flash-graded fallback PNG data URL used immediately if
+ *     Nano Banana 2 fails or takes longer than 15 seconds.
  *
  * Use cases:
- *   - Supply the mugshot portrait whenever camera consent is `"no"`, permission is
- *     denied/unavailable, Nano Banana 2.1 errors, or generation exceeds the 20s wait.
- *   - Produce a crisp data URL ready to compose onto the height chart & placard PNG.
+ *   - Drive the zero-webcam arrest mugshot pipeline strictly from the chosen 3D character.
+ *   - Immediately dispose all temporary Three.js / WebGL resources after rendering one frame.
  */
 
 import * as THREE from 'three';
@@ -17,6 +20,14 @@ import { buildCharacter } from '../characters/buildCharacter.js';
 import { getPlayerPresetSpec } from '../characters/cast.js';
 import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { logCall, logError } from '../utils/logger.js';
+
+/** Result returned by `renderPresetMugshotPair`. */
+export interface CharacterMugshotRenderPair {
+  /** Base64 PNG bytes (no `data:` prefix) of the colour 3D character render for Nano Banana 2. */
+  colorBase64: string;
+  /** Ready-to-display B&W flash-lit plain render fallback data URL (`data:image/png;base64,...`). */
+  plainBwDataUrl: string;
+}
 
 /**
  * Applies a harsh 1970s black-and-white flash grade and subtle film grain onto a 2D canvas.
@@ -33,7 +44,6 @@ function applyVintageBwFlashGrade(
   const imgData = ctx.getImageData(0, 0, width, height);
   const px = imgData.data;
 
-  // Pseudo-random deterministic grain so it looks authentic without flicker.
   let seed = 4192026;
   const nextRand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -42,9 +52,7 @@ function applyVintageBwFlashGrade(
 
   for (let i = 0; i < px.length; i += 4) {
     const lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
-    // High-contrast flash curve.
     let v = (lum - 128) * 1.24 + 132;
-    // Subtle grain.
     v += (nextRand() - 0.5) * 20;
     const clamped = Math.max(0, Math.min(255, v));
     px[i] = clamped;
@@ -54,7 +62,6 @@ function applyVintageBwFlashGrade(
 
   ctx.putImageData(imgData, 0, 0);
 
-  // Subtle corner vignette simulating a 1970s press/booking flash.
   const vig = ctx.createRadialGradient(
     width / 2,
     height * 0.44,
@@ -74,14 +81,16 @@ function applyVintageBwFlashGrade(
  *
  * @param width - Output width in pixels.
  * @param height - Output height in pixels.
- * @returns Grayscale PNG data URL.
+ * @returns Colour base64 and B&W fallback data URL.
  */
-function renderSilhouetteFallback(width: number, height: number): string {
+function renderSilhouetteFallback(width: number, height: number): CharacterMugshotRenderPair {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
+  if (!ctx) {
+    return { colorBase64: '', plainBwDataUrl: '' };
+  }
 
   ctx.fillStyle = '#c9c9c9';
   ctx.fillRect(0, 0, width, height);
@@ -93,19 +102,27 @@ function renderSilhouetteFallback(width: number, height: number): string {
   ctx.roundRect(width * 0.18, height * 0.58, width * 0.64, height * 0.48, [90, 90, 0, 0]);
   ctx.fill();
 
+  const colorUrl = canvas.toDataURL('image/png');
+  const commaIdx = colorUrl.indexOf(',');
+  const colorBase64 = commaIdx >= 0 ? colorUrl.slice(commaIdx + 1) : '';
+
   applyVintageBwFlashGrade(ctx, width, height);
-  return canvas.toDataURL('image/png');
+  return {
+    colorBase64,
+    plainBwDataUrl: canvas.toDataURL('image/png'),
+  };
 }
 
 /**
- * Renders the player's chosen 3D blocky preset head-and-shoulders as a B&W 1970s
- * flash-lit mugshot portrait data URL, immediately disposing all temporary GPU objects.
+ * Renders the player's chosen 3D blocky character facing the camera (head and shoulders,
+ * flat flash lighting, plain light-grey backdrop) into both a colour base64 PNG for
+ * Nano Banana 2 and a B&W flash-graded plain fallback data URL.
  *
  * @param presetId - Selected `PlayerPresetId`.
- * @returns PNG data URL (`data:image/png;base64,...`) held strictly in memory.
+ * @returns `{ colorBase64, plainBwDataUrl }` held strictly in memory.
  */
-export function renderPresetMugshotDataUrl(presetId: PlayerPresetId): string {
-  logCall('renderPresetMugshot.renderPresetMugshotDataUrl', { presetId });
+export function renderPresetMugshotPair(presetId: PlayerPresetId): CharacterMugshotRenderPair {
+  logCall('renderPresetMugshot.renderPresetMugshotPair', { presetId });
   const width = 600;
   const height = 750;
 
@@ -129,12 +146,12 @@ export function renderPresetMugshotDataUrl(presetId: PlayerPresetId): string {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#c8c8c8');
 
-    // Harsh flat front booking flash lighting.
-    const ambient = new THREE.AmbientLight('#ffffff', 1.35);
+    // Flat booking flash lighting against plain light-grey backdrop.
+    const ambient = new THREE.AmbientLight('#ffffff', 1.45);
     const flash = new THREE.DirectionalLight('#ffffff', 1.65);
-    flash.position.set(0.18, 1.35, 2.8);
-    const rim = new THREE.DirectionalLight('#d8d8d8', 0.45);
-    rim.position.set(-1.5, 2.2, -1.8);
+    flash.position.set(0.16, 1.38, 2.8);
+    const rim = new THREE.DirectionalLight('#dcdcdc', 0.4);
+    rim.position.set(-1.4, 2.1, -1.8);
     scene.add(ambient, flash, rim);
 
     built = buildCharacter(getPlayerPresetSpec(presetId));
@@ -142,9 +159,9 @@ export function renderPresetMugshotDataUrl(presetId: PlayerPresetId): string {
     built.group.rotation.set(0, 0, 0);
     scene.add(built.group);
 
-    // Tight head-and-shoulders portrait framing matching a 1970s police booking shot.
+    // Head-and-shoulders framing facing straight into the camera.
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 10);
-    camera.position.set(0, 1.18, 1.62);
+    camera.position.set(0, 1.18, 1.64);
     camera.lookAt(0, 1.14, 0);
 
     renderer.render(scene, camera);
@@ -157,12 +174,19 @@ export function renderPresetMugshotDataUrl(presetId: PlayerPresetId): string {
       return renderSilhouetteFallback(width, height);
     }
 
+    // Grab crisp full-colour PNG base64 for Nano Banana 2 ("same character, same outfit and colours").
     outCtx.drawImage(offscreenCanvas, 0, 0, width, height);
-    applyVintageBwFlashGrade(outCtx, width, height);
+    const colorDataUrl = outCanvas.toDataURL('image/png');
+    const commaIdx = colorDataUrl.indexOf(',');
+    const colorBase64 = commaIdx >= 0 ? colorDataUrl.slice(commaIdx + 1) : '';
 
-    return outCanvas.toDataURL('image/png');
+    // Apply B&W flash grade + grain for the instant plain-render fallback.
+    applyVintageBwFlashGrade(outCtx, width, height);
+    const plainBwDataUrl = outCanvas.toDataURL('image/png');
+
+    return { colorBase64, plainBwDataUrl };
   } catch (error) {
-    logError('3D preset mugshot render failed; falling back to 2D silhouette', error, {
+    logError('3D character mugshot render failed; falling back to 2D silhouette', error, {
       presetId,
     });
     return renderSilhouetteFallback(width, height);
@@ -173,4 +197,14 @@ export function renderPresetMugshotDataUrl(presetId: PlayerPresetId): string {
       renderer.forceContextLoss();
     }
   }
+}
+
+/**
+ * Convenience helper returning only the plain B&W 3D character render data URL.
+ *
+ * @param presetId - Selected `PlayerPresetId`.
+ * @returns Plain B&W PNG data URL.
+ */
+export function renderPresetMugshotDataUrl(presetId: PlayerPresetId): string {
+  return renderPresetMugshotPair(presetId).plainBwDataUrl;
 }
