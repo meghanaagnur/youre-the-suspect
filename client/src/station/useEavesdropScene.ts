@@ -251,6 +251,15 @@ export function useEavesdropScene(
     setUnlockNoticeVisible(false);
   }, []);
 
+  /**
+   * Adapts subtitle display wording to Station V2's single-room glass-wall layout
+   * without modifying the immutable `/story/case.ts` story data file.
+   */
+  const adaptLineForGlassLayout = (text: string): string =>
+    text
+      .replace(/at the door\?/gi, 'at the glass?')
+      .replace(/Send your friend into Room 02\./gi, 'Send your friend in.');
+
   const currentLine: ActiveSubtitleLine | null = useMemo(() => {
     if (showKnockSfx) {
       return {
@@ -262,7 +271,7 @@ export function useEavesdropScene(
     if (showOutsideReaction) {
       return {
         speaker: STORY_CASE.knockReactionLine.speaker,
-        text: STORY_CASE.knockReactionLine.text,
+        text: adaptLineForGlassLayout(STORY_CASE.knockReactionLine.text),
         isKnockWindow: false,
       };
     }
@@ -271,7 +280,7 @@ export function useEavesdropScene(
     }
     return {
       speaker: activeTimelineLine.speaker,
-      text: activeTimelineLine.text,
+      text: adaptLineForGlassLayout(activeTimelineLine.text),
       isKnockWindow: Boolean(activeTimelineLine.isKnockWindow && !knockUsed),
     };
   }, [showKnockSfx, showOutsideReaction, activeTimelineLine, knockUsed]);

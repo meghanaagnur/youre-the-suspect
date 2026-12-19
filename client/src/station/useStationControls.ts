@@ -37,7 +37,7 @@ interface UseStationControlsOptions {
   onToggleMap?: () => void;
   onAlibiChoice?: (key: '1' | '2' | '3') => void;
   onFinishAlibiPrep?: () => void;
-  onExitGlassView?: () => void;
+  onStandFromBench?: () => void;
   onRestartFromBriefing?: () => void;
 }
 
@@ -55,7 +55,7 @@ export function useStationControls({
   onToggleMap,
   onAlibiChoice,
   onFinishAlibiPrep,
-  onExitGlassView,
+  onStandFromBench,
   onRestartFromBriefing,
 }: UseStationControlsOptions): MutableRefObject<MovementKeysState> {
   const keysRef = useRef<MovementKeysState>({
@@ -72,7 +72,7 @@ export function useStationControls({
   const onToggleMapRef = useRef(onToggleMap);
   const onAlibiChoiceRef = useRef(onAlibiChoice);
   const onFinishAlibiRef = useRef(onFinishAlibiPrep);
-  const onExitGlassRef = useRef(onExitGlassView);
+  const onStandFromBenchRef = useRef(onStandFromBench);
   const onRestartRef = useRef(onRestartFromBriefing);
 
   stateRef.current = machineState;
@@ -82,13 +82,14 @@ export function useStationControls({
   onToggleMapRef.current = onToggleMap;
   onAlibiChoiceRef.current = onAlibiChoice;
   onFinishAlibiRef.current = onFinishAlibiPrep;
-  onExitGlassRef.current = onExitGlassView;
+  onStandFromBenchRef.current = onStandFromBench;
   onRestartRef.current = onRestartFromBriefing;
 
   useEffect(() => {
     logCall('useStationControls.modeSync', {
       mode: machineState.mode,
       isMapOpen: machineState.isMapOpen,
+      isSeatedOnBench: machineState.isSeatedOnBench,
     });
     if (!canMove(machineState)) {
       keysRef.current.forward = false;
@@ -96,7 +97,7 @@ export function useStationControls({
       keysRef.current.left = false;
       keysRef.current.right = false;
     }
-  }, [machineState.mode, machineState.isMapOpen]);
+  }, [machineState.mode, machineState.isMapOpen, machineState.isSeatedOnBench]);
 
   useEffect(() => {
     const isEditable = (target: EventTarget | null): boolean => {
@@ -177,9 +178,9 @@ export function useStationControls({
         return;
       }
 
-      if (current.isObservingGlass && !event.repeat && (event.code === 'Escape' || event.code === 'KeyE')) {
+      if (current.isSeatedOnBench && !event.repeat && (event.code === 'Escape' || event.code === 'KeyE')) {
         event.preventDefault();
-        onExitGlassRef.current?.();
+        onStandFromBenchRef.current?.();
         return;
       }
 

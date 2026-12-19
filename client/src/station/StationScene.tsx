@@ -1,13 +1,16 @@
 /**
- * 3D Station Canvas Wrapper (`client/src/station/StationScene.tsx`)
+ * 3D Police Station Canvas Host (`client/src/station/StationScene.tsx`)
  *
  * Feature:
- *   Hosts the `@react-three/fiber` `<Canvas>` containing atmospheric noir fog,
- *   ambient fill light, `StationArchitecture`, and `PlayerController`.
+ *   Mounts the React Three Fiber `<Canvas>`, noir lighting, subtle depth fog,
+ *   Station V2 architecture (dim Hall + brightly lit Interrogation Room separated by
+ *   the huge 6 m glass wall), and the player character/camera controller.
  *
  * Use cases:
- *   - Isolate Three.js rendering behind a clean React component boundary.
- *   - Support both the walkable third-person camera and fixed `CAM 02` CCTV mode.
+ *   - Provide the full-viewport 3D background across Hall exploration, bench watching,
+ *     and fixed CCTV interrogation mode.
+ *   - Apply a black-and-white CCTV CSS filter strictly to the 3D WebGL view in
+ *     interrogation mode while keeping all 2D UI overlays in full color.
  */
 
 import type { MutableRefObject } from 'react';
@@ -20,9 +23,8 @@ import { PlayerController } from './PlayerController.js';
 import { StationArchitecture } from './StationArchitecture.js';
 import type { StationInteractable, StationInteractableId } from './stationLayout.js';
 import type { StationMachineState } from './stationStateMachine.js';
-import type { MovementKeysState } from './useStationControls.js';
-
 import type { EavesdropPhase } from './useEavesdropScene.js';
+import type { MovementKeysState } from './useStationControls.js';
 
 interface StationSceneProps {
   playerPreset: PlayerPresetId;
@@ -32,16 +34,17 @@ interface StationSceneProps {
   nearbyInteractableId: StationInteractableId | null;
   eavesdropPhase: EavesdropPhase;
   eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
+  isKnockWindowOpen: boolean;
   rohanEnterProgress: number;
   rohanExitProgress: number;
   cctvBlackAndWhite: boolean;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
   onNearbyChange: (interactable: StationInteractable | null) => void;
-  onDoor01DistanceChange?: (distance: number) => void;
+  onDoorDistanceChange?: (distance: number) => void;
 }
 
 /**
- * Renders the full-viewport R3F 3D scene for the walkable police station.
+ * Renders the Three.js WebGL canvas for the Station V2 noir police station.
  *
  * @param props - Chosen player preset, state machine, movement ref, eavesdrop state, CCTV flag, and callbacks.
  * @returns Full-screen WebGL canvas container JSX.
@@ -54,12 +57,13 @@ export function StationScene({
   nearbyInteractableId,
   eavesdropPhase,
   eavesdropSpeaker,
+  isKnockWindowOpen,
   rohanEnterProgress,
   rohanExitProgress,
   cctvBlackAndWhite,
   inspectorAudioRef,
   onNearbyChange,
-  onDoor01DistanceChange,
+  onDoorDistanceChange,
 }: StationSceneProps) {
   logCall('StationScene.render', { mode: machineState.mode, cctvBlackAndWhite, playerPreset });
 
@@ -77,7 +81,7 @@ export function StationScene({
           position: [
             CONFIG.STATION.SPAWN_POSITION.x + CONFIG.STATION.CAMERA_SHOULDER_OFFSET_X,
             CONFIG.STATION.CAMERA_HEIGHT,
-            Math.min(CONFIG.STATION.SPAWN_POSITION.z + CONFIG.STATION.CAMERA_DISTANCE, 9.1),
+            Math.min(CONFIG.STATION.SPAWN_POSITION.z + CONFIG.STATION.CAMERA_DISTANCE, 6.05),
           ],
         }}
       >
@@ -86,14 +90,15 @@ export function StationScene({
           attach="fog"
           args={[CONFIG.STATION.FOG_COLOR, CONFIG.STATION.FOG_NEAR, CONFIG.STATION.FOG_FAR]}
         />
-        {/* Cool blue-grey noir fill keeps #1A1E27 walls and #12141A floor clearly readable instead of black */}
-        <hemisphereLight args={['#9bb3db', '#2c374c', 1.85]} />
-        <ambientLight intensity={0.82} color="#8ba2c9" />
-        <directionalLight position={[2.5, 9, 6]} intensity={0.68} color="#a9c0e6" />
+        {/* Restrained cool blue-grey ambient fill keeps the Hall moody & legible while the bright Interrogation Room pops */}
+        <hemisphereLight args={['#8ba6d1', '#252f42', 1.25]} />
+        <ambientLight intensity={0.56} color="#7f96be" />
+        <directionalLight position={[2.5, 9, 5]} intensity={0.44} color="#a0b8e0" />
 
         <StationArchitecture
           eavesdropPhase={eavesdropPhase}
           eavesdropSpeaker={eavesdropSpeaker}
+          isKnockWindowOpen={isKnockWindowOpen}
           nearbyInteractableId={nearbyInteractableId}
           rohanEnterProgress={rohanEnterProgress}
           rohanExitProgress={rohanExitProgress}
@@ -103,10 +108,11 @@ export function StationScene({
         <PlayerController
           playerPreset={playerPreset}
           machineState={machineState}
+          isKnockWindowOpen={isKnockWindowOpen}
           keysRef={keysRef}
           spawnRequest={spawnRequest}
           onNearbyChange={onNearbyChange}
-          onDoor01DistanceChange={onDoor01DistanceChange}
+          onDoorDistanceChange={onDoorDistanceChange}
         />
       </Canvas>
     </div>

@@ -3,17 +3,19 @@
  *
  * Feature:
  *   Displays lightweight exploration controls, contextual `[E]` interaction prompts,
- *   locked evidence room feedback, the fade-to-black transition curtain, and the
- *   floating `"Leave room"` button during interrogation.
+ *   seated bench stand-up hint, locked-door feedback, persistent agreed story card,
+ *   the fade-to-black transition curtain, and the floating `"Leave room"` button during
+ *   interrogation.
  *
  * Use cases:
- *   - Guide players walking around the 3D station with minimal clutter.
- *   - Let players cleanly leave Room 02 between questions to return to the hallway.
+ *   - Guide players exploring the Hall, sitting on the bench, eavesdropping at the door,
+ *     and knocking on the glass with minimal clutter.
+ *   - Let players cleanly leave the interrogation room between questions to return to the Hall.
  */
 
 import { CONFIG } from '../../../shared/config.js';
-import type { StationMachineState } from './stationStateMachine.js';
 import { logCall } from '../utils/logger.js';
+import type { StationMachineState } from './stationStateMachine.js';
 
 interface StationHudProps {
   machineState: StationMachineState;
@@ -70,19 +72,9 @@ export function StationHud({
             </div>
           )}
 
-          {machineState.isInObservationRoom && (
-            <div className="observation-speaker-badge" role="status">
-              <span className="obs-speaker-dot" aria-hidden="true" />
-              <span>SPEAKER OFF</span>
-              <span className="obs-speaker-copy">
-                You can see them, but the speaker is off
-              </span>
-            </div>
-          )}
-
-          {machineState.isObservingGlass ? (
+          {machineState.isSeatedOnBench ? (
             <div className="station-prompt-pill" role="status">
-              [E] or [ESC] Step back
+              [E] or [ESC] Stand up
             </div>
           ) : (
             nearbyPrompt && (
@@ -113,7 +105,7 @@ export function StationHud({
           disabled={!canLeaveRoom}
           title={
             canLeaveRoom
-              ? 'Stand up and return to the hallway'
+              ? 'Stand up and return to the hall'
               : 'Available between questions'
           }
           onClick={onLeaveRoom}

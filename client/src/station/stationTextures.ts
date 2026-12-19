@@ -199,38 +199,126 @@ export function createSignTexture(
 }
 
 /**
- * Generates a denser procedural frosted-glass noise texture for Door 01's window
- * so Inspector Deshmukh and Rohan read strictly as blurred moving silhouettes.
+ * Generates a subtle single diagonal reflection streak texture for the clear 6 m
+ * Hall observation glass so the pane reads unmistakably as glass without blurring
+ * or obscuring the brightly lit interrogation room behind it.
  *
- * @returns Low-resolution `THREE.CanvasTexture` simulating frosted privacy glass.
+ * @returns Transparent `THREE.CanvasTexture` with one faint diagonal highlight streak.
  */
-export function createFrostedGlassTexture(): THREE.CanvasTexture {
-  logCall('stationTextures.createFrostedGlassTexture', {});
-  const size = 128;
+export function createGlassStreakTexture(): THREE.CanvasTexture {
+  logCall('stationTextures.createGlassStreakTexture', {});
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    ctx.clearRect(0, 0, w, h);
+
+    // Very faint cool glass edge vignette
+    ctx.fillStyle = 'rgba(165, 200, 232, 0.05)';
+    ctx.fillRect(0, 0, w, h);
+
+    // Single subtle diagonal specular reflection streak across the pane
+    ctx.save();
+    ctx.translate(w * 0.32, h * 0.5);
+    ctx.rotate(-0.42);
+    const streak = ctx.createLinearGradient(-90, 0, 90, 0);
+    streak.addColorStop(0, 'rgba(232, 242, 255, 0)');
+    streak.addColorStop(0.42, 'rgba(232, 242, 255, 0.085)');
+    streak.addColorStop(0.5, 'rgba(248, 251, 255, 0.145)');
+    streak.addColorStop(0.58, 'rgba(232, 242, 255, 0.075)');
+    streak.addColorStop(1, 'rgba(232, 242, 255, 0)');
+    ctx.fillStyle = streak;
+    ctx.fillRect(-90, -h, 180, h * 2);
+    ctx.restore();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Generates a vintage round police-station wall clock dial texture (`10:15`).
+ *
+ * @returns `THREE.CanvasTexture` for the Hall wall clock face.
+ */
+export function createWallClockTexture(): THREE.CanvasTexture {
+  logCall('stationTextures.createWallClockTexture', {});
+  const size = 256;
+  const r = size / 2;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Milky frosted glass base
-    ctx.fillStyle = '#c4cedb';
-    ctx.fillRect(0, 0, size, size);
+    ctx.clearRect(0, 0, size, size);
 
-    // Dense acid-etched frost micro-speckles and soft blur streaks
-    for (let i = 0; i < 2400; i += 1) {
-      const x = (i * 67 + Math.floor(i / 11) * 13) % size;
-      const y = (i * 37 + Math.floor(i / 7) * 5) % size;
-      const bright = i % 3 !== 0;
-      ctx.fillStyle = bright ? 'rgba(245, 248, 255, 0.34)' : 'rgba(92, 106, 126, 0.28)';
-      ctx.fillRect(x, y, 2, (i % 4) + 2);
+    // Aged cream dial
+    ctx.beginPath();
+    ctx.arc(r, r, r - 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#E6DFCE';
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#1E2430';
+    ctx.stroke();
+
+    // Inner hairline ring
+    ctx.beginPath();
+    ctx.arc(r, r, r - 20, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(26, 30, 39, 0.35)';
+    ctx.stroke();
+
+    // Hour tick marks & major numerals
+    for (let i = 0; i < 12; i += 1) {
+      const ang = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const major = i % 3 === 0;
+      const inner = major ? r - 36 : r - 28;
+      const outer = r - 16;
+      ctx.strokeStyle = '#1A1E27';
+      ctx.lineWidth = major ? 4 : 2;
+      ctx.beginPath();
+      ctx.moveTo(r + Math.cos(ang) * inner, r + Math.sin(ang) * inner);
+      ctx.lineTo(r + Math.cos(ang) * outer, r + Math.sin(ang) * outer);
+      ctx.stroke();
     }
 
-    const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, size * 0.72);
-    grad.addColorStop(0, 'rgba(242, 198, 120, 0.22)');
-    grad.addColorStop(1, 'rgba(22, 28, 40, 0.44)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#242934';
+    ctx.font = 'bold 22px Oswald, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('12', r, r - 66);
+    ctx.fillText('3', r + 68, r);
+    ctx.fillText('6', r, r + 68);
+    ctx.fillText('9', r - 68, r);
+
+    // Hour hand (~10:15)
+    ctx.strokeStyle = '#151820';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(r, r);
+    ctx.lineTo(r - 42, r - 24);
+    ctx.stroke();
+
+    // Minute hand (:15)
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(r, r);
+    ctx.lineTo(r + 62, r - 4);
+    ctx.stroke();
+
+    // Brass center cap
+    ctx.beginPath();
+    ctx.arc(r, r, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#B88428';
+    ctx.fill();
   }
 
   const texture = new THREE.CanvasTexture(canvas);

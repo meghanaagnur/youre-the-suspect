@@ -1,18 +1,18 @@
 /**
- * Walkable Station Experience Shell (`client/src/station/StationExperience.tsx`)
+ * Station V2 Experience Shell (`client/src/station/StationExperience.tsx`)
  *
  * Feature:
- *   Top-level wrapper hosting the 3D police station scene, Waiting Room Alibi Prep,
- *   Rohan's Room 01 eavesdrop + knock sequence, noir paper Town Map (`E` or `M`),
- *   fade transitions, CCTV overlay, and the black-box `<InterrogationScreen>` /
- *   `<VerdictScreen>` components.
+ *   Top-level wrapper hosting the Station V2 two-space 3D police station (dim Hall +
+ *   bright Interrogation Room separated by one huge 6 m glass wall), Hall Alibi Prep,
+ *   bench watching (`[E] Sit and watch`), door-only eavesdrop subtitles, glass knocking
+ *   (`[E] Knock on the glass`), noir paper Town Map (`E` or `M`), fade transitions,
+ *   CCTV overlay, live mugshot capture, and the unmodified black-box `<InterrogationScreen>`
+ *   and `<EndingExperience>` components.
  *
  * Use cases:
- *   - Arrive in the Waiting Area with the 60s Alibi Prep timer, Private Secret card,
- *     Rohan seated on the bench, and 3 reply choices (`1`–`3`, `Enter` to start).
- *   - Keep the persistent `"YOUR AGREED STORY"` card visible in the HUD afterwards.
- *   - Send Rohan into Room 01 for Checkpoint 2 eavesdrop + knock, then hand his
- *     actual `priorStatements` (and optional `+5` knock cost) into Room 02.
+ *   - Coordinate your alibi with Rohan on the Hall bench, watch him walk into the room
+ *     and get questioned clearly through the 6 m glass, eavesdrop at the door, knock on
+ *     the glass during the window, then enter via `[E] Your turn`.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
@@ -25,7 +25,6 @@ import { CameraCaptureOverlay } from '../mugshot/CameraCaptureOverlay.js';
 import { useMugshotSession } from '../mugshot/useMugshotSession.js';
 import { InterrogationScreen } from '../screens/InterrogationScreen.js';
 import type { GameAction } from '../state/gameReducer.js';
-import { STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 import { AlibiPrepOverlay } from './AlibiPrepOverlay.js';
 import { CctvOverlay } from './CctvOverlay.js';
@@ -51,9 +50,8 @@ interface StationExperienceProps {
 }
 
 /**
- * Mounts the 3D walkable police station with Checkpoint 5 live mugshots,
- * Checkpoint 4 blocky characters, Checkpoint 3A Alibi Prep & Map, and
- * Checkpoint 2 eavesdrop + knock flow.
+ * Mounts the Station V2 walkable Hall + single Interrogation Room with huge glass wall,
+ * preserving all interrogation, Analyst, story, mugshot, and ending systems untouched.
  *
  * @param props - Shared interrogation `GameState`, `gameDispatch`, preset, consent, and restart callback.
  * @returns Full-viewport station shell JSX.
@@ -71,7 +69,7 @@ export function StationExperience({
     createInitialStationMachineState
   );
   const [nearby, setNearby] = useState<StationInteractable | null>(null);
-  const [door01Distance, setDoor01Distance] = useState<number>(99);
+  const [doorDistance, setDoorDistance] = useState<number>(99);
   const [spawnRequest, setSpawnRequest] = useState<{ id: number; x: number; z: number } | null>(
     null
   );
@@ -129,6 +127,11 @@ export function StationExperience({
     machineDispatch({ type: current.isMapOpen ? 'CLOSE_MAP' : 'OPEN_MAP' });
   }, []);
 
+  const handleStandFromBench = useCallback(() => {
+    logCall('StationExperience.handleStandFromBench', {});
+    machineDispatch({ type: 'STAND_FROM_BENCH' });
+  }, []);
+
   const handleEnterInterrogation = useCallback(() => {
     const knockCost = eavesdropRef.current.knockSuspicionPenalty;
     logCall('StationExperience.handleEnterInterrogation', {
@@ -152,7 +155,7 @@ export function StationExperience({
       gameDispatch({ type: 'SET_SCREEN', screen: 'interrogation' });
       machineDispatch({ type: 'COMPLETE_ENTER_INTERROGATION' });
     }, CONFIG.STATION.TRANSITION_FADE_MS);
-  }, [gameDispatch, mugshot.discard]);
+  }, [gameDispatch]);
 
   const handleLeaveRoom = useCallback(() => {
     logCall('StationExperience.handleLeaveRoom', {});
@@ -174,51 +177,13 @@ export function StationExperience({
     }, CONFIG.STATION.TRANSITION_FADE_MS);
   }, [gameDispatch, mugshot.discard]);
 
-  const handleEnterObservation = useCallback(() => {
-    logCall('StationExperience.handleEnterObservation', {});
-    machineDispatch({ type: 'START_ENTER_OBSERVATION' });
-    if (transitionTimerRef.current !== null) {
-      window.clearTimeout(transitionTimerRef.current);
-    }
-    transitionTimerRef.current = window.setTimeout(() => {
-      spawnCounterRef.current += 1;
-      setSpawnRequest({
-        id: spawnCounterRef.current,
-        x: CONFIG.MIRROR.OBSERVATION_SPAWN.x,
-        z: CONFIG.MIRROR.OBSERVATION_SPAWN.z,
-      });
-      machineDispatch({ type: 'COMPLETE_ENTER_OBSERVATION' });
-    }, CONFIG.STATION.TRANSITION_FADE_MS);
-  }, []);
-
-  const handleLeaveObservation = useCallback(() => {
-    logCall('StationExperience.handleLeaveObservation', {});
-    machineDispatch({ type: 'START_LEAVE_OBSERVATION' });
-    if (transitionTimerRef.current !== null) {
-      window.clearTimeout(transitionTimerRef.current);
-    }
-    transitionTimerRef.current = window.setTimeout(() => {
-      spawnCounterRef.current += 1;
-      setSpawnRequest({
-        id: spawnCounterRef.current,
-        x: CONFIG.MIRROR.OBSERVATION_HALLWAY_RETURN.x,
-        z: CONFIG.MIRROR.OBSERVATION_HALLWAY_RETURN.z,
-      });
-      machineDispatch({ type: 'COMPLETE_LEAVE_OBSERVATION' });
-    }, CONFIG.STATION.TRANSITION_FADE_MS);
-  }, []);
-
-  const handleExitGlassView = useCallback(() => {
-    logCall('StationExperience.handleExitGlassView', {});
-    machineDispatch({ type: 'EXIT_GLASS_VIEW' });
-  }, []);
-
   const handleInteract = useCallback(() => {
     const target = nearbyRef.current;
     const ev = eavesdropRef.current;
     logCall('StationExperience.handleInteract', {
       targetId: target?.id ?? null,
       eavesdropPhase: ev.phase,
+      isKnockWindowOpen: ev.isKnockWindowOpen,
     });
     if (!target) return;
 
@@ -227,28 +192,13 @@ export function StationExperience({
       return;
     }
 
-    if (target.id === 'evidence-door') {
-      showLockedToast('Locked: investigators only');
+    if (target.id === 'hall-bench') {
+      machineDispatch({ type: 'SIT_ON_BENCH' });
       return;
     }
 
-    if (target.id === 'observation-door') {
-      handleEnterObservation();
-      return;
-    }
-
-    if (target.id === 'observation-exit') {
-      handleLeaveObservation();
-      return;
-    }
-
-    if (target.id === 'observation-glass') {
-      machineDispatch({ type: 'ENTER_GLASS_VIEW' });
-      return;
-    }
-
-    if (target.id === 'interrogation-01-door') {
-      if (ev.phase === 'running' && !ev.knockUsed) {
+    if (target.id === 'glass-wall') {
+      if (ev.isKnockWindowOpen) {
         ev.triggerKnock();
       }
       return;
@@ -256,12 +206,12 @@ export function StationExperience({
 
     if (target.id === 'interrogation-door') {
       if (ev.phase !== 'unlocked') {
-        showLockedToast(STORY_CASE.door02LockedToast);
+        showLockedToast('Wait for your turn — Rohan is inside.');
         return;
       }
       handleEnterInterrogation();
     }
-  }, [handleEnterInterrogation, handleEnterObservation, handleLeaveObservation, showLockedToast]);
+  }, [handleEnterInterrogation, showLockedToast]);
 
   const handleRestart = useCallback(() => {
     logCall('StationExperience.handleRestart', {});
@@ -278,23 +228,23 @@ export function StationExperience({
     onToggleMap: handleToggleMap,
     onAlibiChoice: alibiPrep.selectChoice,
     onFinishAlibiPrep: alibiPrep.finishPrep,
-    onExitGlassView: handleExitGlassView,
+    onStandFromBench: handleStandFromBench,
     onRestartFromBriefing: handleRestart,
   });
 
   const canLeaveRoom =
     !gameState.isInspectorSpeaking && gameState.activeSpeaker === null;
 
-  // Resolve dynamic prompt text based on current eavesdrop/knock state.
+  // Resolve dynamic contextual `[E]` prompt text for Station V2 interactables.
   let nearbyPrompt: string | null = null;
   if (nearby) {
-    if (nearby.id === 'interrogation-01-door') {
-      nearbyPrompt = eavesdrop.phase === 'running' && !eavesdrop.knockUsed ? '[E] Knock' : null;
+    if (nearby.id === 'glass-wall') {
+      nearbyPrompt = eavesdrop.isKnockWindowOpen ? '[E] Knock on the glass' : null;
     } else if (nearby.id === 'interrogation-door') {
       nearbyPrompt =
         eavesdrop.phase === 'unlocked'
-          ? '[E] Enter interrogation room'
-          : '[E] Interrogation 02 (locked)';
+          ? '[E] Your turn'
+          : '[E] Interrogation room (wait your turn)';
     } else {
       nearbyPrompt = nearby.prompt;
     }
@@ -314,6 +264,7 @@ export function StationExperience({
             ? eavesdrop.currentLine.speaker
             : null
         }
+        isKnockWindowOpen={eavesdrop.isKnockWindowOpen}
         rohanEnterProgress={eavesdrop.rohanEnterProgress}
         rohanExitProgress={eavesdrop.rohanExitProgress}
         cctvBlackAndWhite={
@@ -321,7 +272,7 @@ export function StationExperience({
         }
         inspectorAudioRef={inspectorAudioRef}
         onNearbyChange={setNearby}
-        onDoor01DistanceChange={setDoor01Distance}
+        onDoorDistanceChange={setDoorDistance}
       />
 
       <AlibiPrepOverlay
@@ -329,15 +280,11 @@ export function StationExperience({
         hidden={machineState.isMapOpen || machineState.mode !== 'EXPLORING'}
       />
 
-      {/* Audio stays muted inside Observation Room — eavesdropping at Door 01 is the only way to hear lines */}
+      {/* Spoken audio only audible near the Interrogation Room door; silent through the glass wall */}
       <EavesdropSubtitles
         line={eavesdrop.currentLine}
-        distanceToDoor01={door01Distance}
-        visible={
-          machineState.mode === 'EXPLORING' &&
-          !machineState.isMapOpen &&
-          !machineState.isInObservationRoom
-        }
+        distanceToDoor={doorDistance}
+        visible={machineState.mode === 'EXPLORING' && !machineState.isMapOpen}
       />
 
       {machineState.mode === 'INTERROGATION' && (
@@ -375,7 +322,9 @@ export function StationExperience({
         <StationHud
           machineState={machineState}
           nearbyPrompt={alibiPrep.isActive ? null : nearbyPrompt}
-          unlockNotice={eavesdrop.unlockNoticeVisible ? STORY_CASE.door02UnlockedNotice : null}
+          unlockNotice={
+            eavesdrop.unlockNoticeVisible ? 'Your turn. Press [E] at the door to enter.' : null
+          }
           agreedStoryText={alibiPrep.agreedStoryText}
           showAgreedStory={true}
           canLeaveRoom={canLeaveRoom}

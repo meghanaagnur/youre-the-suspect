@@ -186,47 +186,55 @@ export const CONFIG = {
     /** Player capsule horizontal collision radius in meters. */
     PLAYER_RADIUS: 0.38,
     /** Third-person follow camera distance behind the player in meters. */
-    CAMERA_DISTANCE: 4.4,
+    CAMERA_DISTANCE: 3.6,
     /** Third-person follow camera elevation above floor in meters. */
-    CAMERA_HEIGHT: 3.5,
+    CAMERA_HEIGHT: 3.15,
     /** Slight over-the-shoulder X offset so the player sits lower-left of center. */
-    CAMERA_SHOULDER_OFFSET_X: 0.85,
-    /** Horizontal look-ahead offset so the hallway path ahead is clearly framed. */
-    CAMERA_LOOK_OFFSET_X: 0.55,
-    /** Vertical look-at height target ahead of the player capsule. */
-    CAMERA_LOOK_AHEAD_Y: 1.15,
-    /** Forward (-Z) look-at distance ahead of the player capsule. */
-    CAMERA_LOOK_AHEAD_Z: 2.6,
+    CAMERA_SHOULDER_OFFSET_X: 0.65,
+    /** Horizontal look-ahead offset so the hall & glass wall ahead are clearly framed. */
+    CAMERA_LOOK_OFFSET_X: 0.25,
+    /** Vertical look-at height target ahead of the player character. */
+    CAMERA_LOOK_AHEAD_Y: 1.25,
+    /** Forward (-Z) look-at distance ahead of the player character. */
+    CAMERA_LOOK_AHEAD_Z: 3.4,
     /** Exponential smoothing factor for the third-person camera follow. */
     CAMERA_SMOOTHNESS: 7.5,
-    /** Maximum distance from an interactive object center to display `[E]` prompt. */
+    /** Maximum distance from an interactive object to display `[E]` prompt. */
     INTERACTION_DISTANCE: 1.85,
     /** Fade-to-black transition duration when entering/leaving the interrogation room (ms). */
     TRANSITION_FADE_MS: 450,
-    /** Visibility duration for the locked evidence door toast (ms). */
+    /** Visibility duration for the locked door toast (ms). */
     LOCKED_TOAST_MS: 2400,
-    /** Initial spawn point in the waiting area next to the bench. */
-    SPAWN_POSITION: { x: 0, z: 4.8 },
-    /** Hallway position where the player stands after leaving the interrogation room. */
-    HALLWAY_RETURN_POSITION: { x: 0, z: -2.0 },
-    /** Seated capsule coordinates inside the interrogation room. */
-    SEATED_POSITION: { x: -0.45, z: -6.12 },
-    /** Exact top Y surface of the Waiting Area bench seat (center 0.45 + thickness/2 0.06). */
+    /** Initial spawn point in the Hall facing the bench and huge glass wall. */
+    SPAWN_POSITION: { x: 0.45, z: 5.05 },
+    /** Hall position where the player stands after leaving the interrogation room. */
+    HALLWAY_RETURN_POSITION: { x: 2.95, z: 1.55 },
+    /** Seated player coordinates inside the interrogation room (East side of table). */
+    SEATED_POSITION: { x: 0.35, z: -2.85 },
+    /** Seated player facing yaw inside the interrogation room (facing -X toward Inspector). */
+    SEATED_ROTATION_Y: -Math.PI / 2,
+    /** Player seated coordinates on the right half of the long wooden Hall bench. */
+    BENCH_PLAYER_SIT_POSITION: { x: 0.35, z: 3.55 },
+    /** Fixed seated camera viewing the interrogation room clearly through the 6m glass wall. */
+    BENCH_WATCH_CAMERA_POSITION: { x: 0.72, y: 1.72, z: 4.45 },
+    /** Target point inside the interrogation room from the seated bench camera. */
+    BENCH_WATCH_CAMERA_TARGET: { x: -0.6, y: 1.28, z: -2.75 },
+    /** Exact top Y surface of the Hall wooden bench seat (center 0.45 + thickness/2 0.06). */
     BENCH_SEAT_TOP_Y: 0.51,
-    /** Exact top Y surface of the Room 01/02 suspect chairs (center 0.44 + thickness/2 0.035). */
+    /** Exact top Y surface of the interrogation suspect chair (center 0.44 + thickness/2 0.035). */
     SUSPECT_CHAIR_SEAT_TOP_Y: 0.475,
     /** Exact top Y surface of Inspector Deshmukh's chair (center 0.44 + thickness/2 0.04). */
     INSPECTOR_CHAIR_SEAT_TOP_Y: 0.48,
-    /** Fixed upper-corner CCTV camera coordinates inside the interrogation room. */
-    CCTV_CAMERA_POSITION: { x: 2.15, y: 1.92, z: -4.85 },
-    /** Fixed CCTV camera look-at target centering the table, Inspector, and one-way mirror. */
-    CCTV_CAMERA_TARGET: { x: -0.2, y: 1.24, z: -7.25 },
+    /** Fixed upper-corner CCTV camera coordinates inside the interrogation room (NE corner). */
+    CCTV_CAMERA_POSITION: { x: 2.75, y: 2.38, z: -4.95 },
+    /** Fixed CCTV look-at target framing the player, table, Inspector, and huge mirror wall behind him. */
+    CCTV_CAMERA_TARGET: { x: -0.95, y: 1.18, z: -2.1 },
     /** Camera label displayed on the CCTV overlay. */
     CCTV_LABEL: 'CAM 02',
     /** Subtle dark blue-grey fog color and distance range for depth. */
     FOG_COLOR: '#111622',
-    FOG_NEAR: 8.5,
-    FOG_FAR: 22,
+    FOG_NEAR: 11.5,
+    FOG_FAR: 28,
     /** Noir station palette colors. */
     WALL_COLOR: '#1A1E27',
     FLOOR_COLOR: '#12141A',
@@ -247,26 +255,24 @@ export const CONFIG = {
     KNOCK_FLASH_MS: 1200,
     /** Duration to display the Inspector's reaction when knocking outside the window (ms). */
     OUTSIDE_WINDOW_REACTION_MS: 2800,
-    /** Duration of Rohan NPC walking out of Room 01 toward the waiting area (ms). */
-    ROHAN_EXIT_DURATION_MS: 3200,
+    /** Duration of Rohan NPC walking out of the interrogation room back to the Hall bench (ms). */
+    ROHAN_EXIT_DURATION_MS: 3800,
     /** Duration to display the `"Your turn. Press [E] to enter."` unlock notice (ms). */
     UNLOCK_NOTICE_MS: 5500,
-    /** World XZ center of Interrogation Room 01 door. */
-    DOOR_01_POSITION: { x: -1.3, z: -3.88 },
-    /** World XZ center of Interrogation Room 02 door. */
-    DOOR_02_POSITION: { x: 1.3, z: -3.88 },
+    /** World XZ center of the single Interrogation Room door connecting to the Hall. */
+    DOOR_POSITION: { x: 3.45, z: 0.0 },
   },
 
   /**
-   * Checkpoint 3A Waiting Room Alibi Prep settings.
+   * Checkpoint 3A Hall Alibi Prep settings.
    */
   ALIBI_PREP: {
     /** Countdown duration for coordinating story with Rohan on arrival (seconds). */
     DURATION_SECONDS: 60,
-    /** Time for Rohan NPC capsule to walk from the bench to Door 01 (ms). */
-    ROHAN_WALK_IN_DURATION_MS: 2200,
-    /** Seated Rohan NPC coordinates on the Waiting Area bench (top Y = 0.51). */
-    BENCH_SIT_POSITION: { x: -2.3, y: 0.51, z: 6.18 },
+    /** Time for Rohan NPC to walk from the Hall bench through the door into the interrogation room (ms). */
+    ROHAN_WALK_IN_DURATION_MS: 3800,
+    /** Seated Rohan NPC coordinates on the left half of the Hall wooden bench (top Y = 0.51). */
+    BENCH_SIT_POSITION: { x: -1.35, y: 0.51, z: 3.55 },
   },
 
   /**
@@ -334,31 +340,23 @@ export const CONFIG = {
   },
 
   /**
-   * Checkpoint 5B one-way observation mirror and dark Observation Room settings.
+   * Station V2 huge 6 m clear glass / one-way mirror wall settings.
    */
   MIRROR: {
-    /** Width of the one-way observation window in meters. */
-    PANE_WIDTH: 2.5,
-    /** Height of the one-way observation window in meters. */
-    PANE_HEIGHT: 1.2,
-    /** Vertical center height of the pane (standing eye height, meters). */
-    PANE_CENTER_Y: 1.65,
-    /** Period (seconds) of the dim officer silhouette appearing behind Room 02's mirror. */
+    /** Width of the huge dividing glass/mirror wall in meters (~6 m across the room). */
+    PANE_WIDTH: 6.0,
+    /** Height of the glass/mirror wall in meters (waist height 0.9 m to 4.05 m). */
+    PANE_HEIGHT: 3.15,
+    /** Vertical center height of the pane (0.9 + 3.15 / 2 = 2.475 m). */
+    PANE_CENTER_Y: 2.475,
+    /** Horizontal center X of the glass wall (spans X = -3.6 .. +2.4). */
+    PANE_CENTER_X: -0.6,
+    /** Period (seconds) of the dim officer silhouette appearing behind the mirror in CCTV mode. */
     SILHOUETTE_CYCLE_SECONDS: 16,
     /** Duration (seconds) the dim silhouette lingers visibly each cycle. */
     SILHOUETTE_VISIBLE_SECONDS: 8.5,
     /** Lightweight reflection texture dimensions for Three.js Reflector. */
-    REFLECTOR_TEXTURE_WIDTH: 256,
-    REFLECTOR_TEXTURE_HEIGHT: 128,
-    /** Spawn coordinates inside the Observation Room when entering from the hallway. */
-    OBSERVATION_SPAWN: { x: -4.15, z: -4.35 },
-    /** Hallway return coordinates when exiting the Observation Room. */
-    OBSERVATION_HALLWAY_RETURN: { x: -1.85, z: -2.25 },
-    /** Player standing spot right in front of the Observation Room glass. */
-    OBSERVATION_GLASS_STAND: { x: -3.38, z: -5.65 },
-    /** Fixed over-the-shoulder camera viewing Room 01 through the observation glass. */
-    OBSERVATION_CAMERA_POSITION: { x: -4.35, y: 1.66, z: -6.12 },
-    /** Target point inside Room 01 centering Inspector Deshmukh and Rohan. */
-    OBSERVATION_CAMERA_TARGET: { x: -1.25, y: 1.15, z: -5.65 },
+    REFLECTOR_TEXTURE_WIDTH: 512,
+    REFLECTOR_TEXTURE_HEIGHT: 256,
   },
 } as const;
