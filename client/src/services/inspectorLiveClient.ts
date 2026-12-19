@@ -1,0 +1,299 @@
+/**
+ * Gemini 4 Live Inspector Client (`client/src/services/inspectorLiveClient.ts`)
+ *
+ * Feature:
+ *   Browser-side wrapper around `@google/genai` Live API (`ai.live.connect`) using
+ *   a server-minted `v1beta` ephemeral auth token.
+ *
+ * Use cases:
+ *   - Stream real-time Push-to-Talk microphone audio (`16 kHz` PCM) with manual VAD signals.
+ *   - Receive ALL server content parts (24 kHz audio, input/output transcripts, interruptions).
+ *   - Handle Inspector Deshmukh tool calls (`update_suspicion`, `reveal_evidence`,
+ *     `set_current_suspect`, `end_interrogation`) and send structured tool responses.
+ *   - Inject bracketed system cues (`[Speaker: NAME]`, `[NAME interrupted]`, `[Analyst note: ...]`).
+ */
+
+import {
+  GoogleGenAI,
+  Modality,
+  type FunctionCall,
+  type LiveServerMessage,
+  type Session,
+} from '@google/genai';
+import { CONFIG } from '../../../shared/config.js';
+import { logCall, logError, logGeminiCall, logInfo } from '../utils/logger.js';
+
+/** Event callbacks emitted by `InspectorLiveClient` to the game controller. */
+export interface InspectorLiveHandlers {
+  onOpen?: () => void;
+  onAudioChunk?: (base64Pcm: string) => void;
+  onInputTranscription?: (text: string) => void;
+  onOutputTranscription?: (text: string) => void;
+  onInterrupted?: () => void;
+  onTurnComplete?: () => void;
+  onToolCall?: (calls: FunctionCall[]) => void;
+  onGoAway?: (timeLeft?: string) => void;
+  onError?: (error: Error) => void;
+  onClose?: (reason: string, code?: number) => void;
+}
+
+/** Options required to connect using a server-minted ephemeral token. */
+export interface ConnectLiveOptions {
+  token: string;
+  model: string;
+  handlers: InspectorLiveHandlers;
+}
+
+/**
+ * Manages the bidirectional WebSocket Live API session for Inspector Deshmukh.
+ */
+export class InspectorLiveClient {
+  private session: Session | null = null;
+  private model: string = CONFIG.MODELS.INSPECTOR;
+
+  /**
+   * Opens a `v1beta` Gemini Live API WebSocket session using an ephemeral token.
+   * All persona, tool, voice, and VAD constraints are locked server-side in the token.
+   *
+   * @param options - Ephemeral token, model ID, and event handlers.
+   */
+  public async connect(options: ConnectLiveOptions): Promise<void> {
+    this.model = options.model;
+    logCall('InspectorLiveClient.connect', {
+      model: options.model,
+      apiVersion: CONFIG.LIVE_API.API_VERSION,
+      tokenPresent: Boolean(options.token),
+    });
+
+    const ai = new GoogleGenAI({
+      apiKey: options.token,
+      httpOptions: { apiVersion: CONFIG.LIVE_API.API_VERSION },
+    });
+
+    this.session = await ai.live.connect({
+      model: options.model,
+      config: {
+        responseModalities: [Modality.AUDIO],
+      },
+      callbacks: {
+        onopen: () => {
+          logInfo('Inspector Live API session opened', { model: this.model });
+          options.handlers.onOpen?.();
+        },
+        onmessage: (message: LiveServerMessage) => {
+          this.handleServerMessage(message, options.handlers);
+        },
+        onerror: (event: ErrorEvent) => {
+          const err = new Error(event.message || 'Gemini Live API connection error.');
+          logError('Inspector Live API error event', err);
+          options.handlers.onError?.(err);
+        },
+        onclose: (event: CloseEvent) => {
+          logInfo('Inspector Live API session closed', {
+            code: event.code,
+            reason: event.reason || 'Session closed',
+          });
+          this.session = null;
+          options.handlers.onClose?.(event.reason || 'Session closed', event.code);
+        },
+      },
+    });
+  }
+
+  /**
+   * Processes every part of an incoming `LiveServerMessage` without skipping
+   * simultaneous audio chunks, transcriptions, or tool calls.
+   *
+   * @param message - Raw Live API server event.
+   * @param handlers - Downstream game callbacks.
+   */
+  private handleServerMessage(
+    message: LiveServerMessage,
+    handlers: InspectorLiveHandlers
+  ): void {
+    const content = message.serverContent;
+
+    if (content?.modelTurn?.parts) {
+      for (const part of content.modelTurn.parts) {
+        if (part.inlineData?.data) {
+          handlers.onAudioChunk?.(part.inlineData.data);
+        }
+      }
+    }
+
+    if (content?.inputTranscription?.text) {
+      logGeminiCall({
+        scope: 'live.inputTranscription',
+        model: this.model,
+        output: content.inputTranscription.text,
+      });
+      handlers.onInputTranscription?.(content.inputTranscription.text);
+    }
+
+    if (content?.outputTranscription?.text) {
+      logGeminiCall({
+        scope: 'live.outputTranscription',
+        model: this.model,
+        output: content.outputTranscription.text,
+      });
+      handlers.onOutputTranscription?.(content.outputTranscription.text);
+    }
+
+    if (content?.interrupted === true) {
+      logInfo('Inspector Live API turn interrupted');
+      handlers.onInterrupted?.();
+    }
+
+    if (content?.turnComplete === true) {
+      logInfo('Inspector Live API turnComplete');
+      handlers.onTurnComplete?.();
+    }
+
+    if (message.toolCall?.functionCalls && message.toolCall.functionCalls.length > 0) {
+      logGeminiCall({
+        scope: 'live.toolCall',
+        model: this.model,
+        output: message.toolCall.functionCalls.map((fc) => ({
+          id: fc.id,
+          name: fc.name,
+          args: fc.args,
+        })),
+      });
+      handlers.onToolCall?.(message.toolCall.functionCalls);
+    }
+
+    if (message.goAway) {
+      logInfo('Inspector Live API goAway received', {
+        timeLeft: message.goAway.timeLeft,
+      });
+      handlers.onGoAway?.(message.goAway.timeLeft);
+    }
+  }
+
+  /**
+   * Sends a structured user-role context text cue into the Live API session.
+   *
+   * @param text - Bracketed system cue or opening prompt.
+   * @param turnComplete - If true, immediately triggers an Inspector reply.
+   */
+  public sendContextText(text: string, turnComplete: boolean): void {
+    logCall('InspectorLiveClient.sendContextText', { text, turnComplete });
+    if (!this.session) {
+      return;
+    }
+
+    logGeminiCall({
+      scope: 'live.sendClientContent',
+      model: this.model,
+      prompt: text,
+      config: { turnComplete },
+    });
+
+    this.session.sendClientContent({
+      turns: [{ role: 'user', parts: [{ text }] }],
+      turnComplete,
+    });
+  }
+
+  /**
+   * Announces the active suspect speaker on Push-to-Talk press and opens manual VAD activity.
+   *
+   * @param speakerName - Name of the suspect holding the button.
+   * @param interrupted - True when the wrong suspect pressed out of turn.
+   */
+  public beginPushToTalk(speakerName: string, interrupted: boolean): void {
+    logCall('InspectorLiveClient.beginPushToTalk', { speakerName, interrupted });
+    if (!this.session) {
+      return;
+    }
+
+    const cue = interrupted
+      ? `[Speaker: ${speakerName}] [${speakerName} interrupted]`
+      : `[Speaker: ${speakerName}]`;
+
+    // Send speaker label first without completing the turn so audio follows smoothly.
+    this.sendContextText(cue, false);
+    this.session.sendRealtimeInput({ activityStart: {} });
+  }
+
+  /**
+   * Streams one base64-encoded 16 kHz mono PCM microphone chunk to Gemini Live API.
+   * Raw audio bytes are intentionally excluded from verbose logging.
+   *
+   * @param base64Pcm - Base64 PCM chunk from `PcmMicCapture`.
+   */
+  public sendAudioChunk(base64Pcm: string): void {
+    if (!this.session) {
+      return;
+    }
+    this.session.sendRealtimeInput({
+      audio: {
+        data: base64Pcm,
+        mimeType: `audio/pcm;rate=${CONFIG.LIVE_API.INPUT_SAMPLE_RATE}`,
+      },
+    });
+  }
+
+  /**
+   * Signals manual VAD end-of-speech when Push-to-Talk is released.
+   */
+  public endPushToTalk(): void {
+    logCall('InspectorLiveClient.endPushToTalk', {});
+    if (!this.session) {
+      return;
+    }
+    this.session.sendRealtimeInput({ activityEnd: {} });
+  }
+
+  /**
+   * Sends the result of a tool call back to the Gemini Live API session.
+   *
+   * @param id - Tool call identifier from `FunctionCall.id`.
+   * @param name - Function name from `FunctionCall.name`.
+   * @param response - JSON-serializable result payload.
+   */
+  public sendToolResponse(
+    id: string | undefined,
+    name: string | undefined,
+    response: Record<string, unknown>
+  ): void {
+    logCall('InspectorLiveClient.sendToolResponse', { id, name, response });
+    if (!this.session || !name) {
+      return;
+    }
+
+    logGeminiCall({
+      scope: 'live.sendToolResponse',
+      model: this.model,
+      prompt: { id, name, response },
+    });
+
+    this.session.sendToolResponse({
+      functionResponses: [{ id, name, response }],
+    });
+  }
+
+  /**
+   * Reports whether the Live API session is currently active.
+   *
+   * @returns True if connected.
+   */
+  public isConnected(): boolean {
+    return this.session !== null;
+  }
+
+  /**
+   * Cleanly closes the active Live API WebSocket session.
+   */
+  public close(): void {
+    logCall('InspectorLiveClient.close', { hadSession: Boolean(this.session) });
+    if (this.session) {
+      try {
+        this.session.close();
+      } catch (error) {
+        logError('Error closing Inspector Live session', error);
+      }
+      this.session = null;
+    }
+  }
+}

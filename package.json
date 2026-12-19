@@ -1,0 +1,14 @@
+{
+  "name": "youre-the-suspect",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Noir voice interrogation web game powered by Gemini 4 Live and Gemini 4 Neon.",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build:server": "npm --prefix server run build",
+    "build:client": "npm --prefix client run build",
+    "build": "npm --prefix server run build && npm --prefix client run build"
+  }
+}

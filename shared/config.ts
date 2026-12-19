@@ -1,0 +1,177 @@
+/**
+ * Central Configuration Module (`shared/config.ts`)
+ *
+ * Feature:
+ *   Single authoritative configuration file shared across the Express backend
+ *   and React frontend for "You're the Suspect".
+ *
+ * Use cases:
+ *   - Swap AI models (e.g., change `MODELS.ANALYST` from `gemini-4-neon` to `gemini-4-hydrogen`).
+ *   - Tune suspicion penalties, thresholds, round limits, and UI animation timings.
+ *   - Configure Live API voice, language, audio sample rates, and ephemeral token TTLs.
+ *   - Supply the active case file and evidence items to both Inspector and Analyst agents.
+ *   - Keep the dark police-noir theme palette and font families synchronized.
+ */
+
+import type { CaseFileData } from './types.js';
+
+/**
+ * Central immutable configuration object for the entire game.
+ */
+export const CONFIG = {
+  /**
+   * Gemini model identifiers sourced from the current Gemini skills.
+   */
+  MODELS: {
+    /** Latest Gemini Live API native-audio model (from `gemini-live-api-dev` skill). */
+    INSPECTOR: 'gemini-4-live',
+    /** Gemini 4 Neon for structured contradiction analysis; swap to `'gemini-4-hydrogen'` if slow. */
+    ANALYST: 'gemini-4-neon',
+  },
+
+  /**
+   * Gemini Live API protocol, audio, voice, and ephemeral token settings.
+   */
+  LIVE_API: {
+    /** Required API version for Live API and ephemeral auth tokens. */
+    API_VERSION: 'v1beta' as const,
+    /** Prebuilt authoritative voice for Inspector Deshmukh. */
+    VOICE_NAME: 'Orus',
+    /** Regional accent/language hint for Indian English with Hindi/Marathi flair. */
+    LANGUAGE_CODE: 'en-IN',
+    /** Native microphone input PCM sample rate expected by Gemini Live API. */
+    INPUT_SAMPLE_RATE: 16000,
+    /** Native audio output PCM sample rate emitted by Gemini Live API. */
+    OUTPUT_SAMPLE_RATE: 24000,
+    /** Ephemeral token total active lifetime (30 minutes). */
+    EPHEMERAL_TOKEN_TTL_MS: 30 * 60 * 1000,
+    /** Time window in which a newly minted token can open a Live session (2 minutes). */
+    NEW_SESSION_TTL_MS: 2 * 60 * 1000,
+    /** Push-to-talk AudioWorklet target chunk duration in milliseconds. */
+    MIC_CHUNK_MS: 100,
+  },
+
+  /**
+   * Core gameplay pacing, timers, suspicion math, and verdict rules.
+   */
+  GAME_RULES: {
+    /** Maximum questioning rounds before final verdict. */
+    TOTAL_ROUNDS: 5,
+    /** Countdown seconds on the Case Briefing screen. */
+    BRIEFING_DURATION_SECONDS: 60,
+    /** Delay after Inspector finishes speaking before hesitation penalty fires. */
+    HESITATION_TIMEOUT_MS: 5000,
+    /** Seconds remaining at which hesitation warning becomes visually prominent. */
+    HESITATION_WARNING_SECONDS: 3,
+    /** Debounce window after PTT release to collect final input transcript before Analyst check. */
+    ANALYST_TRANSCRIPT_DEBOUNCE_MS: 750,
+    /** Safety fallback wait for Inspector's closing arrest audio before showing verdict. */
+    ARREST_CLOSING_FALLBACK_MS: 9000,
+    /** Safety fallback wait after `end_interrogation()` tool call for closing audio. */
+    END_INTERROGATION_WAIT_MS: 5000,
+    /** Starting shared suspicion level. */
+    INITIAL_SUSPICION: 0,
+    /** Maximum possible suspicion score. */
+    MAX_SUSPICION: 100,
+    /** Score that triggers immediate arrest. */
+    ARREST_THRESHOLD: 100,
+    /** Score range [70, 99] yields WALK FREE (BARELY); below 70 yields WALK FREE. */
+    BARELY_WALK_FREE_MIN: 70,
+    /** Maximum absolute delta allowed from an Inspector tool `update_suspicion` call. */
+    INSPECTOR_TOOL_SUSPICION_MAX_DELTA: 25,
+    /** Automatic suspicion penalties applied by the game engine. */
+    SUSPICION_DELTAS: {
+      INTERRUPTED: 5,
+      HESITATED: 5,
+      CONTRADICTION_SEVERITY: {
+        1: 10,
+        2: 20,
+        3: 30,
+      } as Record<1 | 2 | 3, number>,
+    },
+    /** Suggested round schedule for the Inspector to introduce evidence. */
+    EVIDENCE_SCHEDULE: {
+      E1: 2,
+      E2: 4,
+      E3: 5,
+    },
+  },
+
+  /**
+   * UI animation and transient notification durations (ms).
+   */
+  UI_TIMINGS: {
+    /** Duration of the notebook contradiction shake and red flash effect. */
+    CONTRADICTION_FLASH_MS: 950,
+    /** Visibility duration of the floating suspicion reason badge. */
+    SUSPICION_DELTA_MS: 2800,
+    /** Duration the dramatic revealed evidence card stays highlighted before auto-minimizing. */
+    EVIDENCE_TOAST_MS: 5200,
+  },
+
+  /**
+   * Local development server networking values.
+   */
+  NETWORK: {
+    SERVER_PORT: 3001,
+    CLIENT_PORT: 5173,
+    API_BASE_URL: 'http://localhost:3001',
+    API_PREFIX: '/api',
+  },
+
+  /**
+   * Dark police-noir visual palette and typography tokens.
+   */
+  THEME: {
+    COLORS: {
+      BACKGROUND: '#12141A',
+      PANEL: '#1A1E27',
+      TEXT_LIGHT: '#F2EFE6',
+      TEXT_BODY: '#C9CED8',
+      AMBER: '#F2B33D',
+      RED: '#E5484D',
+    },
+    FONTS: {
+      HEADING: "'Oswald', sans-serif",
+      BODY: "'Inter', sans-serif",
+      TYPEWRITER: "'Special Elite', monospace",
+    },
+  },
+
+  /**
+   * Default placeholder suspect names before players enter their own.
+   */
+  DEFAULTS: {
+    SUSPECT_1_PLACEHOLDER: 'Meghana',
+    SUSPECT_2_PLACEHOLDER: 'Rohan',
+  },
+
+  /**
+   * Hard-coded mystery case file for the Pune pandal interrogation.
+   */
+  CASE_FILE: {
+    id: 'KP-409',
+    title: 'The Missing Silver Modak',
+    location: 'Kasba Peth Ganpati Pandal, Pune',
+    timeWindow: '9:00 PM – 10:00 PM, Last Night',
+    summary:
+      'The silver modak offering vanished from the Kasba Peth Ganpati pandal in Pune between 9 and 10 PM last night. Both suspects were seen near the pandal at about 8:45 PM.',
+    evidence: [
+      {
+        id: 'E1',
+        label: 'Swiggy Delivery Receipt',
+        text: "A Swiggy receipt shows an order for two people delivered to Suspect 1's address at 9:20 PM.",
+      },
+      {
+        id: 'E2',
+        label: 'Auto-Rickshaw Driver Statement',
+        text: 'An auto-rickshaw driver says he dropped two people at Shaniwar Wada at 9:40 PM.',
+      },
+      {
+        id: 'E3',
+        label: 'Pandal Volunteer Report',
+        text: 'A pandal volunteer says one of the suspects asked what time the offerings are locked away.',
+      },
+    ],
+  } satisfies CaseFileData,
+} as const;

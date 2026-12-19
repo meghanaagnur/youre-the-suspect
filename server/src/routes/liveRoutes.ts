@@ -1,0 +1,66 @@
+/**
+ * Live API Token Routes (`server/src/routes/liveRoutes.ts`)
+ *
+ * Feature:
+ *   Exposes `POST /api/live/token` to mint locked `v1beta` ephemeral tokens
+ *   for the Inspector Deshmukh Gemini Live API session.
+ *
+ * Use cases:
+ *   - Allow the React browser client to establish a low-latency WebSocket Live API
+ *     connection directly without ever receiving `GEMINI_API_KEY`.
+ */
+
+import { Router, type Request, type Response } from 'express';
+import type { LiveTokenRequest } from '../../../shared/types.js';
+import { mintLiveEphemeralToken } from '../services/ephemeralTokenService.js';
+import { MissingApiKeyError } from '../services/geminiClient.js';
+import { logCall, logError } from '../utils/logger.js';
+
+export const liveRouter = Router();
+
+/**
+ * Handles `POST /api/live/token` to mint a locked ephemeral token.
+ *
+ * @param req - Express request carrying `{ suspect1, suspect2 }`.
+ * @param res - Express response returning `{ token, model, expiresAt }` or an error JSON.
+ */
+async function handleCreateLiveToken(
+  req: Request<unknown, unknown, Partial<LiveTokenRequest>>,
+  res: Response
+): Promise<void> {
+  const suspect1 = typeof req.body?.suspect1 === 'string' ? req.body.suspect1.trim() : '';
+  const suspect2 = typeof req.body?.suspect2 === 'string' ? req.body.suspect2.trim() : '';
+
+  logCall('liveRoutes.handleCreateLiveToken', { suspect1, suspect2 });
+
+  if (!suspect1 || !suspect2) {
+    res.status(400).json({
+      error: 'Both suspect1 and suspect2 names are required.',
+    });
+    return;
+  }
+
+  try {
+    const tokenPayload = await mintLiveEphemeralToken(suspect1, suspect2);
+    res.json(tokenPayload);
+  } catch (error) {
+    if (error instanceof MissingApiKeyError) {
+      res.status(503).json({
+        code: 'MISSING_API_KEY',
+        error: error.message,
+      });
+      return;
+    }
+
+    logError('Failed to mint Live API ephemeral token', error, { suspect1, suspect2 });
+    res.status(500).json({
+      code: 'LIVE_TOKEN_FAILED',
+      error:
+        error instanceof Error
+          ? error.message
+          : 'Failed to create Gemini Live ephemeral token.',
+    });
+  }
+}
+
+liveRouter.post('/token', handleCreateLiveToken);

@@ -1,0 +1,747 @@
+/**
+ * Interrogation Orchestration Hook (`client/src/hooks/useInterrogationController.ts`)
+ *
+ * Feature:
+ *   Connects the Gemini 4 Live Inspector client, Push-to-Talk microphone capture,
+ *   24 kHz gapless audio playback, server-side Gemini 4 Neon Analyst checks,
+ *   hesitation timer, interruption penalties, tool execution, and verdict flow.
+ *
+ * Use cases:
+ *   - Keep all real-time voice interrogation business logic out of presentational components.
+ *   - Enforce the 5-round structure, hesitation/interruption rules, and suspicion-100 arrest.
+ */
+
+import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
+import type { FunctionCall } from '@google/genai';
+import { CONFIG } from '../../../shared/config.js';
+import type {
+  EvidenceId,
+  GameState,
+  SuspectSlot,
+} from '../../../shared/types.js';
+import { PcmMicCapture } from '../audio/pcmCapture.js';
+import { PcmAudioPlayer } from '../audio/pcmPlayback.js';
+import { requestAnalystCheck, requestLiveToken } from '../services/backendApi.js';
+import { InspectorLiveClient } from '../services/inspectorLiveClient.js';
+import type { GameAction } from '../state/gameReducer.js';
+import { logCall, logError, logInfo } from '../utils/logger.js';
+
+/** Values exposed by `useInterrogationController` to the Interrogation screen. */
+export interface InterrogationController {
+  inspectorAudioLevel: number;
+  micAudioLevel: number;
+  startTalking: (slot: SuspectSlot) => void;
+  stopTalking: (slot: SuspectSlot) => void;
+  retryConnection: () => void;
+  dismissEvidenceCard: () => void;
+  triggerEmergencyExit: () => void;
+}
+
+/**
+ * Resolves a suspect name string (from Gemini tool calls) into `'suspect1'` or `'suspect2'`.
+ *
+ * @param name - Name supplied by Inspector Deshmukh.
+ * @param suspects - Current pair of suspect names.
+ * @returns Matching `SuspectSlot` or `null` if unmatched.
+ */
+function resolveSuspectSlot(
+  name: string,
+  suspects: GameState['suspects']
+): SuspectSlot | null {
+  const normalized = name.trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+  if (normalized === suspects.suspect1.trim().toLowerCase() || normalized.includes('1')) {
+    return 'suspect1';
+  }
+  if (normalized === suspects.suspect2.trim().toLowerCase() || normalized.includes('2')) {
+    return 'suspect2';
+  }
+  if (suspects.suspect1.toLowerCase().includes(normalized)) {
+    return 'suspect1';
+  }
+  if (suspects.suspect2.toLowerCase().includes(normalized)) {
+    return 'suspect2';
+  }
+  return null;
+}
+
+/**
+ * Orchestrates the active interrogation room lifecycle while `state.screen === 'interrogation'`.
+ *
+ * @param state - Current `GameState`.
+ * @param dispatch - Reducer dispatch function.
+ * @returns Audio levels and imperative control handlers for the UI.
+ */
+export function useInterrogationController(
+  state: GameState,
+  dispatch: Dispatch<GameAction>
+): InterrogationController {
+  const [inspectorAudioLevel, setInspectorAudioLevel] = useState(0);
+  const [micAudioLevel, setMicAudioLevel] = useState(0);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const liveClientRef = useRef<InspectorLiveClient | null>(null);
+  const micRef = useRef<PcmMicCapture | null>(null);
+  const playerRef = useRef<PcmAudioPlayer | null>(null);
+
+  const turnCompletePendingRef = useRef(false);
+  const pendingVerdictAfterAudioRef = useRef<string | null>(null);
+  const queuedAnalystNoteRef = useRef<string | null>(null);
+  const hesitationIntervalRef = useRef<number | null>(null);
+  const hesitationPenalizedThisTurnRef = useRef(false);
+  const analystDebounceRef = useRef<number | null>(null);
+  const suspicionEventTimerRef = useRef<number | null>(null);
+  const contradictionFlashTimerRef = useRef<number | null>(null);
+  const evidenceToastTimerRef = useRef<number | null>(null);
+  const fallbackVerdictTimerRef = useRef<number | null>(null);
+  const lastSpeakerRef = useRef<SuspectSlot>('suspect1');
+  const suspectAnswersCountRef = useRef(0);
+
+  /** Clears the active 5-second hesitation countdown timer. */
+  const clearHesitationTimer = useCallback(() => {
+    if (hesitationIntervalRef.current !== null) {
+      window.clearInterval(hesitationIntervalRef.current);
+      hesitationIntervalRef.current = null;
+    }
+    dispatch({ type: 'SET_HESITATION_SECONDS', seconds: null });
+  }, [dispatch]);
+
+  /** Finalizes the current game and transitions cleanly to the Verdict screen. */
+  const finalizeVerdict = useCallback(
+    (reason: string) => {
+      logCall('useInterrogationController.finalizeVerdict', { reason });
+      clearHesitationTimer();
+      if (fallbackVerdictTimerRef.current !== null) {
+        window.clearTimeout(fallbackVerdictTimerRef.current);
+        fallbackVerdictTimerRef.current = null;
+      }
+      pendingVerdictAfterAudioRef.current = null;
+      micRef.current?.stopTransmitting();
+      liveClientRef.current?.close();
+      dispatch({ type: 'FINISH_VERDICT', reason });
+    },
+    [clearHesitationTimer, dispatch]
+  );
+
+  /** Triggers immediate arrest sequence when shared suspicion reaches 100. */
+  const triggerArrestSequence = useCallback(
+    (sourceReason: string) => {
+      const current = stateRef.current;
+      if (current.isClosingForArrest || current.screen !== 'interrogation') {
+        return;
+      }
+      logCall('useInterrogationController.triggerArrestSequence', { sourceReason });
+      clearHesitationTimer();
+      micRef.current?.stopTransmitting();
+      dispatch({ type: 'BEGIN_ARREST_SEQUENCE' });
+      dispatch({
+        type: 'ADD_NOTEBOOK_ENTRY',
+        entry: {
+          kind: 'system',
+          speaker: 'CASE ALERT',
+          text: 'Suspicion reached 100/100 — Arrest imminent!',
+          isFinal: true,
+        },
+      });
+
+      pendingVerdictAfterAudioRef.current = 'Shared suspicion hit 100 — ARRESTED.';
+      liveClientRef.current?.sendContextText(
+        '[Suspicion reached 100. Deliver ONE short, theatrical closing arrest line now and call end_interrogation().]',
+        true
+      );
+
+      if (fallbackVerdictTimerRef.current !== null) {
+        window.clearTimeout(fallbackVerdictTimerRef.current);
+      }
+      fallbackVerdictTimerRef.current = window.setTimeout(() => {
+        finalizeVerdict('Shared suspicion hit 100 — ARRESTED.');
+      }, CONFIG.GAME_RULES.ARREST_CLOSING_FALLBACK_MS);
+    },
+    [clearHesitationTimer, dispatch, finalizeVerdict]
+  );
+
+  /** Applies suspicion delta and automatically starts the arrest sequence at 100. */
+  const applySuspicion = useCallback(
+    (amount: number, reason: string) => {
+      logCall('useInterrogationController.applySuspicion', { amount, reason });
+      const projected = Math.min(
+        CONFIG.GAME_RULES.MAX_SUSPICION,
+        Math.max(0, stateRef.current.suspicion + Math.round(amount))
+      );
+      dispatch({ type: 'ADD_SUSPICION', amount, reason });
+
+      if (suspicionEventTimerRef.current !== null) {
+        window.clearTimeout(suspicionEventTimerRef.current);
+      }
+      suspicionEventTimerRef.current = window.setTimeout(() => {
+        dispatch({ type: 'CLEAR_SUSPICION_EVENT' });
+      }, CONFIG.UI_TIMINGS.SUSPICION_DELTA_MS);
+
+      if (projected >= CONFIG.GAME_RULES.ARREST_THRESHOLD) {
+        triggerArrestSequence(reason);
+      }
+    },
+    [dispatch, triggerArrestSequence]
+  );
+
+  /** Starts the 5-second hesitation timer once Inspector Deshmukh stops talking. */
+  const startHesitationTimer = useCallback(() => {
+    const current = stateRef.current;
+    if (
+      current.screen !== 'interrogation' ||
+      current.isClosingForArrest ||
+      current.isEndingInterrogation ||
+      current.activeSpeaker !== null ||
+      hesitationPenalizedThisTurnRef.current
+    ) {
+      return;
+    }
+
+    clearHesitationTimer();
+    const deadline = Date.now() + CONFIG.GAME_RULES.HESITATION_TIMEOUT_MS;
+    dispatch({
+      type: 'SET_HESITATION_SECONDS',
+      seconds: Math.ceil(CONFIG.GAME_RULES.HESITATION_TIMEOUT_MS / 1000),
+    });
+
+    hesitationIntervalRef.current = window.setInterval(() => {
+      const latest = stateRef.current;
+      if (
+        latest.screen !== 'interrogation' ||
+        latest.activeSpeaker !== null ||
+        latest.isInspectorSpeaking ||
+        latest.isClosingForArrest ||
+        latest.isEndingInterrogation
+      ) {
+        clearHesitationTimer();
+        return;
+      }
+
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        clearHesitationTimer();
+        hesitationPenalizedThisTurnRef.current = true;
+        const targetSlot = latest.currentSuspect ?? 'suspect1';
+        const targetName = latest.suspects[targetSlot];
+        logInfo('Hesitation timeout triggered', { targetName });
+        dispatch({
+          type: 'ADD_NOTEBOOK_ENTRY',
+          entry: {
+            kind: 'system',
+            speaker: 'PENALTY',
+            text: `${targetName} hesitated too long (+${CONFIG.GAME_RULES.SUSPICION_DELTAS.HESITATED} suspicion)`,
+            isFinal: true,
+          },
+        });
+        applySuspicion(CONFIG.GAME_RULES.SUSPICION_DELTAS.HESITATED, 'hesitated');
+        liveClientRef.current?.sendContextText(
+          `[${targetName} hesitated for more than 5 seconds before answering.]`,
+          true
+        );
+        return;
+      }
+
+      dispatch({
+        type: 'SET_HESITATION_SECONDS',
+        seconds: Math.ceil(remainingMs / 1000),
+      });
+    }, 250);
+  }, [applySuspicion, clearHesitationTimer, dispatch]);
+
+  /** Handles the post-turn transition once BOTH `turnComplete` and audio playback end. */
+  const handleInspectorFullyIdle = useCallback(() => {
+    logCall('useInterrogationController.handleInspectorFullyIdle', {
+      hasPendingVerdict: Boolean(pendingVerdictAfterAudioRef.current),
+      hasQueuedNote: Boolean(queuedAnalystNoteRef.current),
+    });
+    dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: false });
+    dispatch({ type: 'FINALIZE_TRANSCRIPT_TURN', speaker: 'INSPECTOR' });
+
+    if (pendingVerdictAfterAudioRef.current) {
+      const reason = pendingVerdictAfterAudioRef.current;
+      finalizeVerdict(reason);
+      return;
+    }
+
+    if (queuedAnalystNoteRef.current && !stateRef.current.isClosingForArrest) {
+      const note = queuedAnalystNoteRef.current;
+      queuedAnalystNoteRef.current = null;
+      dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+      liveClientRef.current?.sendContextText(note, true);
+      return;
+    }
+
+    startHesitationTimer();
+  }, [dispatch, finalizeVerdict, startHesitationTimer]);
+
+  /** Invokes the server-side Gemini 4 Neon Analyst on the full statement log. */
+  const runAnalystCheck = useCallback(
+    async (speakerSlot: SuspectSlot) => {
+      const snapshot = stateRef.current;
+      const latestSpeaker = snapshot.suspects[speakerSlot];
+      const statements = snapshot.transcript
+        .filter((entry) => entry.kind === 'dialogue' && entry.text.trim().length > 0)
+        .map((entry) => ({ speaker: entry.speaker, text: entry.text.trim() }));
+
+      if (statements.length < 2) {
+        return;
+      }
+
+      logCall('useInterrogationController.runAnalystCheck', {
+        latestSpeaker,
+        statementCount: statements.length,
+      });
+
+      const revealedEvidence = CONFIG.CASE_FILE.evidence
+        .filter((item) => snapshot.revealedEvidence.includes(item.id))
+        .map((item) => ({
+          ...item,
+          text: item.text.replace('Suspect 1', snapshot.suspects.suspect1),
+        }));
+
+      dispatch({ type: 'SET_ANALYST_CHECKING', checking: true });
+      try {
+        const result = await requestAnalystCheck({
+          suspects: snapshot.suspects,
+          caseSummary: CONFIG.CASE_FILE.summary,
+          revealedEvidence,
+          statements,
+          latestSpeaker,
+        });
+
+        if (result.contradiction && stateRef.current.screen === 'interrogation') {
+          const added =
+            CONFIG.GAME_RULES.SUSPICION_DELTAS.CONTRADICTION_SEVERITY[result.severity] ?? 10;
+
+          dispatch({
+            type: 'ADD_CONTRADICTION',
+            record: {
+              speaker: result.speaker || latestSpeaker,
+              earlier_quote: result.earlier_quote || 'Earlier statement',
+              new_quote: result.new_quote || 'Latest statement',
+              explanation: result.explanation || 'Conflicting statement detected.',
+              severity: result.severity,
+              suspicionAdded: added,
+            },
+          });
+
+          if (contradictionFlashTimerRef.current !== null) {
+            window.clearTimeout(contradictionFlashTimerRef.current);
+          }
+          contradictionFlashTimerRef.current = window.setTimeout(() => {
+            dispatch({ type: 'CLEAR_CONTRADICTION_FLASH' });
+          }, CONFIG.UI_TIMINGS.CONTRADICTION_FLASH_MS);
+
+          applySuspicion(added, 'contradiction');
+
+          if (!stateRef.current.isClosingForArrest) {
+            const note = `[Analyst note: ${result.explanation}. Confront them about this now.]`;
+            if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
+              queuedAnalystNoteRef.current = note;
+            } else {
+              liveClientRef.current?.sendContextText(note, true);
+            }
+          }
+        }
+      } catch (error) {
+        logError('Analyst check failed during interrogation', error);
+      } finally {
+        dispatch({ type: 'SET_ANALYST_CHECKING', checking: false });
+      }
+    },
+    [applySuspicion, dispatch]
+  );
+
+  /** Executes a batch of tool calls emitted by Inspector Deshmukh. */
+  const handleToolCalls = useCallback(
+    (calls: FunctionCall[]) => {
+      logCall('useInterrogationController.handleToolCalls', {
+        toolNames: calls.map((c) => c.name),
+      });
+
+      const client = liveClientRef.current;
+      const snapshot = stateRef.current;
+
+      for (const call of calls) {
+        const args = (call.args ?? {}) as Record<string, unknown>;
+
+        switch (call.name) {
+          case 'update_suspicion': {
+            const rawAmount = Number(args.amount ?? 0);
+            const bounded = Math.max(
+              -CONFIG.GAME_RULES.INSPECTOR_TOOL_SUSPICION_MAX_DELTA,
+              Math.min(CONFIG.GAME_RULES.INSPECTOR_TOOL_SUSPICION_MAX_DELTA, rawAmount)
+            );
+            const reason =
+              typeof args.reason === 'string' && args.reason.trim()
+                ? args.reason.trim()
+                : 'suspicious';
+            applySuspicion(bounded, reason);
+            client?.sendToolResponse(call.id, call.name, {
+              ok: true,
+              newSuspicion: Math.max(0, Math.min(100, snapshot.suspicion + Math.round(bounded))),
+            });
+            break;
+          }
+
+          case 'reveal_evidence': {
+            const rawId = typeof args.evidence_id === 'string' ? args.evidence_id.toUpperCase() : '';
+            const validEvidence = CONFIG.CASE_FILE.evidence.find((e) => e.id === rawId);
+            if (!validEvidence) {
+              client?.sendToolResponse(call.id, call.name, {
+                ok: false,
+                error: 'Unknown evidence_id. Use E1, E2, or E3.',
+              });
+              break;
+            }
+            dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: validEvidence.id as EvidenceId });
+            if (evidenceToastTimerRef.current !== null) {
+              window.clearTimeout(evidenceToastTimerRef.current);
+            }
+            evidenceToastTimerRef.current = window.setTimeout(() => {
+              dispatch({ type: 'DISMISS_EVIDENCE_CARD' });
+            }, CONFIG.UI_TIMINGS.EVIDENCE_TOAST_MS);
+            client?.sendToolResponse(call.id, call.name, {
+              ok: true,
+              evidence_id: validEvidence.id,
+              text: validEvidence.text.replace('Suspect 1', snapshot.suspects.suspect1),
+            });
+            break;
+          }
+
+          case 'set_current_suspect': {
+            const name = typeof args.name === 'string' ? args.name : '';
+            const slot = resolveSuspectSlot(name, snapshot.suspects);
+            if (slot) {
+              dispatch({ type: 'SET_CURRENT_SUSPECT', slot });
+              client?.sendToolResponse(call.id, call.name, {
+                ok: true,
+                highlighted: snapshot.suspects[slot],
+              });
+            } else {
+              client?.sendToolResponse(call.id, call.name, {
+                ok: false,
+                error: `Use "${snapshot.suspects.suspect1}" or "${snapshot.suspects.suspect2}".`,
+              });
+            }
+            break;
+          }
+
+          case 'end_interrogation': {
+            dispatch({ type: 'BEGIN_END_SEQUENCE' });
+            pendingVerdictAfterAudioRef.current =
+              snapshot.suspicion >= CONFIG.GAME_RULES.ARREST_THRESHOLD
+                ? 'Shared suspicion hit 100 — ARRESTED.'
+                : `All ${CONFIG.GAME_RULES.TOTAL_ROUNDS} rounds completed.`;
+            client?.sendToolResponse(call.id, call.name, { ok: true });
+            if (fallbackVerdictTimerRef.current !== null) {
+              window.clearTimeout(fallbackVerdictTimerRef.current);
+            }
+            fallbackVerdictTimerRef.current = window.setTimeout(() => {
+              finalizeVerdict(pendingVerdictAfterAudioRef.current ?? 'Interrogation concluded.');
+            }, CONFIG.GAME_RULES.END_INTERROGATION_WAIT_MS);
+            break;
+          }
+
+          default:
+            client?.sendToolResponse(call.id, call.name, {
+              ok: false,
+              error: `Unsupported tool: ${call.name}`,
+            });
+        }
+      }
+    },
+    [applySuspicion, dispatch, finalizeVerdict]
+  );
+
+  /** Handles Push-to-Talk button/key press for the chosen suspect. */
+  const startTalking = useCallback(
+    (slot: SuspectSlot) => {
+      const current = stateRef.current;
+      if (
+        current.screen !== 'interrogation' ||
+        current.connectionStatus !== 'connected' ||
+        current.isClosingForArrest ||
+        current.isEndingInterrogation ||
+        current.activeSpeaker !== null
+      ) {
+        return;
+      }
+
+      const speakerName = current.suspects[slot];
+      const interrupted =
+        current.currentSuspect !== null && current.currentSuspect !== slot;
+
+      logCall('useInterrogationController.startTalking', { slot, speakerName, interrupted });
+
+      clearHesitationTimer();
+      hesitationPenalizedThisTurnRef.current = false;
+      lastSpeakerRef.current = slot;
+
+      if (analystDebounceRef.current !== null) {
+        window.clearTimeout(analystDebounceRef.current);
+        analystDebounceRef.current = null;
+      }
+
+      // Stop Inspector audio cleanly if a suspect interrupts mid-sentence.
+      if (playerRef.current?.isPlaying()) {
+        playerRef.current.clear();
+      }
+
+      dispatch({ type: 'SET_ACTIVE_SPEAKER', slot });
+      dispatch({ type: 'FINALIZE_TRANSCRIPT_TURN', speaker: 'INSPECTOR' });
+
+      if (interrupted) {
+        dispatch({
+          type: 'ADD_NOTEBOOK_ENTRY',
+          entry: {
+            kind: 'system',
+            speaker: 'PENALTY',
+            text: `${speakerName} interrupted (+${CONFIG.GAME_RULES.SUSPICION_DELTAS.INTERRUPTED} suspicion)`,
+            isFinal: true,
+          },
+        });
+        applySuspicion(CONFIG.GAME_RULES.SUSPICION_DELTAS.INTERRUPTED, 'interrupted');
+      }
+
+      liveClientRef.current?.beginPushToTalk(speakerName, interrupted);
+      micRef.current?.startTransmitting(
+        (base64Pcm) => liveClientRef.current?.sendAudioChunk(base64Pcm),
+        (rms) => setMicAudioLevel(rms)
+      );
+    },
+    [applySuspicion, clearHesitationTimer, dispatch]
+  );
+
+  /** Handles Push-to-Talk release, flushes VAD, advances round, and queues Analyst check. */
+  const stopTalking = useCallback(
+    (slot: SuspectSlot) => {
+      if (stateRef.current.activeSpeaker !== slot) {
+        return;
+      }
+      logCall('useInterrogationController.stopTalking', { slot });
+      micRef.current?.stopTransmitting();
+      setMicAudioLevel(0);
+      dispatch({ type: 'SET_ACTIVE_SPEAKER', slot: null });
+      dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+      liveClientRef.current?.endPushToTalk();
+
+      suspectAnswersCountRef.current += 1;
+      const computedRound = Math.min(
+        CONFIG.GAME_RULES.TOTAL_ROUNDS,
+        Math.floor(suspectAnswersCountRef.current / 2) + 1
+      );
+      if (computedRound !== stateRef.current.round) {
+        dispatch({ type: 'SET_ROUND', round: computedRound });
+      }
+
+      if (analystDebounceRef.current !== null) {
+        window.clearTimeout(analystDebounceRef.current);
+      }
+      analystDebounceRef.current = window.setTimeout(() => {
+        dispatch({
+          type: 'FINALIZE_TRANSCRIPT_TURN',
+          speaker: stateRef.current.suspects[slot].toUpperCase(),
+        });
+        void runAnalystCheck(slot);
+      }, CONFIG.GAME_RULES.ANALYST_TRANSCRIPT_DEBOUNCE_MS);
+    },
+    [dispatch, runAnalystCheck]
+  );
+
+  /** Retries connecting to the backend token endpoint and Live API. */
+  const retryConnection = useCallback(() => {
+    logCall('useInterrogationController.retryConnection', {});
+    setConnectionAttempt((n) => n + 1);
+  }, []);
+
+  /** Dismisses the dramatic evidence overlay card early. */
+  const dismissEvidenceCard = useCallback(() => {
+    logCall('useInterrogationController.dismissEvidenceCard', {});
+    dispatch({ type: 'DISMISS_EVIDENCE_CARD' });
+  }, [dispatch]);
+
+  /** Ends the session manually (e.g., if user wants to jump to Verdict after testing). */
+  const triggerEmergencyExit = useCallback(() => {
+    logCall('useInterrogationController.triggerEmergencyExit', {});
+    finalizeVerdict('Interrogation ended early by player.');
+  }, [finalizeVerdict]);
+
+  // Connect microphone, audio player, and Gemini 4 Live when entering Interrogation screen.
+  useEffect(() => {
+    if (state.screen !== 'interrogation') {
+      return;
+    }
+
+    let cancelled = false;
+    const { suspect1, suspect2 } = stateRef.current.suspects;
+    logCall('useInterrogationController.connectLifecycle', {
+      suspect1,
+      suspect2,
+      attempt: connectionAttempt,
+    });
+
+    suspectAnswersCountRef.current = 0;
+    pendingVerdictAfterAudioRef.current = null;
+    queuedAnalystNoteRef.current = null;
+    hesitationPenalizedThisTurnRef.current = false;
+
+    dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connecting', error: null });
+
+    const player = new PcmAudioPlayer({
+      onSpeakingChange: (speaking) => {
+        dispatch({ type: 'SET_INSPECTOR_SPEAKING', speaking });
+        if (!speaking && turnCompletePendingRef.current) {
+          turnCompletePendingRef.current = false;
+          handleInspectorFullyIdle();
+        }
+      },
+      onLevelChange: (rms) => setInspectorAudioLevel(rms),
+    });
+    playerRef.current = player;
+
+    const mic = new PcmMicCapture();
+    micRef.current = mic;
+
+    const liveClient = new InspectorLiveClient();
+    liveClientRef.current = liveClient;
+
+    const boot = async (): Promise<void> => {
+      try {
+        await player.init();
+        await mic.init();
+        const tokenResp = await requestLiveToken(suspect1, suspect2);
+        if (cancelled) {
+          return;
+        }
+
+        await liveClient.connect({
+          token: tokenResp.token,
+          model: tokenResp.model,
+          handlers: {
+            onOpen: () => {
+              if (cancelled) {
+                return;
+              }
+              dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connected', error: null });
+              dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+              liveClient.sendContextText(
+                `[Begin interrogation. Round 1 of ${CONFIG.GAME_RULES.TOTAL_ROUNDS}. Suspect 1 is ${suspect1} and Suspect 2 is ${suspect2}. Call set_current_suspect and ask your sharp opening question now.]`,
+                true
+              );
+            },
+            onAudioChunk: (base64Pcm) => {
+              dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: false });
+              player.enqueueBase64(base64Pcm);
+            },
+            onInputTranscription: (text) => {
+              const speakerName = stateRef.current.suspects[lastSpeakerRef.current].toUpperCase();
+              dispatch({
+                type: 'APPEND_TRANSCRIPT_DELTA',
+                speaker: speakerName,
+                text,
+                kind: 'dialogue',
+              });
+            },
+            onOutputTranscription: (text) => {
+              dispatch({
+                type: 'APPEND_TRANSCRIPT_DELTA',
+                speaker: 'INSPECTOR',
+                text,
+                kind: 'dialogue',
+              });
+            },
+            onInterrupted: () => {
+              player.clear();
+              turnCompletePendingRef.current = false;
+              dispatch({ type: 'FINALIZE_TRANSCRIPT_TURN', speaker: 'INSPECTOR' });
+            },
+            onTurnComplete: () => {
+              if (player.isPlaying()) {
+                turnCompletePendingRef.current = true;
+              } else {
+                handleInspectorFullyIdle();
+              }
+            },
+            onToolCall: (calls) => {
+              handleToolCalls(calls);
+            },
+            onError: (err) => {
+              if (!cancelled) {
+                dispatch({
+                  type: 'SET_CONNECTION_STATUS',
+                  status: 'error',
+                  error: err.message,
+                });
+              }
+            },
+            onClose: (reason) => {
+              if (!cancelled && stateRef.current.screen === 'interrogation') {
+                if (pendingVerdictAfterAudioRef.current) {
+                  finalizeVerdict(pendingVerdictAfterAudioRef.current);
+                  return;
+                }
+                dispatch({
+                  type: 'SET_CONNECTION_STATUS',
+                  status: 'closed',
+                  error: `Live session closed (${reason}).`,
+                });
+              }
+            },
+          },
+        });
+      } catch (error) {
+        if (cancelled) {
+          return;
+        }
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Unable to start voice interrogation session.';
+        logError('Failed to start interrogation session', error);
+        dispatch({ type: 'SET_CONNECTION_STATUS', status: 'error', error: message });
+      }
+    };
+
+    void boot();
+
+    return () => {
+      cancelled = true;
+      clearHesitationTimer();
+      if (analystDebounceRef.current !== null) window.clearTimeout(analystDebounceRef.current);
+      if (suspicionEventTimerRef.current !== null) window.clearTimeout(suspicionEventTimerRef.current);
+      if (contradictionFlashTimerRef.current !== null) window.clearTimeout(contradictionFlashTimerRef.current);
+      if (evidenceToastTimerRef.current !== null) window.clearTimeout(evidenceToastTimerRef.current);
+      if (fallbackVerdictTimerRef.current !== null) window.clearTimeout(fallbackVerdictTimerRef.current);
+      liveClient.close();
+      mic.dispose();
+      player.dispose();
+      liveClientRef.current = null;
+      micRef.current = null;
+      playerRef.current = null;
+    };
+  }, [
+    state.screen,
+    connectionAttempt,
+    clearHesitationTimer,
+    dispatch,
+    finalizeVerdict,
+    handleInspectorFullyIdle,
+    handleToolCalls,
+  ]);
+
+  return {
+    inspectorAudioLevel,
+    micAudioLevel,
+    startTalking,
+    stopTalking,
+    retryConnection,
+    dismissEvidenceCard,
+    triggerEmergencyExit,
+  };
+}

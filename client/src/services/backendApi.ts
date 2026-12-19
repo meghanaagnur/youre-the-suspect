@@ -1,0 +1,139 @@
+/**
+ * Backend HTTP API Client (`client/src/services/backendApi.ts`)
+ *
+ * Feature:
+ *   Typed fetch wrappers for communicating with the local Express backend
+ *   (`/api/health`, `/api/live/token`, `/api/analyst/check`).
+ *
+ * Use cases:
+ *   - Check backend and `GEMINI_API_KEY` readiness on the Title screen.
+ *   - Mint single-use `v1beta` ephemeral tokens for the Live API Inspector.
+ *   - Submit full statement logs to the Gemini 4 Neon Analyst agent.
+ */
+
+import { CONFIG } from '../../../shared/config.js';
+import type {
+  AnalystCheckRequest,
+  AnalystCheckResponse,
+  HealthResponse,
+  LiveTokenResponse,
+} from '../../../shared/types.js';
+import { logCall, logError, logGeminiCall } from '../utils/logger.js';
+
+/** Custom error carrying an optional backend error code (e.g., `MISSING_API_KEY`). */
+export class BackendApiError extends Error {
+  public readonly code?: string;
+  public readonly status: number;
+
+  /**
+   * Creates a typed backend API error.
+   *
+   * @param message - User-readable error description.
+   * @param status - HTTP status code returned by the server.
+   * @param code - Optional machine-readable backend error code.
+   */
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'BackendApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/**
+ * Parses a JSON response and throws `BackendApiError` on non-2xx HTTP status.
+ *
+ * @param response - Fetch `Response` object.
+ * @returns Parsed JSON body typed as `T`.
+ */
+async function parseJsonOrThrow<T>(response: Response): Promise<T> {
+  logCall('backendApi.parseJsonOrThrow', { status: response.status, ok: response.ok });
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!response.ok) {
+    const message =
+      typeof data.error === 'string'
+        ? data.error
+        : `Request failed with HTTP ${response.status}.`;
+    const code = typeof data.code === 'string' ? data.code : undefined;
+    throw new BackendApiError(message, response.status, code);
+  }
+  return data as T;
+}
+
+/**
+ * Fetches server health, API key readiness, and configured model identifiers.
+ *
+ * @returns `HealthResponse` object from `/api/health`.
+ */
+export async function fetchHealth(): Promise<HealthResponse> {
+  logCall('backendApi.fetchHealth', {});
+  const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/health`);
+  return parseJsonOrThrow<HealthResponse>(response);
+}
+
+/**
+ * Requests a single-use locked `v1beta` ephemeral token for Gemini 4 Live.
+ *
+ * @param suspect1 - Display name of Suspect 1.
+ * @param suspect2 - Display name of Suspect 2.
+ * @returns `LiveTokenResponse` containing `{ token, model, expiresAt }`.
+ */
+export async function requestLiveToken(
+  suspect1: string,
+  suspect2: string
+): Promise<LiveTokenResponse> {
+  logCall('backendApi.requestLiveToken', { suspect1, suspect2 });
+  const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/live/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ suspect1, suspect2 }),
+  });
+  const payload = await parseJsonOrThrow<LiveTokenResponse>(response);
+  logGeminiCall({
+    scope: 'backend.liveToken',
+    model: payload.model,
+    prompt: { suspect1, suspect2 },
+    output: { tokenIssued: true, expiresAt: payload.expiresAt },
+  });
+  return payload;
+}
+
+/**
+ * Sends the full interrogation statement log to the server-side Analyst agent.
+ *
+ * @param request - Chronological statements, revealed evidence, case summary, and suspects.
+ * @returns Structured JSON contradiction report from Gemini 4 Neon.
+ */
+export async function requestAnalystCheck(
+  request: AnalystCheckRequest
+): Promise<AnalystCheckResponse> {
+  logCall('backendApi.requestAnalystCheck', {
+    latestSpeaker: request.latestSpeaker,
+    statementCount: request.statements.length,
+    revealedEvidenceCount: request.revealedEvidence.length,
+  });
+
+  try {
+    const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/analyst/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const result = await parseJsonOrThrow<AnalystCheckResponse>(response);
+    logGeminiCall({
+      scope: 'backend.analystCheck',
+      model: CONFIG.MODELS.ANALYST,
+      prompt: {
+        latestSpeaker: request.latestSpeaker,
+        statementCount: request.statements.length,
+      },
+      output: result,
+    });
+    return result;
+  } catch (error) {
+    logError('Analyst check API call failed', error, {
+      latestSpeaker: request.latestSpeaker,
+    });
+    throw error;
+  }
+}
