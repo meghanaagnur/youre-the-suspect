@@ -101,6 +101,7 @@ export function useInterrogationController(
   const fallbackVerdictTimerRef = useRef<number | null>(null);
   const lastSpeakerRef = useRef<SuspectSlot>('suspect1');
   const suspectAnswersCountRef = useRef(0);
+  const inspectorSpokeThisTurnRef = useRef(false);
 
   /** Clears the active 5-second hesitation countdown timer. */
   const clearHesitationTimer = useCallback(() => {
@@ -276,7 +277,11 @@ export function useInterrogationController(
       return;
     }
 
-    startHesitationTimer();
+    const didSpeakThisTurn = inspectorSpokeThisTurnRef.current;
+    inspectorSpokeThisTurnRef.current = false;
+    if (didSpeakThisTurn) {
+      startHesitationTimer();
+    }
   }, [dispatch, finalizeVerdict, startHesitationTimer]);
 
   /** Invokes the server-side Gemini 4 Neon Analyst on the full statement log. */
@@ -510,10 +515,27 @@ export function useInterrogationController(
       }
 
       liveClientRef.current?.beginPushToTalk(speakerName, interrupted);
-      micRef.current?.startTransmitting(
-        (base64Pcm) => liveClientRef.current?.sendAudioChunk(base64Pcm),
-        (rms) => setMicAudioLevel(rms)
-      );
+      const mic = micRef.current;
+      if (mic) {
+        void mic
+          .init()
+          .then(() => {
+            if (stateRef.current.activeSpeaker === slot) {
+              mic.startTransmitting(
+                (base64Pcm) => liveClientRef.current?.sendAudioChunk(base64Pcm),
+                (rms) => setMicAudioLevel(rms)
+              );
+            }
+          })
+          .catch((error) => {
+            logError('Microphone unavailable when starting Push-to-Talk', error);
+            dispatch({
+              type: 'SET_CONNECTION_STATUS',
+              status: 'connected',
+              error: 'Microphone access unavailable — allow mic permission to answer by voice.',
+            });
+          });
+      }
     },
     [applySuspicion, clearHesitationTimer, dispatch]
   );
@@ -590,6 +612,7 @@ export function useInterrogationController(
     pendingVerdictAfterAudioRef.current = null;
     queuedAnalystNoteRef.current = null;
     hesitationPenalizedThisTurnRef.current = false;
+    inspectorSpokeThisTurnRef.current = false;
 
     dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connecting', error: null });
 
@@ -612,9 +635,22 @@ export function useInterrogationController(
     liveClientRef.current = liveClient;
 
     const boot = async (): Promise<void> => {
+      let micWarning: string | null = null;
       try {
         await player.init();
+      } catch (playerError) {
+        logError('Audio playback init warning (will retry on first chunk)', playerError);
+      }
+
+      try {
         await mic.init();
+      } catch (micError) {
+        logError('Microphone init failed (continuing Live API connection without mic)', micError);
+        micWarning =
+          'Microphone unavailable or permission denied — Inspector can speak, but allow mic access to answer.';
+      }
+
+      try {
         const tokenResp = await requestLiveToken(suspect1, suspect2);
         if (cancelled) {
           return;
@@ -628,7 +664,7 @@ export function useInterrogationController(
               if (cancelled) {
                 return;
               }
-              dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connected', error: null });
+              dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connected', error: micWarning });
               dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
               liveClient.sendContextText(
                 `[Begin interrogation. Round 1 of ${CONFIG.GAME_RULES.TOTAL_ROUNDS}. Suspect 1 is ${suspect1} and Suspect 2 is ${suspect2}. Call set_current_suspect and ask your sharp opening question now.]`,
@@ -636,10 +672,17 @@ export function useInterrogationController(
               );
             },
             onAudioChunk: (base64Pcm) => {
+              if (cancelled) {
+                return;
+              }
+              inspectorSpokeThisTurnRef.current = true;
               dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: false });
               player.enqueueBase64(base64Pcm);
             },
             onInputTranscription: (text) => {
+              if (cancelled) {
+                return;
+              }
               const speakerName = stateRef.current.suspects[lastSpeakerRef.current].toUpperCase();
               dispatch({
                 type: 'APPEND_TRANSCRIPT_DELTA',
@@ -649,6 +692,10 @@ export function useInterrogationController(
               });
             },
             onOutputTranscription: (text) => {
+              if (cancelled) {
+                return;
+              }
+              inspectorSpokeThisTurnRef.current = true;
               dispatch({
                 type: 'APPEND_TRANSCRIPT_DELTA',
                 speaker: 'INSPECTOR',
@@ -657,11 +704,17 @@ export function useInterrogationController(
               });
             },
             onInterrupted: () => {
+              if (cancelled) {
+                return;
+              }
               player.clear();
               turnCompletePendingRef.current = false;
               dispatch({ type: 'FINALIZE_TRANSCRIPT_TURN', speaker: 'INSPECTOR' });
             },
             onTurnComplete: () => {
+              if (cancelled) {
+                return;
+              }
               if (player.isPlaying()) {
                 turnCompletePendingRef.current = true;
               } else {
@@ -669,6 +722,9 @@ export function useInterrogationController(
               }
             },
             onToolCall: (calls) => {
+              if (cancelled) {
+                return;
+              }
               handleToolCalls(calls);
             },
             onError: (err) => {
@@ -680,16 +736,17 @@ export function useInterrogationController(
                 });
               }
             },
-            onClose: (reason) => {
+            onClose: (reason, code) => {
               if (!cancelled && stateRef.current.screen === 'interrogation') {
                 if (pendingVerdictAfterAudioRef.current) {
                   finalizeVerdict(pendingVerdictAfterAudioRef.current);
                   return;
                 }
+                const codeSuffix = code ? ` [code ${code}]` : '';
                 dispatch({
                   type: 'SET_CONNECTION_STATUS',
                   status: 'closed',
-                  error: `Live session closed (${reason}).`,
+                  error: `Live session closed (${reason})${codeSuffix}.`,
                 });
               }
             },

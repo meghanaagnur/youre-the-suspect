@@ -2,7 +2,7 @@
 
 > Noir voice interrogation web game where an AI police inspector (Inspector Deshmukh, Pune Police) questions two suspects sharing one laptop.
 
-**Status:** Complete & verified locally — server (`http://localhost:3001`) and client (`http://localhost:5173`) running cleanly; all 4 UI screens, health endpoint, secret hygiene, and structured logging verified. Add `GEMINI_API_KEY` to `server/.env` to play with live voice Inspector (`gemini-4-live`) and Analyst (`gemini-4-neon`).
+**Status:** Complete & live-verified end-to-end with `GEMINI_API_KEY` — both `gemini-4-live` (ephemeral token, native 24 kHz audio, live transcription, tool calling, hesitation timer) and `gemini-4-neon` (structured JSON contradiction detection) confirmed working in browser and backend tests.
 
 ## 1. Architecture Overview
 
@@ -57,3 +57,10 @@ Every configurable value lives in `shared/config.ts`:
 - **Step 4 (build verification):** Installed `@google/genai` `3.12.0` in both packages, fixed `Float32Array<ArrayBuffer>` typing in `pcmUtils.ts`, and confirmed clean `server` (`tsc`) and `client` (`tsc --noEmit && vite build`) builds.
 - **Step 5 (git hygiene):** Initialized git repo, verified `server/.env` is excluded by `.gitignore` (`git check-ignore -v server/.env`), and made the initial commit (`4b80373`).
 - **Step 6 (runtime & browser verification):** Started backend (`:3001`) and frontend (`:5173`), confirmed `GET /api/health` returns `{ ok: true, models: { inspector: "gemini-4-live", analyst: "gemini-4-neon" }, caseId: "KP-409" }`, confirmed structured sanitized INFO logging on server, and verified Title, Case Briefing (countdown ticking), Interrogation (3-column noir layout + graceful missing-key banner), and Verdict screens in the browser with zero uncaught exceptions.
+- **Step 7 (live Gemini API key verification & race-condition fix):**
+  - Made microphone initialization non-blocking in `useInterrogationController.ts` so the Live API session still connects even if mic permission is deferred or denied (retried lazily on PTT press).
+  - Fixed a race condition in `InspectorLiveClient.connect()` where `onOpen()` fired before `this.session` was assigned, dropping the opening interrogation cue.
+  - Guarded `handleInspectorFullyIdle()` with `inspectorSpokeThisTurnRef` so the 5-second hesitation timer only starts after Inspector Deshmukh actually speaks (not after an empty tool-call turn).
+  - Verified live `POST /api/analyst/check` (`gemini-4-neon`) caught a Meghana/Rohan Kothrud vs Shaniwar Wada contradiction (`severity: 2`) with verbatim quotes.
+  - Verified live `POST /api/live/token` (`gemini-4-live`) minted valid `v1beta` ephemeral tokens with zero key/token leakage in logs.
+  - Verified live browser interrogation at `http://localhost:5173`: green `CONNECTED` badge, live `INSPECTOR:` Marathi-flavored opening transcript streaming into the notebook, `set_current_suspect("Meghana")` amber glow highlight, and active hesitation countdown (`Meghana, answer within 4s...`).

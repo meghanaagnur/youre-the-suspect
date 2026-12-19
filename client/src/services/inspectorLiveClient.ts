@@ -70,15 +70,14 @@ export class InspectorLiveClient {
       httpOptions: { apiVersion: CONFIG.LIVE_API.API_VERSION },
     });
 
-    this.session = await ai.live.connect({
+    const session = await ai.live.connect({
       model: options.model,
       config: {
         responseModalities: [Modality.AUDIO],
       },
       callbacks: {
         onopen: () => {
-          logInfo('Inspector Live API session opened', { model: this.model });
-          options.handlers.onOpen?.();
+          logInfo('Inspector Live API WebSocket opened', { model: this.model });
         },
         onmessage: (message: LiveServerMessage) => {
           this.handleServerMessage(message, options.handlers);
@@ -98,6 +97,12 @@ export class InspectorLiveClient {
         },
       },
     });
+
+    // Assign `this.session` BEFORE invoking `onOpen` so immediate sends (like the
+    // opening interrogation cue) never drop while `connect()` is still resolving.
+    this.session = session;
+    logInfo('Inspector Live API session ready', { model: this.model });
+    options.handlers.onOpen?.();
   }
 
   /**
