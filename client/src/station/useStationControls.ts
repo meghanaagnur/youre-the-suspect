@@ -1,0 +1,181 @@
+/**
+ * Station Keyboard Controls Hook (`client/src/station/useStationControls.ts`)
+ *
+ * Feature:
+ *   Tracks WASD/Arrow movement keys in a mutable ref (zero React re-renders per frame)
+ *   and strictly enforces the `stationStateMachine` input-mode rules.
+ *
+ * Use cases:
+ *   - `EXPLORING`: WASD/Arrows move (when map closed), `E` interacts, `Esc` closes map,
+ *     and `Space` is swallowed (`preventDefault`) so it never scrolls or moves the player.
+ *   - `TRANSITION`: ignores all input while fading.
+ *   - `INTERROGATION`: clears movement keys and leaves `Space`/`Enter` completely untouched
+ *     so the existing black-box `InterrogationScreen` Push-to-Talk works unchanged.
+ */
+
+import { useEffect, useRef, type MutableRefObject } from 'react';
+import {
+  canInteract,
+  canMove,
+  type StationMachineState,
+} from './stationStateMachine.js';
+import { logCall } from '../utils/logger.js';
+
+/** Live keyboard movement vector flags read inside R3F `useFrame`. */
+export interface MovementKeysState {
+  forward: boolean;
+  backward: boolean;
+  left: boolean;
+  right: boolean;
+}
+
+interface UseStationControlsOptions {
+  machineState: StationMachineState;
+  onInteract: () => void;
+  onCloseMap: () => void;
+}
+
+/**
+ * Manages station keyboard listeners synchronized with the current input mode.
+ *
+ * @param options - Station machine state and action callbacks.
+ * @returns Mutable ref holding active movement key flags.
+ */
+export function useStationControls({
+  machineState,
+  onInteract,
+  onCloseMap,
+}: UseStationControlsOptions): MutableRefObject<MovementKeysState> {
+  const keysRef = useRef<MovementKeysState>({
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+  });
+
+  const stateRef = useRef(machineState);
+  const onInteractRef = useRef(onInteract);
+  const onCloseMapRef = useRef(onCloseMap);
+
+  stateRef.current = machineState;
+  onInteractRef.current = onInteract;
+  onCloseMapRef.current = onCloseMap;
+
+  useEffect(() => {
+    logCall('useStationControls.modeSync', {
+      mode: machineState.mode,
+      isMapOpen: machineState.isMapOpen,
+    });
+    if (!canMove(machineState)) {
+      keysRef.current.forward = false;
+      keysRef.current.backward = false;
+      keysRef.current.left = false;
+      keysRef.current.right = false;
+    }
+  }, [machineState.mode, machineState.isMapOpen]);
+
+  useEffect(() => {
+    const isEditable = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName.toLowerCase();
+      return tag === 'input' || tag === 'textarea' || target.isContentEditable;
+    };
+
+    const setMovementFlag = (code: string, pressed: boolean): boolean => {
+      switch (code) {
+        case 'KeyW':
+        case 'ArrowUp':
+          keysRef.current.forward = pressed;
+          return true;
+        case 'KeyS':
+        case 'ArrowDown':
+          keysRef.current.backward = pressed;
+          return true;
+        case 'KeyA':
+        case 'ArrowLeft':
+          keysRef.current.left = pressed;
+          return true;
+        case 'KeyD':
+        case 'ArrowRight':
+          keysRef.current.right = pressed;
+          return true;
+        default:
+          return false;
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (isEditable(event.target)) {
+        return;
+      }
+      const current = stateRef.current;
+
+      // In INTERROGATION mode, only swallow Space scroll — let existing PTT handle Space/Enter!
+      if (current.mode === 'INTERROGATION') {
+        if (event.code === 'Space') {
+          // Do NOT stopPropagation so existing window listener still receives Space!
+          event.preventDefault();
+        }
+        return;
+      }
+
+      // In TRANSITION mode, block all station controls and prevent Space page scroll.
+      if (current.mode === 'TRANSITION') {
+        if (event.code === 'Space' || event.code.startsWith('Arrow')) {
+          event.preventDefault();
+        }
+        return;
+      }
+
+      // EXPLORING mode rules:
+      if (event.code === 'Space') {
+        // Space does nothing in EXPLORING and never scrolls or moves the character.
+        event.preventDefault();
+        return;
+      }
+
+      if (event.code === 'Escape' && current.isMapOpen) {
+        event.preventDefault();
+        onCloseMapRef.current();
+        return;
+      }
+
+      if (event.code === 'KeyE' && !event.repeat && canInteract(current)) {
+        event.preventDefault();
+        if (current.isMapOpen) {
+          onCloseMapRef.current();
+        } else {
+          onInteractRef.current();
+        }
+        return;
+      }
+
+      if (canMove(current) && setMovementFlag(event.code, true)) {
+        event.preventDefault();
+      }
+    };
+
+    const handleKeyUp = (event: KeyboardEvent): void => {
+      setMovementFlag(event.code, false);
+    };
+
+    const handleBlur = (): void => {
+      keysRef.current.forward = false;
+      keysRef.current.backward = false;
+      keysRef.current.left = false;
+      keysRef.current.right = false;
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, []);
+
+  return keysRef;
+}

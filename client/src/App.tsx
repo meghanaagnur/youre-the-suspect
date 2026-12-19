@@ -2,34 +2,36 @@
  * Root Application Router (`client/src/App.tsx`)
  *
  * Feature:
- *   Wires `gameReducer` state across the four game screens: Title, Case Briefing,
- *   Interrogation, and Verdict.
+ *   Wires `gameReducer` state across Title, Case Briefing, and the Checkpoint 1
+ *   walkable 3D police station (`StationExperience`), which mounts the existing
+ *   black-box `InterrogationScreen` and `VerdictScreen` unchanged.
  *
  * Use cases:
  *   - Maintain one serializable source of truth for game progression.
- *   - Cleanly swap screens without losing suspect names on replay.
+ *   - Route players from Case Briefing into the 3D Waiting Area before entering Room 02.
  */
 
-import { useCallback, useReducer } from 'react';
+import { useCallback, useReducer, useState } from 'react';
 import type { SuspectsPair } from '../../shared/types.js';
 import { CaseBriefingScreen } from './screens/CaseBriefingScreen.js';
-import { InterrogationScreen } from './screens/InterrogationScreen.js';
 import { TitleScreen } from './screens/TitleScreen.js';
-import { VerdictScreen } from './screens/VerdictScreen.js';
 import { createInitialGameState, gameReducer } from './state/gameReducer.js';
+import { StationExperience } from './station/StationExperience.js';
+import './station/station.css';
 import { logCall } from './utils/logger.js';
 
 /**
- * Top-level React component managing game screen routing and state dispatch.
+ * Top-level React component managing game screen routing and station entry.
  *
- * @returns Active screen wrapped in the noir application shell.
+ * @returns Active screen or walkable 3D station wrapped in the noir application shell.
  */
 export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, () =>
     createInitialGameState()
   );
+  const [inStation, setInStation] = useState(false);
 
-  logCall('App.render', { screen: state.screen });
+  logCall('App.render', { screen: state.screen, inStation });
 
   const handleStartBriefing = useCallback((suspects: SuspectsPair) => {
     logCall('App.handleStartBriefing', { ...suspects });
@@ -37,38 +39,29 @@ export function App() {
     dispatch({ type: 'SET_SCREEN', screen: 'briefing' });
   }, []);
 
-  const handleBeginInterrogation = useCallback(() => {
-    logCall('App.handleBeginInterrogation', {});
-    dispatch({ type: 'SET_SCREEN', screen: 'interrogation' });
-  }, []);
-
-  const handlePlayAgain = useCallback(() => {
-    logCall('App.handlePlayAgain', {});
-    dispatch({ type: 'RESET_GAME', keepNames: true });
+  const handleEnterStation = useCallback(() => {
+    logCall('App.handleEnterStation', {});
+    setInStation(true);
   }, []);
 
   return (
     <div className="app-shell">
-      {state.screen === 'title' && (
+      {!inStation && state.screen === 'title' && (
         <TitleScreen
           initialSuspects={state.suspects}
           onStart={handleStartBriefing}
         />
       )}
 
-      {state.screen === 'briefing' && (
+      {!inStation && state.screen === 'briefing' && (
         <CaseBriefingScreen
           suspects={state.suspects}
-          onContinue={handleBeginInterrogation}
+          onContinue={handleEnterStation}
         />
       )}
 
-      {state.screen === 'interrogation' && (
-        <InterrogationScreen state={state} dispatch={dispatch} />
-      )}
-
-      {state.screen === 'verdict' && (
-        <VerdictScreen state={state} onPlayAgain={handlePlayAgain} />
+      {inStation && (
+        <StationExperience gameState={state} gameDispatch={dispatch} />
       )}
     </div>
   );

@@ -174,4 +174,44 @@ export const CONFIG = {
       },
     ],
   } satisfies CaseFileData,
+
+  /**
+   * 3D walkable police station settings (Checkpoint 1: react-three-fiber + drei).
+   */
+  STATION: {
+    /** Player capsule walking speed in meters/second. */
+    WALK_SPEED: 3.8,
+    /** Player capsule horizontal collision radius in meters. */
+    PLAYER_RADIUS: 0.38,
+    /** Third-person follow camera distance behind the player in meters. */
+    CAMERA_DISTANCE: 3.1,
+    /** Third-person follow camera elevation above floor in meters. */
+    CAMERA_HEIGHT: 2.75,
+    /** Vertical look-at height target on the player capsule. */
+    CAMERA_LOOK_AHEAD_Y: 1.05,
+    /** Exponential smoothing factor for the third-person camera follow. */
+    CAMERA_SMOOTHNESS: 7.5,
+    /** Maximum distance from an interactive object center to display `[E]` prompt. */
+    INTERACTION_DISTANCE: 1.85,
+    /** Fade-to-black transition duration when entering/leaving the interrogation room (ms). */
+    TRANSITION_FADE_MS: 450,
+    /** Visibility duration for the locked evidence door toast (ms). */
+    LOCKED_TOAST_MS: 2400,
+    /** Initial spawn point in the waiting area next to the bench. */
+    SPAWN_POSITION: { x: 0, z: 5.4 },
+    /** Hallway position where the player stands after leaving the interrogation room. */
+    HALLWAY_RETURN_POSITION: { x: 0, z: -2.0 },
+    /** Seated capsule coordinates inside the interrogation room. */
+    SEATED_POSITION: { x: -0.45, z: -6.15 },
+    /** Fixed upper-corner CCTV camera coordinates inside the interrogation room. */
+    CCTV_CAMERA_POSITION: { x: 2.85, y: 2.55, z: -4.45 },
+    /** Fixed CCTV camera look-at target centering the interrogation table & seated suspects. */
+    CCTV_CAMERA_TARGET: { x: -0.1, y: 0.95, z: -7.15 },
+    /** Camera label displayed on the CCTV overlay. */
+    CCTV_LABEL: 'CAM 02',
+    /** Noir station palette colors. */
+    WALL_COLOR: '#1A1E27',
+    FLOOR_COLOR: '#12141A',
+    LIGHT_COLOR: '#F2B33D',
+  },
 } as const;

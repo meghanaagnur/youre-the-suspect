@@ -1,0 +1,327 @@
+/**
+ * Walkable 3D Station & CCTV Styles (`client/src/station/station.css`)
+ *
+ * Feature:
+ *   Scoped styles for the full-viewport R3F canvas, contextual `[E]` prompts,
+ *   locked evidence room toast, Town Map modal, fade curtain, `"Leave room"` button,
+ *   and fixed `CAM 02` CCTV overlay layered behind the unmodified interrogation UI.
+ *
+ * Use cases:
+ *   - Keep all Checkpoint 1 styles isolated inside `/station` without touching `theme.css`.
+ *   - Preserve full visibility and interactivity of the existing black-box `InterrogationScreen`.
+ */
+
+.station-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #12141a;
+}
+
+.station-canvas-host {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Layer the existing black-box InterrogationScreen transparently over the 3D CCTV room */
+.station-interrogation-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+}
+
+.station-interrogation-overlay .interrogation-room {
+  background: transparent;
+}
+
+.station-interrogation-overlay .room-lamp-cone {
+  opacity: 0.32;
+}
+
+/* Keep the 3D interrogation table & CCTV view crisp and unobstructed in the center */
+.station-interrogation-overlay .case-code-chip {
+  display: none;
+}
+
+.station-interrogation-overlay .lamp-fixture,
+.station-interrogation-overlay .silhouette-aura {
+  display: none;
+}
+
+.station-interrogation-overlay .inspector-frame {
+  justify-content: flex-end;
+  padding-bottom: 0.5rem;
+  pointer-events: none;
+}
+
+.station-interrogation-overlay .inspector-nameplate {
+  background: rgba(12, 14, 19, 0.78);
+  border: 1px solid rgba(242, 179, 61, 0.32);
+  border-radius: 4px;
+  padding: 0.4rem 1rem;
+  backdrop-filter: blur(2px);
+}
+
+.station-interrogation-overlay .inspector-title {
+  font-size: 1.05rem;
+}
+
+.station-interrogation-overlay .evidence-tray {
+  pointer-events: auto;
+}
+
+.station-interrogation-overlay .verdict-screen {
+  background: rgba(12, 14, 19, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+/* ================= CCTV OVERLAY (CAM 02) ================= */
+.cctv-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+}
+
+.cctv-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.02),
+    rgba(255, 255, 255, 0.02) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  opacity: 0.35;
+}
+
+.cctv-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 52%, rgba(0, 0, 0, 0.65) 100%);
+}
+
+.cctv-hud-top {
+  position: absolute;
+  top: 4.15rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.32rem 0.95rem;
+  background: rgba(12, 14, 19, 0.86);
+  border: 1px solid rgba(242, 179, 61, 0.45);
+  border-radius: 3px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+  color: #f2efe6;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.cctv-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5484d;
+  box-shadow: 0 0 8px rgba(229, 72, 77, 0.85);
+  animation: cctvBlink 1.2s infinite ease-in-out;
+}
+
+.cctv-label {
+  color: #f2b33d;
+  font-weight: 700;
+}
+
+.cctv-timestamp {
+  color: #c9ced8;
+}
+
+.cctv-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-color: rgba(242, 179, 61, 0.42);
+  border-style: solid;
+}
+
+.cctv-corner.tl { top: 14px; left: 14px; border-width: 2px 0 0 2px; }
+.cctv-corner.tr { top: 14px; right: 14px; border-width: 2px 2px 0 0; }
+.cctv-corner.bl { bottom: 14px; left: 14px; border-width: 0 0 2px 2px; }
+.cctv-corner.br { bottom: 14px; right: 14px; border-width: 0 2px 2px 0; }
+
+/* ================= EXPLORATION HUD ================= */
+.station-controls-hint {
+  position: fixed;
+  top: 1.15rem;
+  left: 1.35rem;
+  z-index: 20;
+  padding: 0.45rem 0.9rem;
+  background: rgba(18, 20, 26, 0.84);
+  border: 1px solid rgba(242, 239, 230, 0.14);
+  border-radius: 4px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.78rem;
+  color: #c9ced8;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+
+.station-controls-hint span {
+  color: #f2b33d;
+}
+
+.station-prompt-pill {
+  position: fixed;
+  bottom: 2.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 0.72rem 1.35rem;
+  background: rgba(26, 30, 39, 0.94);
+  border: 1px solid rgba(242, 179, 61, 0.7);
+  border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 20px rgba(242, 179, 61, 0.25);
+  font-family: 'Special Elite', monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  color: #f2efe6;
+  pointer-events: none;
+}
+
+.station-locked-toast {
+  position: fixed;
+  bottom: 6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  padding: 0.62rem 1.2rem;
+  background: rgba(229, 72, 77, 0.92);
+  border: 1px solid #ff8c90;
+  border-radius: 4px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  color: #f2efe6;
+  box-shadow: 0 10px 28px rgba(229, 72, 77, 0.4);
+  pointer-events: none;
+}
+
+/* Leave room button floating cleanly in the top center during interrogation */
+.station-leave-btn {
+  position: fixed;
+  top: 0.98rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.42rem 1.05rem;
+  background: rgba(26, 30, 39, 0.92);
+  color: #f2efe6;
+  border: 1px solid rgba(242, 179, 61, 0.55);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.station-leave-btn:hover:not(:disabled) {
+  background: #f2b33d;
+  color: #12141a;
+}
+
+.station-leave-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* ================= FULL-SCREEN TOWN MAP MODAL ================= */
+.town-map-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(10, 12, 16, 0.85);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.town-map-modal {
+  width: 100%;
+  max-width: 880px;
+  background: #1a1e27;
+  border: 2px solid #f2b33d;
+  border-radius: 6px;
+  padding: 1.5rem 1.75rem;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.8);
+}
+
+.town-map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.town-map-eyebrow {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  color: #f2b33d;
+}
+
+.town-map-title {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1.9rem;
+  letter-spacing: 0.1em;
+  color: #f2efe6;
+}
+
+.town-map-canvas {
+  width: 100%;
+  aspect-ratio: 800 / 420;
+  border: 1px solid rgba(242, 239, 230, 0.18);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.town-map-footer {
+  margin-top: 0.85rem;
+  text-align: center;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.82rem;
+  color: #c9ced8;
+}
+
+/* ================= FADE CURTAIN ================= */
+.station-fade-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition-property: opacity;
+  transition-timing-function: ease-in-out;
+}
+
+.station-fade-curtain.visible {
+  opacity: 1;
+  pointer-events: all;
+}
+
+@keyframes cctvBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}

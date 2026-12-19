@@ -2,7 +2,7 @@
 
 > Noir voice interrogation web game where an AI police inspector (Inspector Deshmukh, Pune Police) questions two suspects sharing one laptop.
 
-**Status:** Complete & live-verified end-to-end with `GEMINI_API_KEY` — both `gemini-4-live` (ephemeral token, native 24 kHz audio, live transcription, tool calling, hesitation timer) and `gemini-4-neon` (structured JSON contradiction detection) confirmed working in browser and backend tests.
+**Status:** Checkpoint 1 complete & acceptance-tested — walkable 3D police station (`react-three-fiber` + `drei`) wraps the unmodified black-box interrogation experience. Both `gemini-4-live` and `gemini-4-neon` verified live.
 
 ## 1. Architecture Overview
 
@@ -47,9 +47,31 @@ Every configurable value lives in `shared/config.ts`:
 ## 5. Planned Extension Hooks
 
 - **Firebase Multiplayer**: Game state is isolated in a pure reducer (`gameReducer.ts`) with serializable state objects. Replacing the local dispatcher with a Firebase Realtime Database / Firestore room sync layer requires minimal UI changes.
-- **Three.js 3D Police Station**: `InspectorSilhouette.tsx` is isolated as a self-contained visual centerpiece consuming only `isSpeaking`, `audioLevel`, `round`, `revealedEvidence`, and `status`. It can be swapped directly for a Three.js `<Canvas>` scene.
+- **Three.js 3D Police Station**: Implemented in Checkpoint 1 inside `client/src/station/` while leaving all interrogation code untouched as a black box.
 
-## 6. Change Log
+## 6. Checkpoint 1 — Walkable 3D Police Station (`client/src/station/`)
+
+### Golden Rule Compliance
+Zero existing interrogation files, hooks, audio engines, reducers, or backend files were modified. `<InterrogationScreen>` and `<VerdictScreen>` are mounted strictly as black boxes by `StationExperience.tsx`.
+
+### Modules
+- `stationStateMachine.ts`: Pure input-mode state machine (`EXPLORING`, `INTERROGATION`, `TRANSITION`) + map modal and locked-door toast state, with guards `canMove`, `canInteract`, `isTransitioning`, `isInterrogationMode`.
+- `stationLayout.ts`: Floor bounds for Waiting Area (`X: -4.5..4.5, Z: 2.0..8.5`), Hallway (`X: -1.6..1.6, Z: -4.0..2.0`), Interrogation Room (`X: -4.0..4.0, Z: -10.0..-4.0`), bench AABB collision, X/Z wall-sliding resolver, and nearest interactable lookup (`town-map`, `evidence-door`, `interrogation-door`).
+- `stationTextures.ts`: Procedural `CanvasTexture` generators for `"TOWN MAP"` wall blueprint, `"INVESTIGATORS ONLY"` sign, and `"INTERROGATION 02"` sign (zero external images).
+- `useStationControls.ts`: Ref-based WASD/Arrow movement tracking with strict mode gating (`Space` swallowed in `EXPLORING`/`TRANSITION` so it never scrolls or moves, passed cleanly through in `INTERROGATION`).
+- `StationArchitecture.tsx`: Dark noir (`#1A1E27` walls, `#12141A` floor) station with one warm amber (`#F2B33D`) overhead lamp per room, bench, wall map, locked evidence door, interrogation table with case folder, Inspector figure, and corner CCTV housing.
+- `PlayerController.tsx`: Capsule avatar with smooth third-person follow camera clamped strictly inside room walls in `EXPLORING` mode, snapping to seated position + fixed corner `CAM 02` CCTV angle in `INTERROGATION` mode.
+- `StationScene.tsx`: R3F `<Canvas>` host with noir fog and ambient lighting.
+- `CctvOverlay.tsx`: `CAM 02` label, blinking `REC` dot, live timestamp, scanlines, corner brackets, and vignette.
+- `TownMapOverlay.tsx`: Full-screen placeholder precinct map modal (`E` or `Esc` to close).
+- `StationHud.tsx`: Controls hint, contextual `[E]` proximity prompts, locked-door toast (`"Locked: investigators only"`), floating `"Leave room"` button (enabled between questions), and fade-to-black curtain.
+- `StationExperience.tsx`: Orchestrates transitions, teleporting to hallway on `"Leave room"` or Verdict close.
+- `station.css`: Scoped styles for canvas, CCTV HUD, prompts, modals, and clean transparent layering of the unmodified `<InterrogationScreen>`.
+
+### Central Config (`shared/config.ts` → `CONFIG.STATION`)
+Added `WALK_SPEED`, `PLAYER_RADIUS`, `CAMERA_DISTANCE`, `CAMERA_HEIGHT`, `CAMERA_LOOK_AHEAD_Y`, `CAMERA_SMOOTHNESS`, `INTERACTION_DISTANCE`, `TRANSITION_FADE_MS`, `LOCKED_TOAST_MS`, spawn/hallway/seated/CCTV coordinates, and station palette tokens.
+
+## 7. Change Log
 
 - **Step 1 (initial):** Created `.gitignore`, `GEMINI.md`, `Design.md`, root `package.json`, `shared/config.ts`, `shared/types.ts`, and `shared/sanitizeLog.ts`.
 - **Step 2 (backend):** Built Express + TypeScript server with `logger.ts`, `geminiClient.ts`, `inspectorPromptBuilder.ts`, `ephemeralTokenService.ts`, `analystService.ts`, `healthRoutes.ts`, `liveRoutes.ts`, `analystRoutes.ts`, and `index.ts`. Added `server/.env.example` and ignored `server/.env`.
@@ -64,3 +86,4 @@ Every configurable value lives in `shared/config.ts`:
   - Verified live `POST /api/analyst/check` (`gemini-4-neon`) caught a Meghana/Rohan Kothrud vs Shaniwar Wada contradiction (`severity: 2`) with verbatim quotes.
   - Verified live `POST /api/live/token` (`gemini-4-live`) minted valid `v1beta` ephemeral tokens with zero key/token leakage in logs.
   - Verified live browser interrogation at `http://localhost:5173`: green `CONNECTED` badge, live `INSPECTOR:` Marathi-flavored opening transcript streaming into the notebook, `set_current_suspect("Meghana")` amber glow highlight, and active hesitation countdown (`Meghana, answer within 4s...`).
+- **Checkpoint 1 (`checkpoint 1: walkable station`):** Built walkable 3D police station under `client/src/station/` with React 18–compatible `three`, `@react-three/fiber@^8.17.10`, and `@react-three/drei@^9.117.3`. Verified baseline commit `36f986d` (`working 2D interrogation`), zero modifications to existing interrogation/server code, clean builds, and full browser acceptance test: Waiting Area camera (fixed wall clipping), `"TOWN MAP"` (`E`/`Esc`), locked Evidence Room (`"Locked: investigators only"`), Interrogation Room fade + fixed `CAM 02` CCTV overlay + live Inspector Deshmukh + hold `Space` Push-to-Talk + `"Leave room"` back to hallway.
