@@ -2,7 +2,7 @@
 
 > Noir voice interrogation web game where an AI police inspector (Inspector Deshmukh, Pune Police) questions two suspects sharing one laptop.
 
-**Status:** Checkpoint 2 complete & acceptance-tested — scripted Room 01 eavesdrop + knock mechanic, Rohan NPC exit, dual-door hallway, `R` demo restart, and `priorStatements` hand-off into Room 02 all verified live with `gemini-4-live` and `gemini-4-neon`.
+**Status:** Checkpoint 3A complete & verified — single authoritative `/story/case.ts` (roles isolated from Inspector), Waiting Room 60s Alibi Prep with Rohan NPC & Private Secret card, persistent `YOUR AGREED STORY` HUD card, noir paper Town Map (`E` and `M`) with all 5 walking times, and Checkpoint 2 eavesdrop + knock continuity all verified.
 
 ## 1. Architecture Overview
 
@@ -88,7 +88,24 @@ The **only** edit inside interrogation code was adding an optional `priorStateme
 - `useStationControls.ts` & `App.tsx`: Added debug key `R` to restart cleanly from the Case Briefing screen.
 - `CaseBriefingScreen.tsx`: Added `"YOUR AGREED STORY WITH ROHAN"` dossier card.
 
-## 8. Change Log
+## 8. Checkpoint 3A — The Mystery (Case Data, Waiting Room, Town Map)
+
+### Single Authoritative Case File (`/story/case.ts`)
+- Holds ALL story facts shared by client and server:
+  - **Crime**: Silver modak vanished from Kasba Peth Ganpati pandal; offering case found open at **9:05 PM**.
+  - **Locations & Walking Times (min)**: `Pandal`–`Chai stall` (8), `Pandal`–`Your place` (12), `Chai stall`–`Shaniwar Wada` (10), `Your place`–`Shaniwar Wada` (15), `Pandal`–`Shaniwar Wada` (9).
+  - **Fixed Roles (NEVER passed to Inspector)**: Rohan is the culprit (`8:40` buys chai, `8:52` seen behind pandal, `9:05` case found open); Player is innocent covering for Rohan with unrelated secret (told boss they were sick today).
+  - **Key Clue**: Stall is 8 min from the pandal — impossible to be at stall until `9:00` AND behind the pandal at `8:52`.
+  - **Evidence (E1–E3)** + **Rohan's Room 01 timeline** (including `"I was at the chai stall until 9:00, then walked to the pandal to meet [player]."`).
+- `getInspectorPublicCaseBrief(playerName)` passes ONLY crime, evidence, and walking-time map routes to `inspectorPromptBuilder.ts` (verified via automated prompt audit: zero leaks of `culprit`, `8:40`, `8:52`, `sick today`, or key clue).
+
+### Waiting Room Alibi Prep & Town Map
+- `useAlibiPrep.ts` & `AlibiPrepOverlay.tsx`: 60-second `ALIBI PREP` countdown (top-right, clear of left HUD), one-time Private Secret card, Rohan seated on the Waiting Area bench with speech bubble and 3 choices (`1`–`3` keys; `Enter` finishes prep). Choice 2 updates agreed time to `9:10`; Choice 3 adds `"Rohan paid for the auto."`.
+- `StationHud.tsx`: Persistent `YOUR AGREED STORY` card shown in the HUD throughout the rest of the game (compact mode inside Interrogation Room).
+- `useEavesdropScene.ts` & `StationArchitecture.tsx`: Added `'waiting'` (Rohan seated on bench) → `'rohan-entering'` (walking into Room 01) before Checkpoint 2's `'running'` → `'rohan-exiting'` → `'unlocked'`.
+- `TownMapOverlay.tsx` & `stationTextures.ts`: Dark noir paper Town Map showing 4 location dots, dashed routes, and all 5 walking time badges; opens via `[E] Study the map` at the wall or **`M`** anywhere outside interrogation.
+
+## 9. Change Log
 
 - **Step 1 (initial):** Created `.gitignore`, `GEMINI.md`, `Design.md`, root `package.json`, `shared/config.ts`, `shared/types.ts`, and `shared/sanitizeLog.ts`.
 - **Step 2 (backend):** Built Express + TypeScript server with `logger.ts`, `geminiClient.ts`, `inspectorPromptBuilder.ts`, `ephemeralTokenService.ts`, `analystService.ts`, `healthRoutes.ts`, `liveRoutes.ts`, `analystRoutes.ts`, and `index.ts`. Added `server/.env.example` and ignored `server/.env`.
@@ -106,3 +123,4 @@ The **only** edit inside interrogation code was adding an optional `priorStateme
 - **Checkpoint 1 (`checkpoint 1: walkable station`):** Built walkable 3D police station under `client/src/station/` with React 18–compatible `three`, `@react-three/fiber@^8.17.10`, and `@react-three/drei@^9.117.3`. Verified baseline commit `36f986d` (`working 2D interrogation`), zero modifications to existing interrogation/server code, clean builds, and full browser acceptance test: Waiting Area camera (fixed wall clipping), `"TOWN MAP"` (`E`/`Esc`), locked Evidence Room (`"Locked: investigators only"`), Interrogation Room fade + fixed `CAM 02` CCTV overlay + live Inspector Deshmukh + hold `Space` Push-to-Talk + `"Leave room"` back to hallway.
 - **Station Polish (`station polish`):** Updated only `shared/config.ts` (`CONFIG.STATION`) and `client/src/station/*` (zero interrogation edits): single-line centered snug `.station-prompt-pill` with shortened `[E] Evidence room (locked)`, pulled-back higher over-the-shoulder camera (`CAMERA_DISTANCE: 4.4`, `CAMERA_HEIGHT: 3.5`, `CAMERA_SHOULDER_OFFSET_X: 0.85`, `CAMERA_LOOK_OFFSET_X: 0.55`, `CAMERA_LOOK_AHEAD_Z: 2.6`), raised ceiling (`4.4m`) and South wall (`Z = 9.7`), cool blue-grey hemisphere/ambient/directional fill + subtle fog (`#111622`, `8.5–22`), focused downward amber `<spotLight>` pools under each lamp, cool slate bench/capsule tones, and slightly lit 3-piece frames on both doors (red trim on Evidence Room, amber trim on Interrogation 02). Verified in browser at `1280×800`.
 - **Checkpoint 2 (`checkpoint 2: eavesdrop and knock`):** Added data-first `client/src/story/case.ts`, `CONFIG.EAVESDROP`, briefing alibi card, optional `priorStatements` hand-off (verified minimal Golden Rule diff), procedural knock audio, continuous Room 01 eavesdrop timeline with distance-faded muffled subtitles + pulsing amber knock window, dual-door hallway + Rohan NPC exit animation, `"Locked: wait for your turn"` → `"Your turn. Press [E] to enter."`, and `R` debug restart. Moved `.station-locked-toast` to `top: 3.9rem` to prevent any overlap with bottom subtitles. Verified live Analyst branching (`no-knock` `9:30` vs `9:00` → `contradiction: true, severity: 2`; `knock` clarification vs `9:00` → `contradiction: false`) and full browser acceptance test (`Suspicion 5`, `CONNECTED`, Inspector references Rohan's prior statements).
+- **Checkpoint 3A (`checkpoint 3A`):** Baseline committed as `d9d56b9` (`before checkpoint 3`). Created root `/story/case.ts` (re-exported by `client/src/story/case.ts`) holding crime, 4 locations, 5 walking-time routes, fixed culprit/innocent roles, truth timeline, private secret, key clue, E1–E3, Alibi Prep choices, and Rohan's Room 01 script (with chai-stall claim). Updated `inspectorPromptBuilder.ts` to inject only `getInspectorPublicCaseBrief(suspect1)` (audited zero secret/role leaks). Added `useAlibiPrep.ts`, `AlibiPrepOverlay.tsx`, persistent `YOUR AGREED STORY` card, Rohan bench/entry animation, noir paper `TownMapOverlay.tsx` + `stationTextures.ts` (`M` and `[E] Study the map`), and moved `.alibi-timer-bar` top-right to eliminate overlap with top-left controls hint. Verified in browser at `1280×800` with zero console/WebGL errors.

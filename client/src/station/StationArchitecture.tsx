@@ -179,20 +179,24 @@ function LitDoorFrame({
   );
 }
 
+import type { EavesdropPhase } from './useEavesdropScene.js';
+
 interface StationArchitectureProps {
-  eavesdropPhase: 'running' | 'rohan-exiting' | 'unlocked';
+  eavesdropPhase: EavesdropPhase;
+  rohanEnterProgress: number;
   rohanExitProgress: number;
 }
 
 /**
  * Renders the complete 3D noir police station geometry, dual interrogation doors,
- * Rohan NPC exit animation, and lighting.
+ * Rohan NPC (seated on bench -> walking into Room 01 -> walking back out), and lighting.
  *
- * @param props - Active Room 01 eavesdrop phase and Rohan walk-out progress (`0..1`).
+ * @param props - Active Room 01 eavesdrop phase and Rohan entry/exit progress (`0..1`).
  * @returns Three.js group containing Waiting Area, Hallway, and Interrogation Rooms.
  */
 export function StationArchitecture({
   eavesdropPhase,
+  rohanEnterProgress,
   rohanExitProgress,
 }: StationArchitectureProps) {
   logCall('StationArchitecture.render', { eavesdropPhase });
@@ -238,9 +242,25 @@ export function StationArchitecture({
   ]);
 
   const room02Unlocked = eavesdropPhase === 'unlocked';
-  const showRohanOutside = eavesdropPhase === 'rohan-exiting' || eavesdropPhase === 'unlocked';
-  const rohanZ = -3.35 + rohanExitProgress * 8.4; // Walks from Door 01 (-3.35) to Waiting Area (+5.05)
-  const rohanX = -1.3 + rohanExitProgress * -0.5;
+  const showRohanMesh = eavesdropPhase !== 'running';
+
+  // Compute Rohan NPC capsule world position across all station phases.
+  let rohanX: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.x;
+  let rohanY: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.y;
+  let rohanZ: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.z;
+  let rohanRotY = Math.PI * 0.5;
+
+  if (eavesdropPhase === 'rohan-entering') {
+    rohanX = -2.3 + rohanEnterProgress * 1.0;
+    rohanY = 0.85;
+    rohanZ = 6.15 + rohanEnterProgress * -9.5;
+    rohanRotY = Math.PI;
+  } else if (eavesdropPhase === 'rohan-exiting' || eavesdropPhase === 'unlocked') {
+    rohanX = -1.3 + rohanExitProgress * -0.5;
+    rohanY = 0.85;
+    rohanZ = -3.35 + rohanExitProgress * 8.4;
+    rohanRotY = 0;
+  }
 
   return (
     <group>
@@ -400,9 +420,9 @@ export function StationArchitecture({
         </mesh>
       </group>
 
-      {/* Scripted NPC Rohan walking out of Room 01 toward the Waiting Area */}
-      {showRohanOutside && (
-        <group position={[rohanX, 0.85, rohanZ]}>
+      {/* Scripted NPC Rohan: seated on bench during prep, walking to/from Room 01 */}
+      {showRohanMesh && (
+        <group position={[rohanX, rohanY, rohanZ]} rotation={[0, rohanRotY, 0]}>
           <mesh castShadow>
             <capsuleGeometry args={[0.29, 0.88, 8, 14]} />
             <meshStandardMaterial color="#c99b66" roughness={0.68} metalness={0.08} />

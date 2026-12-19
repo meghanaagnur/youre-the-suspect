@@ -428,3 +428,217 @@
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 28px rgba(242, 179, 61, 0.75);
   }
 }
+
+/* ================= CHECKPOINT 3A: ALIBI PREP & AGREED STORY HUD ================= */
+.alibi-timer-bar {
+  position: fixed;
+  top: 1.0rem;
+  right: 1.35rem;
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.45rem 0.65rem 0.45rem 1.05rem;
+  background: rgba(18, 22, 30, 0.94);
+  border: 1px solid #f2b33d;
+  border-radius: 5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(242, 179, 61, 0.22);
+  white-space: nowrap;
+}
+
+.alibi-timer-bar.urgent {
+  border-color: #e5484d;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(229, 72, 77, 0.35);
+}
+
+.alibi-timer-label {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: #f2b33d;
+}
+
+.alibi-timer-bar.urgent .alibi-timer-label,
+.alibi-timer-bar.urgent .alibi-timer-clock {
+  color: #e5484d;
+}
+
+.alibi-timer-clock {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  color: #f2efe6;
+  line-height: 1;
+}
+
+.alibi-ready-btn {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.38rem 0.8rem;
+  background: #f2b33d;
+  color: #12141a;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.alibi-ready-btn:hover {
+  background: #ffca61;
+}
+
+.private-secret-card {
+  position: fixed;
+  top: 4.85rem;
+  right: 1.35rem;
+  z-index: 26;
+  width: min(320px, calc(100vw - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem 1.15rem;
+  background: rgba(34, 20, 22, 0.94);
+  border: 1px solid rgba(229, 72, 77, 0.78);
+  border-left: 4px solid #e5484d;
+  border-radius: 5px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.7);
+}
+
+.private-secret-stamp {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: #e5484d;
+}
+
+.private-secret-text {
+  font-size: 0.88rem;
+  line-height: 1.48;
+  color: #f2efe6;
+}
+
+.rohan-dialog-panel {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  width: min(680px, calc(100vw - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.rohan-bubble {
+  padding: 0.85rem 1.15rem;
+  background: rgba(18, 22, 30, 0.94);
+  border: 1px solid rgba(242, 179, 61, 0.62);
+  border-radius: 6px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62);
+}
+
+.rohan-speaker-tag {
+  display: block;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  color: #f2b33d;
+  margin-bottom: 0.25rem;
+}
+
+.rohan-bubble-text {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.98rem;
+  line-height: 1.42;
+  color: #f2efe6;
+}
+
+.rohan-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rohan-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.56rem 0.9rem;
+  text-align: left;
+  background: rgba(26, 30, 39, 0.92);
+  color: #f2efe6;
+  border: 1px solid rgba(242, 239, 230, 0.18);
+  border-radius: 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.rohan-choice-btn:hover,
+.rohan-choice-btn.picked {
+  border-color: #f2b33d;
+  background: rgba(242, 179, 61, 0.16);
+}
+
+.rohan-choice-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  background: #12141a;
+  border: 1px solid #f2b33d;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.78rem;
+  color: #f2b33d;
+}
+
+/* Persistent agreed story card in HUD */
+.agreed-story-hud {
+  position: fixed;
+  top: 3.4rem;
+  left: 1.35rem;
+  z-index: 20;
+  width: min(300px, calc(100vw - 2rem));
+  padding: 0.6rem 0.85rem;
+  background: rgba(18, 22, 30, 0.88);
+  border: 1px solid rgba(242, 179, 61, 0.42);
+  border-left: 3px solid #f2b33d;
+  border-radius: 4px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.agreed-story-hud.compact {
+  top: auto;
+  bottom: 7.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, 46vw);
+  background: rgba(12, 16, 24, 0.88);
+  z-index: 24;
+}
+
+.agreed-story-label {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.14em;
+  color: #f2b33d;
+  margin-bottom: 0.2rem;
+}
+
+.agreed-story-body {
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: #f2efe6;
+}
+
+.town-map-modal.paper-map {
+  background: #171c26;
+  border: 2px solid #f2b33d;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.85), inset 0 0 40px rgba(0, 0, 0, 0.4);
+}

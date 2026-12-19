@@ -19,21 +19,26 @@ interface StationHudProps {
   machineState: StationMachineState;
   nearbyPrompt: string | null;
   unlockNotice: string | null;
+  agreedStoryText: string;
+  showAgreedStory: boolean;
   canLeaveRoom: boolean;
   showLeaveButton: boolean;
   onLeaveRoom: () => void;
 }
 
 /**
- * Renders contextual prompts, locked toast, unlock notice, leave button, and fade curtain.
+ * Renders contextual prompts, persistent agreed story card, locked toast, unlock notice,
+ * leave button, and fade curtain.
  *
- * @param props - Station state, resolved prompt text, unlock notice, leave availability, and handler.
+ * @param props - Station state, resolved prompt text, unlock notice, agreed story, leave availability, and handler.
  * @returns Station HUD JSX.
  */
 export function StationHud({
   machineState,
   nearbyPrompt,
   unlockNotice,
+  agreedStoryText,
+  showAgreedStory,
   canLeaveRoom,
   showLeaveButton,
   onLeaveRoom,
@@ -49,7 +54,8 @@ export function StationHud({
       {machineState.mode === 'EXPLORING' && !machineState.isMapOpen && (
         <>
           <div className="station-controls-hint">
-            <span>WASD / ARROWS</span> Move &nbsp;·&nbsp; <span>E</span> Interact &nbsp;·&nbsp; <span>R</span> Restart
+            <span>WASD</span> Move &nbsp;·&nbsp; <span>E</span> Interact &nbsp;·&nbsp;{' '}
+            <span>M</span> Map &nbsp;·&nbsp; <span>R</span> Restart
           </div>
 
           {unlockNotice && (
@@ -70,6 +76,18 @@ export function StationHud({
             </div>
           )}
         </>
+      )}
+
+      {showAgreedStory && !machineState.isMapOpen && (
+        <aside
+          className={`agreed-story-hud ${
+            machineState.mode === 'INTERROGATION' ? 'compact' : ''
+          }`}
+          aria-label="Your Agreed Story"
+        >
+          <div className="agreed-story-label">YOUR AGREED STORY</div>
+          <div className="agreed-story-body">{agreedStoryText}</div>
+        </aside>
       )}
 
       {showLeaveButton && machineState.mode === 'INTERROGATION' && (

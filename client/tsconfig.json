@@ -13,5 +13,5 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": false
   },
-  "include": ["src", "../shared"]
+  "include": ["src", "../shared", "../story"]
 }

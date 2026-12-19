@@ -3,21 +3,22 @@
  *
  * Feature:
  *   Generates lightweight `THREE.CanvasTexture` assets in memory for the
- *   waiting-area `"TOWN MAP"` wall board and room door signage without requiring
- *   external image files.
+ *   waiting-area `"TOWN MAP"` wall board (populated directly from `/story/case.ts`)
+ *   and room door signage without requiring external image files.
  *
  * Use cases:
- *   - Render the placeholder `"TOWN MAP"` blueprint on the Waiting Area wall.
- *   - Render `"INVESTIGATORS ONLY"` and `"INTERROGATION ROOM 02"` door signs.
+ *   - Render the 4-location noir blueprint with dashed routes & walking times on the wall.
+ *   - Render `"INVESTIGATORS ONLY"`, `"INTERROGATION 01"`, and `"INTERROGATION 02"` signs.
  */
 
 import * as THREE from 'three';
+import { STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 
 /**
- * Generates a high-contrast dark noir placeholder `"TOWN MAP"` wall texture.
+ * Generates a high-contrast dark noir `"TOWN MAP"` wall texture from `STORY_CASE`.
  *
- * @returns `THREE.CanvasTexture` ready to apply to a wall plane mesh.
+ * @returns `THREE.CanvasTexture` ready to apply to the Waiting Area wall map plane.
  */
 export function createTownMapTexture(): THREE.CanvasTexture {
   logCall('stationTextures.createTownMapTexture', {});
@@ -27,11 +28,10 @@ export function createTownMapTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Dark blueprint base
     ctx.fillStyle = '#141923';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle grid lines
+    // Subtle blueprint grid
     ctx.strokeStyle = 'rgba(242, 239, 230, 0.08)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= canvas.width; x += 48) {
@@ -47,55 +47,71 @@ export function createTownMapTexture(): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    // Stylized road arteries
-    ctx.strokeStyle = 'rgba(201, 206, 216, 0.25)';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(80, 480);
-    ctx.quadraticCurveTo(460, 420, 940, 220);
-    ctx.moveTo(220, 140);
-    ctx.lineTo(540, 560);
-    ctx.moveTo(700, 140);
-    ctx.lineTo(600, 560);
-    ctx.stroke();
-
-    // Amber border frame
     ctx.strokeStyle = '#F2B33D';
     ctx.lineWidth = 6;
     ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
 
-    // Main title
     ctx.fillStyle = '#F2EFE6';
-    ctx.font = 'bold 84px Oswald, sans-serif';
+    ctx.font = 'bold 68px Oswald, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('TOWN MAP', canvas.width / 2, 130);
+    ctx.fillText('TOWN MAP', canvas.width / 2, 78);
 
     ctx.fillStyle = '#F2B33D';
-    ctx.font = '26px "Special Elite", monospace';
-    ctx.fillText('PUNE CENTRAL PRECINCT · CASE KP-409', canvas.width / 2, 198);
+    ctx.font = '22px "Special Elite", monospace';
+    ctx.fillText('WALKING TIMES (MINUTES) · CASE KP-409', canvas.width / 2, 126);
 
-    // Pins
-    const pins = [
-      { x: 310, y: 390, label: 'KASBA PETH PANDAL', color: '#E5484D' },
-      { x: 560, y: 300, label: 'SHANIWAR WADA', color: '#F2B33D' },
-      { x: 760, y: 420, label: 'POLICE STATION', color: '#F2EFE6' },
-    ];
-    for (const pin of pins) {
-      ctx.fillStyle = pin.color;
+    const scaleX = (x: number) => 92 + (x / 800) * 840;
+    const scaleY = (y: number) => 165 + (y / 420) * 410;
+    const locMap = new Map(STORY_CASE.locations.map((l) => [l.id, l]));
+
+    // Dashed routes
+    ctx.save();
+    ctx.setLineDash([12, 9]);
+    ctx.strokeStyle = 'rgba(242, 179, 61, 0.65)';
+    ctx.lineWidth = 4;
+    for (const route of STORY_CASE.routes) {
+      const from = locMap.get(route.from);
+      const to = locMap.get(route.to);
+      if (!from || !to) continue;
       ctx.beginPath();
-      ctx.arc(pin.x, pin.y, 12, 0, Math.PI * 2);
+      ctx.moveTo(scaleX(from.x), scaleY(from.y));
+      ctx.lineTo(scaleX(to.x), scaleY(to.y));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Route minute pills
+    ctx.font = 'bold 20px "Special Elite", monospace';
+    for (const route of STORY_CASE.routes) {
+      const from = locMap.get(route.from);
+      const to = locMap.get(route.to);
+      if (!from || !to) continue;
+      const mx = (scaleX(from.x) + scaleX(to.x)) / 2;
+      const my = (scaleY(from.y) + scaleY(to.y)) / 2 + (route.id === 'pandal-wada' ? -18 : 0);
+      ctx.fillStyle = '#121620';
+      ctx.fillRect(mx - 38, my - 15, 76, 30);
+      ctx.strokeStyle = '#F2B33D';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mx - 38, my - 15, 76, 30);
+      ctx.fillStyle = '#F2EFE6';
+      ctx.fillText(`${route.minutes} min`, mx, my + 2);
+    }
+
+    // Location dots
+    for (const loc of STORY_CASE.locations) {
+      const lx = scaleX(loc.x);
+      const ly = scaleY(loc.y);
+      const color = loc.id === 'pandal' ? '#E5484D' : '#F2B33D';
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 12, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = pin.color;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(pin.x, pin.y, 24, 0, Math.PI * 2);
-      ctx.stroke();
-
       ctx.fillStyle = '#F2EFE6';
-      ctx.font = 'bold 20px "Special Elite", monospace';
-      ctx.fillText(pin.label, pin.x, pin.y + 42);
+      ctx.font = 'bold 22px Oswald, sans-serif';
+      ctx.fillText(loc.name.toUpperCase(), lx, ly + (loc.y < 210 ? -28 : 34));
     }
   }
 

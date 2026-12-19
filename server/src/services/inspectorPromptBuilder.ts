@@ -20,6 +20,7 @@ import {
   type LiveConnectConfig,
 } from '@google/genai';
 import { CONFIG } from '../../../shared/config.js';
+import { getInspectorPublicCaseBrief } from '../../../story/case.js';
 import { logCall } from '../utils/logger.js';
 
 /**
@@ -32,9 +33,13 @@ import { logCall } from '../utils/logger.js';
 export function buildInspectorSystemInstruction(suspect1: string, suspect2: string): string {
   logCall('inspectorPromptBuilder.buildInspectorSystemInstruction', { suspect1, suspect2 });
 
-  const e1 = CONFIG.CASE_FILE.evidence[0];
-  const e2 = CONFIG.CASE_FILE.evidence[1];
-  const e3 = CONFIG.CASE_FILE.evidence[2];
+  const publicBrief = getInspectorPublicCaseBrief(suspect1);
+  const evidenceLines = publicBrief.evidence
+    .map((item) => `- ${item.id} (${item.label}): "${item.text}"`)
+    .join('\n');
+  const e1 = publicBrief.evidence[0];
+  const e2 = publicBrief.evidence[1];
+  const e3 = publicBrief.evidence[2];
 
   return [
     `You are Inspector Deshmukh of the Pune Police, interrogating two suspects sharing one room: ${suspect1} (Suspect 1) and ${suspect2} (Suspect 2).`,
@@ -46,13 +51,14 @@ export function buildInspectorSystemInstruction(suspect1: string, suspect2: stri
     `- STRICT LENGTH RULE: Every spoken reply MUST be SHORT — 1 to 3 sentences maximum.`,
     `- Always address ONE suspect at a time, ALWAYS say their name FIRST, and end with ONE pointed question.`,
     ``,
-    `THE CASE (${CONFIG.CASE_FILE.id} — ${CONFIG.CASE_FILE.title}):`,
-    `${CONFIG.CASE_FILE.summary}`,
+    `THE CASE (${publicBrief.crime.id} — ${publicBrief.crime.title}):`,
+    `${publicBrief.crime.summary}`,
+    ``,
+    `TOWN MAP WALKING TIMES (between key locations):`,
+    `${publicBrief.mapRoutesText}`,
     ``,
     `EVIDENCE YOU CAN REVEAL (one at a time, only via reveal_evidence):`,
-    `- ${e1.id} (${e1.label}): "${e1.text.replace('Suspect 1', suspect1)}"`,
-    `- ${e2.id} (${e2.label}): "${e2.text}"`,
-    `- ${e3.id} (${e3.label}): "${e3.text}"`,
+    `${evidenceLines}`,
     ``,
     `INTERROGATION STRUCTURE (${CONFIG.GAME_RULES.TOTAL_ROUNDS} ROUNDS):`,
     `- Switch between ${suspect1} and ${suspect2} frequently. Use one suspect's exact words against the other.`,

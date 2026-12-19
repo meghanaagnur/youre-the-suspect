@@ -31,21 +31,29 @@ export interface MovementKeysState {
 
 interface UseStationControlsOptions {
   machineState: StationMachineState;
+  alibiPrepActive?: boolean;
   onInteract: () => void;
   onCloseMap: () => void;
+  onToggleMap?: () => void;
+  onAlibiChoice?: (key: '1' | '2' | '3') => void;
+  onFinishAlibiPrep?: () => void;
   onRestartFromBriefing?: () => void;
 }
 
 /**
  * Manages station keyboard listeners synchronized with the current input mode.
  *
- * @param options - Station machine state and action callbacks.
+ * @param options - Station machine state, Alibi Prep flag, and action callbacks.
  * @returns Mutable ref holding active movement key flags.
  */
 export function useStationControls({
   machineState,
+  alibiPrepActive = false,
   onInteract,
   onCloseMap,
+  onToggleMap,
+  onAlibiChoice,
+  onFinishAlibiPrep,
   onRestartFromBriefing,
 }: UseStationControlsOptions): MutableRefObject<MovementKeysState> {
   const keysRef = useRef<MovementKeysState>({
@@ -56,13 +64,21 @@ export function useStationControls({
   });
 
   const stateRef = useRef(machineState);
+  const alibiActiveRef = useRef(alibiPrepActive);
   const onInteractRef = useRef(onInteract);
   const onCloseMapRef = useRef(onCloseMap);
+  const onToggleMapRef = useRef(onToggleMap);
+  const onAlibiChoiceRef = useRef(onAlibiChoice);
+  const onFinishAlibiRef = useRef(onFinishAlibiPrep);
   const onRestartRef = useRef(onRestartFromBriefing);
 
   stateRef.current = machineState;
+  alibiActiveRef.current = alibiPrepActive;
   onInteractRef.current = onInteract;
   onCloseMapRef.current = onCloseMap;
+  onToggleMapRef.current = onToggleMap;
+  onAlibiChoiceRef.current = onAlibiChoice;
+  onFinishAlibiRef.current = onFinishAlibiPrep;
   onRestartRef.current = onRestartFromBriefing;
 
   useEffect(() => {
@@ -145,10 +161,31 @@ export function useStationControls({
         return;
       }
 
+      if (event.code === 'KeyM' && !event.repeat && onToggleMapRef.current) {
+        event.preventDefault();
+        onToggleMapRef.current();
+        return;
+      }
+
       if (event.code === 'Escape' && current.isMapOpen) {
         event.preventDefault();
         onCloseMapRef.current();
         return;
+      }
+
+      // Alibi Prep dialogue choices (1-3) and Enter to start Rohan's interrogation.
+      if (alibiActiveRef.current && !current.isMapOpen && !event.repeat) {
+        if (event.code === 'Digit1' || event.code === 'Digit2' || event.code === 'Digit3') {
+          event.preventDefault();
+          const key = event.code.replace('Digit', '') as '1' | '2' | '3';
+          onAlibiChoiceRef.current?.(key);
+          return;
+        }
+        if (event.code === 'Enter' || event.code === 'NumpadEnter') {
+          event.preventDefault();
+          onFinishAlibiRef.current?.();
+          return;
+        }
       }
 
       if (event.code === 'KeyE' && !event.repeat && canInteract(current)) {

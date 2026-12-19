@@ -2,16 +2,17 @@
  * Walkable Station Experience Shell (`client/src/station/StationExperience.tsx`)
  *
  * Feature:
- *   Top-level wrapper hosting the 3D police station scene, state machine,
- *   Rohan's Room 01 eavesdrop + knock sequence, fade transitions, Town Map overlay,
- *   CCTV overlay, and the black-box `<InterrogationScreen>` / `<VerdictScreen>` components
- *   (receiving only the optional `priorStatements` input).
+ *   Top-level wrapper hosting the 3D police station scene, Waiting Room Alibi Prep,
+ *   Rohan's Room 01 eavesdrop + knock sequence, noir paper Town Map (`E` or `M`),
+ *   fade transitions, CCTV overlay, and the black-box `<InterrogationScreen>` /
+ *   `<VerdictScreen>` components.
  *
  * Use cases:
- *   - Spawn the player in the Waiting Area while Rohan is questioned inside Room 01.
- *   - Fade muted eavesdrop subtitles by proximity to Door 01 and allow one `[E] Knock`.
- *   - Keep Room 02 locked (`"Locked: wait for your turn"`) until Rohan exits.
- *   - Hand Rohan's actual `priorStatements` (and optional `+5` knock cost) into Room 02.
+ *   - Arrive in the Waiting Area with the 60s Alibi Prep timer, Private Secret card,
+ *     Rohan seated on the bench, and 3 reply choices (`1`–`3`, `Enter` to start).
+ *   - Keep the persistent `"YOUR AGREED STORY"` card visible in the HUD afterwards.
+ *   - Send Rohan into Room 01 for Checkpoint 2 eavesdrop + knock, then hand his
+ *     actual `priorStatements` (and optional `+5` knock cost) into Room 02.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
@@ -22,6 +23,7 @@ import { VerdictScreen } from '../screens/VerdictScreen.js';
 import type { GameAction } from '../state/gameReducer.js';
 import { STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
+import { AlibiPrepOverlay } from './AlibiPrepOverlay.js';
 import { CctvOverlay } from './CctvOverlay.js';
 import { EavesdropSubtitles } from './EavesdropSubtitles.js';
 import { StationHud } from './StationHud.js';
@@ -32,6 +34,7 @@ import {
   stationStateReducer,
 } from './stationStateMachine.js';
 import { TownMapOverlay } from './TownMapOverlay.js';
+import { useAlibiPrep } from './useAlibiPrep.js';
 import { useEavesdropScene } from './useEavesdropScene.js';
 import { useStationControls } from './useStationControls.js';
 
@@ -42,7 +45,8 @@ interface StationExperienceProps {
 }
 
 /**
- * Mounts the 3D walkable police station with Checkpoint 2 eavesdrop + knock flow.
+ * Mounts the 3D walkable police station with Checkpoint 3A Alibi Prep, Map,
+ * and Checkpoint 2 eavesdrop + knock flow.
  *
  * @param props - Shared interrogation `GameState`, `gameDispatch`, and demo restart callback.
  * @returns Full-viewport station shell JSX.
@@ -63,16 +67,19 @@ export function StationExperience({
     null
   );
 
-  const eavesdrop = useEavesdropScene();
+  const alibiPrep = useAlibiPrep();
+  const eavesdrop = useEavesdropScene(!alibiPrep.isActive, gameState.suspects.suspect1);
 
   const nearbyRef = useRef<StationInteractable | null>(null);
   const eavesdropRef = useRef(eavesdrop);
+  const machineRef = useRef(machineState);
   const lockedTimerRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const spawnCounterRef = useRef(0);
 
   nearbyRef.current = nearby;
   eavesdropRef.current = eavesdrop;
+  machineRef.current = machineState;
 
   useEffect(() => {
     logStationLayoutReady();
@@ -95,6 +102,13 @@ export function StationExperience({
   const handleCloseMap = useCallback(() => {
     logCall('StationExperience.handleCloseMap', {});
     machineDispatch({ type: 'CLOSE_MAP' });
+  }, []);
+
+  const handleToggleMap = useCallback(() => {
+    const current = machineRef.current;
+    if (current.mode !== 'EXPLORING') return;
+    logCall('StationExperience.handleToggleMap', { willOpen: !current.isMapOpen });
+    machineDispatch({ type: current.isMapOpen ? 'CLOSE_MAP' : 'OPEN_MAP' });
   }, []);
 
   const handleEnterInterrogation = useCallback(() => {
@@ -184,8 +198,12 @@ export function StationExperience({
 
   const keysRef = useStationControls({
     machineState,
+    alibiPrepActive: alibiPrep.isActive,
     onInteract: handleInteract,
     onCloseMap: handleCloseMap,
+    onToggleMap: handleToggleMap,
+    onAlibiChoice: alibiPrep.selectChoice,
+    onFinishAlibiPrep: alibiPrep.finishPrep,
     onRestartFromBriefing: handleRestart,
   });
 
@@ -214,9 +232,15 @@ export function StationExperience({
         keysRef={keysRef}
         spawnRequest={spawnRequest}
         eavesdropPhase={eavesdrop.phase}
+        rohanEnterProgress={eavesdrop.rohanEnterProgress}
         rohanExitProgress={eavesdrop.rohanExitProgress}
         onNearbyChange={setNearby}
         onDoor01DistanceChange={setDoor01Distance}
+      />
+
+      <AlibiPrepOverlay
+        prep={alibiPrep}
+        hidden={machineState.isMapOpen || machineState.mode !== 'EXPLORING'}
       />
 
       <EavesdropSubtitles
@@ -246,8 +270,10 @@ export function StationExperience({
 
       <StationHud
         machineState={machineState}
-        nearbyPrompt={nearbyPrompt}
+        nearbyPrompt={alibiPrep.isActive ? null : nearbyPrompt}
         unlockNotice={eavesdrop.unlockNoticeVisible ? STORY_CASE.door02UnlockedNotice : null}
+        agreedStoryText={alibiPrep.agreedStoryText}
+        showAgreedStory={gameState.screen !== 'verdict'}
         canLeaveRoom={canLeaveRoom}
         showLeaveButton={gameState.screen !== 'verdict'}
         onLeaveRoom={handleLeaveRoom}

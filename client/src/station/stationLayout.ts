@@ -73,7 +73,7 @@ export const BENCH_OBSTACLE: FloorBounds = {
 export const STATION_INTERACTABLES: readonly StationInteractable[] = [
   {
     id: 'town-map',
-    prompt: '[E] View map',
+    prompt: '[E] Study the map',
     x: 3.7,
     z: 5.2,
   },

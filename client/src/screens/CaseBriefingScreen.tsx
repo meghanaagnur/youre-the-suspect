@@ -13,7 +13,7 @@
 import { useEffect, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { SuspectsPair } from '../../../shared/types.js';
-import { STORY_CASE } from '../story/case.js';
+import { formatAgreedStory, STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 
 interface CaseBriefingScreenProps {
@@ -91,7 +91,7 @@ export function CaseBriefingScreen({ suspects, onContinue }: CaseBriefingScreenP
           >
             {STORY_CASE.agreedStoryTitle}
           </div>
-          {STORY_CASE.agreedStoryText}
+          {formatAgreedStory('9:00', false)}
         </div>
 
         <div className="briefing-players">

@@ -155,7 +155,7 @@ export const CONFIG = {
     location: 'Kasba Peth Ganpati Pandal, Pune',
     timeWindow: '9:00 PM – 10:00 PM, Last Night',
     summary:
-      'The silver modak offering vanished from the Kasba Peth Ganpati pandal in Pune between 9 and 10 PM last night. Both suspects were seen near the pandal at about 8:45 PM.',
+      'The silver modak offering vanished from the Kasba Peth Ganpati pandal. The offering case was found open at 9:05 PM.',
     evidence: [
       {
         id: 'E1',
@@ -170,7 +170,7 @@ export const CONFIG = {
       {
         id: 'E3',
         label: 'Pandal Volunteer Report',
-        text: 'A pandal volunteer says one of the suspects asked what time the offerings are locked away.',
+        text: 'A pandal volunteer says they saw someone near the back of the pandal around 8:50 PM.',
       },
     ],
   } satisfies CaseFileData,
@@ -247,5 +247,17 @@ export const CONFIG = {
     DOOR_01_POSITION: { x: -1.3, z: -3.88 },
     /** World XZ center of Interrogation Room 02 door. */
     DOOR_02_POSITION: { x: 1.3, z: -3.88 },
+  },
+
+  /**
+   * Checkpoint 3A Waiting Room Alibi Prep settings.
+   */
+  ALIBI_PREP: {
+    /** Countdown duration for coordinating story with Rohan on arrival (seconds). */
+    DURATION_SECONDS: 60,
+    /** Time for Rohan NPC capsule to walk from the bench to Door 01 (ms). */
+    ROHAN_WALK_IN_DURATION_MS: 2200,
+    /** Seated Rohan NPC coordinates on the Waiting Area bench. */
+    BENCH_SIT_POSITION: { x: -2.3, y: 0.56, z: 6.15 },
   },
 } as const;

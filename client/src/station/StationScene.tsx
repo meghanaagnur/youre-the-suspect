@@ -20,11 +20,14 @@ import type { StationInteractable } from './stationLayout.js';
 import type { StationMachineState } from './stationStateMachine.js';
 import type { MovementKeysState } from './useStationControls.js';
 
+import type { EavesdropPhase } from './useEavesdropScene.js';
+
 interface StationSceneProps {
   machineState: StationMachineState;
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
-  eavesdropPhase: 'running' | 'rohan-exiting' | 'unlocked';
+  eavesdropPhase: EavesdropPhase;
+  rohanEnterProgress: number;
   rohanExitProgress: number;
   onNearbyChange: (interactable: StationInteractable | null) => void;
   onDoor01DistanceChange?: (distance: number) => void;
@@ -41,6 +44,7 @@ export function StationScene({
   keysRef,
   spawnRequest,
   eavesdropPhase,
+  rohanEnterProgress,
   rohanExitProgress,
   onNearbyChange,
   onDoor01DistanceChange,
@@ -74,6 +78,7 @@ export function StationScene({
 
         <StationArchitecture
           eavesdropPhase={eavesdropPhase}
+          rohanEnterProgress={rohanEnterProgress}
           rohanExitProgress={rohanExitProgress}
         />
         <PlayerController
