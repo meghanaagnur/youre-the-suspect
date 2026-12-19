@@ -2,7 +2,7 @@
 
 > Noir voice interrogation web game where an AI police inspector (Inspector Deshmukh, Pune Police) questions two suspects sharing one laptop.
 
-**Status:** Step 4 complete — both `server` and `client` build cleanly with `@google/genai` v3.12.0; Step 5 in progress (git init & initial commit).
+**Status:** Complete & verified locally — server (`http://localhost:3001`) and client (`http://localhost:5173`) running cleanly; all 4 UI screens, health endpoint, secret hygiene, and structured logging verified. Add `GEMINI_API_KEY` to `server/.env` to play with live voice Inspector (`gemini-4-live`) and Analyst (`gemini-4-neon`).
 
 ## 1. Architecture Overview
 
@@ -55,3 +55,5 @@ Every configurable value lives in `shared/config.ts`:
 - **Step 2 (backend):** Built Express + TypeScript server with `logger.ts`, `geminiClient.ts`, `inspectorPromptBuilder.ts`, `ephemeralTokenService.ts`, `analystService.ts`, `healthRoutes.ts`, `liveRoutes.ts`, `analystRoutes.ts`, and `index.ts`. Added `server/.env.example` and ignored `server/.env`.
 - **Step 3 (frontend):** Built React + Vite noir frontend with AudioWorklet 16 kHz capture (`pcm-capture-processor.js`, `pcmCapture.ts`), 24 kHz gapless playback (`pcmPlayback.ts`), `InspectorLiveClient`, `gameReducer.ts`, `useKeyboardPushToTalk.ts`, `useInterrogationController.ts`, `theme.css`, all 5 interrogation components, and all 4 screens (`TitleScreen`, `CaseBriefingScreen`, `InterrogationScreen`, `VerdictScreen`).
 - **Step 4 (build verification):** Installed `@google/genai` `3.12.0` in both packages, fixed `Float32Array<ArrayBuffer>` typing in `pcmUtils.ts`, and confirmed clean `server` (`tsc`) and `client` (`tsc --noEmit && vite build`) builds.
+- **Step 5 (git hygiene):** Initialized git repo, verified `server/.env` is excluded by `.gitignore` (`git check-ignore -v server/.env`), and made the initial commit (`4b80373`).
+- **Step 6 (runtime & browser verification):** Started backend (`:3001`) and frontend (`:5173`), confirmed `GET /api/health` returns `{ ok: true, models: { inspector: "gemini-4-live", analyst: "gemini-4-neon" }, caseId: "KP-409" }`, confirmed structured sanitized INFO logging on server, and verified Title, Case Briefing (countdown ticking), Interrogation (3-column noir layout + graceful missing-key banner), and Verdict screens in the browser with zero uncaught exceptions.
