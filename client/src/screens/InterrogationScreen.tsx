@@ -11,9 +11,10 @@
  *   - Surface connection errors (e.g., missing `GEMINI_API_KEY` or denied mic) gracefully.
  */
 
-import type { Dispatch } from 'react';
+import type { Dispatch, MutableRefObject } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { AnalystStatementItem, GameState } from '../../../shared/types.js';
+import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { EvidenceCardOverlay } from '../components/EvidenceCardOverlay.js';
 import { InspectorNotebook } from '../components/InspectorNotebook.js';
 import { InspectorSilhouette } from '../components/InspectorSilhouette.js';
@@ -29,18 +30,21 @@ interface InterrogationScreenProps {
   dispatch: Dispatch<GameAction>;
   /** Optional co-suspect prior statements prepended for Analyst & Inspector context. */
   priorStatements?: AnalystStatementItem[];
+  /** Optional mutable audio level bridge driving the 3D Inspector's talk animation. */
+  inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
 }
 
 /**
  * Renders the full-viewport dark amber-lit interrogation room.
  *
- * @param props - Active `GameState`, reducer `dispatch`, and optional `priorStatements`.
+ * @param props - Active `GameState`, reducer `dispatch`, optional `priorStatements`, and optional audio bridge.
  * @returns Interrogation screen JSX.
  */
 export function InterrogationScreen({
   state,
   dispatch,
   priorStatements,
+  inspectorAudioRef,
 }: InterrogationScreenProps) {
   logCall('InterrogationScreen.render', {
     round: state.round,
@@ -49,7 +53,12 @@ export function InterrogationScreen({
     priorStatementCount: priorStatements?.length ?? 0,
   });
 
-  const controller = useInterrogationController(state, dispatch, priorStatements);
+  const controller = useInterrogationController(
+    state,
+    dispatch,
+    priorStatements,
+    inspectorAudioRef
+  );
 
   const pttDisabled =
     state.connectionStatus !== 'connected' ||

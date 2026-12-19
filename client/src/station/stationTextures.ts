@@ -166,3 +166,43 @@ export function createSignTexture(
   texture.needsUpdate = true;
   return texture;
 }
+
+/**
+ * Generates a subtle procedural frosted-glass noise texture for Door 01's window
+ * so the real 3D Inspector and Rohan models behind it read as blurred and translucent.
+ *
+ * @returns Low-resolution repeating `THREE.CanvasTexture` for frosted glass roughness/tint.
+ */
+export function createFrostedGlassTexture(): THREE.CanvasTexture {
+  logCall('stationTextures.createFrostedGlassTexture', {});
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    ctx.fillStyle = '#c8d4e3';
+    ctx.fillRect(0, 0, size, size);
+
+    // Soft grainy frost speckles & vertical privacy smear lines.
+    for (let i = 0; i < 900; i += 1) {
+      const x = (i * 73) % size;
+      const y = (i * 41 + Math.floor(i / 5) * 7) % size;
+      const bright = i % 2 === 0;
+      ctx.fillStyle = bright ? 'rgba(255, 255, 255, 0.28)' : 'rgba(120, 136, 160, 0.22)';
+      ctx.fillRect(x, y, 2, (i % 5) + 2);
+    }
+
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 12, size / 2, size / 2, size * 0.72);
+    grad.addColorStop(0, 'rgba(242, 198, 120, 0.16)');
+    grad.addColorStop(1, 'rgba(18, 24, 34, 0.36)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}

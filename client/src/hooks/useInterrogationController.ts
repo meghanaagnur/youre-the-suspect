@@ -11,7 +11,7 @@
  *   - Enforce the 5-round structure, hesitation/interruption rules, and suspicion-100 arrest.
  */
 
-import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject } from 'react';
 import type { FunctionCall } from '@google/genai';
 import { CONFIG } from '../../../shared/config.js';
 import type {
@@ -21,6 +21,7 @@ import type {
   GameState,
   SuspectSlot,
 } from '../../../shared/types.js';
+import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { PcmMicCapture } from '../audio/pcmCapture.js';
 import { PcmAudioPlayer } from '../audio/pcmPlayback.js';
 import {
@@ -84,7 +85,8 @@ function resolveSuspectSlot(
 export function useInterrogationController(
   state: GameState,
   dispatch: Dispatch<GameAction>,
-  priorStatements: AnalystStatementItem[] = []
+  priorStatements: AnalystStatementItem[] = [],
+  inspectorAudioRef?: MutableRefObject<LiveAudioBridge>
 ): InterrogationController {
   const [inspectorAudioLevel, setInspectorAudioLevel] = useState(0);
   const [micAudioLevel, setMicAudioLevel] = useState(0);
@@ -95,6 +97,9 @@ export function useInterrogationController(
 
   const priorStatementsRef = useRef<AnalystStatementItem[]>(priorStatements);
   priorStatementsRef.current = priorStatements;
+
+  const audioBridgeRef = useRef(inspectorAudioRef);
+  audioBridgeRef.current = inspectorAudioRef;
 
   const liveClientRef = useRef<InspectorLiveClient | null>(null);
   const micRef = useRef<PcmMicCapture | null>(null);
@@ -884,13 +889,24 @@ export function useInterrogationController(
 
     const player = new PcmAudioPlayer({
       onSpeakingChange: (speaking) => {
+        if (audioBridgeRef.current) {
+          audioBridgeRef.current.current.isSpeaking = speaking;
+          if (!speaking) {
+            audioBridgeRef.current.current.level = 0;
+          }
+        }
         dispatch({ type: 'SET_INSPECTOR_SPEAKING', speaking });
         if (!speaking && turnCompletePendingRef.current) {
           turnCompletePendingRef.current = false;
           handleInspectorFullyIdle();
         }
       },
-      onLevelChange: (rms) => setInspectorAudioLevel(rms),
+      onLevelChange: (rms) => {
+        if (audioBridgeRef.current) {
+          audioBridgeRef.current.current.level = rms;
+        }
+        setInspectorAudioLevel(rms);
+      },
     });
     playerRef.current = player;
 

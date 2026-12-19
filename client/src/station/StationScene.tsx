@@ -13,6 +13,8 @@
 import type { MutableRefObject } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CONFIG } from '../../../shared/config.js';
+import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
+import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
 import { PlayerController } from './PlayerController.js';
 import { StationArchitecture } from './StationArchitecture.js';
@@ -23,12 +25,16 @@ import type { MovementKeysState } from './useStationControls.js';
 import type { EavesdropPhase } from './useEavesdropScene.js';
 
 interface StationSceneProps {
+  playerPreset: PlayerPresetId;
   machineState: StationMachineState;
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
   eavesdropPhase: EavesdropPhase;
+  eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
   rohanEnterProgress: number;
   rohanExitProgress: number;
+  cctvBlackAndWhite: boolean;
+  inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
   onNearbyChange: (interactable: StationInteractable | null) => void;
   onDoor01DistanceChange?: (distance: number) => void;
 }
@@ -36,23 +42,30 @@ interface StationSceneProps {
 /**
  * Renders the full-viewport R3F 3D scene for the walkable police station.
  *
- * @param props - State machine, movement keys ref, teleport target, eavesdrop state, and callbacks.
+ * @param props - Chosen player preset, state machine, movement ref, eavesdrop state, CCTV flag, and callbacks.
  * @returns Full-screen WebGL canvas container JSX.
  */
 export function StationScene({
+  playerPreset,
   machineState,
   keysRef,
   spawnRequest,
   eavesdropPhase,
+  eavesdropSpeaker,
   rohanEnterProgress,
   rohanExitProgress,
+  cctvBlackAndWhite,
+  inspectorAudioRef,
   onNearbyChange,
   onDoor01DistanceChange,
 }: StationSceneProps) {
-  logCall('StationScene.render', { mode: machineState.mode });
+  logCall('StationScene.render', { mode: machineState.mode, cctvBlackAndWhite, playerPreset });
 
   return (
-    <div className="station-canvas-host" aria-label="3D Police Station">
+    <div
+      className={`station-canvas-host ${cctvBlackAndWhite ? 'cctv-bw-mode' : ''}`}
+      aria-label="3D Police Station"
+    >
       <Canvas
         shadows
         camera={{
@@ -78,10 +91,14 @@ export function StationScene({
 
         <StationArchitecture
           eavesdropPhase={eavesdropPhase}
+          eavesdropSpeaker={eavesdropSpeaker}
           rohanEnterProgress={rohanEnterProgress}
           rohanExitProgress={rohanExitProgress}
+          inInterrogationMode={machineState.mode === 'INTERROGATION'}
+          inspectorAudioRef={inspectorAudioRef}
         />
         <PlayerController
+          playerPreset={playerPreset}
           machineState={machineState}
           keysRef={keysRef}
           spawnRequest={spawnRequest}

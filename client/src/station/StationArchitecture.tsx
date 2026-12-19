@@ -11,11 +11,17 @@
  *   - Render the furnished Interrogation Room seen from the fixed `CAM 02` CCTV angle.
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
+import { INSPECTOR_SPEC, ROHAN_SPEC } from '../characters/cast.js';
+import { CharacterFigure, type LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { logCall } from '../utils/logger.js';
-import { createSignTexture, createTownMapTexture } from './stationTextures.js';
+import {
+  createFrostedGlassTexture,
+  createSignTexture,
+  createTownMapTexture,
+} from './stationTextures.js';
 
 const WALL_HEIGHT = 4.4;
 const WALL_THICKNESS = 0.2;
@@ -183,25 +189,34 @@ import type { EavesdropPhase } from './useEavesdropScene.js';
 
 interface StationArchitectureProps {
   eavesdropPhase: EavesdropPhase;
+  eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
   rohanEnterProgress: number;
   rohanExitProgress: number;
+  inInterrogationMode: boolean;
+  inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
 }
 
 /**
- * Renders the complete 3D noir police station geometry, dual interrogation doors,
- * Rohan NPC (seated on bench -> walking into Room 01 -> walking back out), and lighting.
+ * Renders the complete 3D noir police station geometry, dual interrogation doors
+ * (with frosted translucent glass on Door 01 exposing real animated Inspector & Rohan
+ * models inside Room 01), blocky Rohan NPC, Room 02 Inspector Deshmukh with live audio
+ * gestures, table props (khaki cap + cutting-chai glass), and noir lighting.
  *
- * @param props - Active Room 01 eavesdrop phase and Rohan entry/exit progress (`0..1`).
- * @returns Three.js group containing Waiting Area, Hallway, and Interrogation Rooms.
+ * @param props - Eavesdrop state, Rohan entry/exit progress, Room 02 mode flag, and audio bridge.
+ * @returns Three.js group containing Waiting Area, Hallway, Room 01 staging, and Room 02.
  */
 export function StationArchitecture({
   eavesdropPhase,
+  eavesdropSpeaker,
   rohanEnterProgress,
   rohanExitProgress,
+  inInterrogationMode,
+  inspectorAudioRef,
 }: StationArchitectureProps) {
-  logCall('StationArchitecture.render', { eavesdropPhase });
+  logCall('StationArchitecture.render', { eavesdropPhase, inInterrogationMode });
 
   const mapTexture = useMemo(() => createTownMapTexture(), []);
+  const frostedGlassTexture = useMemo(() => createFrostedGlassTexture(), []);
   const evidenceSignTexture = useMemo(
     () => createSignTexture('INVESTIGATORS ONLY', 'EVIDENCE ROOM · LOCKED', '#E5484D'),
     []
@@ -226,6 +241,7 @@ export function StationArchitecture({
   useEffect(() => {
     return () => {
       mapTexture.dispose();
+      frostedGlassTexture.dispose();
       evidenceSignTexture.dispose();
       door01OccupiedSign.dispose();
       door01VacantSign.dispose();
@@ -234,6 +250,7 @@ export function StationArchitecture({
     };
   }, [
     mapTexture,
+    frostedGlassTexture,
     evidenceSignTexture,
     door01OccupiedSign,
     door01VacantSign,
@@ -242,24 +259,40 @@ export function StationArchitecture({
   ]);
 
   const room02Unlocked = eavesdropPhase === 'unlocked';
-  const showRohanMesh = eavesdropPhase !== 'running';
+  const showRohanHallwayNpc = eavesdropPhase !== 'running' && !inInterrogationMode;
 
-  // Compute Rohan NPC capsule world position across all station phases.
-  let rohanX: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.x;
-  let rohanY: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.y;
-  let rohanZ: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.z;
-  let rohanRotY = Math.PI * 0.5;
+  // Compute Rohan blocky character position & animation mode across station phases.
+  let rohanX = -2.3;
+  let rohanY = 0.12;
+  let rohanZ = 6.1;
+  let rohanRotY = Math.PI;
+  let rohanMode: 'sit' | 'walk' | 'idle' = 'sit';
+  let rohanSpeed = 0;
+  let rohanFidget = true;
 
   if (eavesdropPhase === 'rohan-entering') {
     rohanX = -2.3 + rohanEnterProgress * 1.0;
-    rohanY = 0.85;
-    rohanZ = 6.15 + rohanEnterProgress * -9.5;
+    rohanY = 0;
+    rohanZ = 6.1 + rohanEnterProgress * -9.45;
     rohanRotY = Math.PI;
-  } else if (eavesdropPhase === 'rohan-exiting' || eavesdropPhase === 'unlocked') {
-    rohanX = -1.3 + rohanExitProgress * -0.5;
-    rohanY = 0.85;
-    rohanZ = -3.35 + rohanExitProgress * 8.4;
+    rohanMode = 'walk';
+    rohanSpeed = 3.1;
+    rohanFidget = false;
+  } else if (eavesdropPhase === 'rohan-exiting') {
+    rohanX = -1.3 + rohanExitProgress * -1.0;
+    rohanY = 0;
+    rohanZ = -3.35 + rohanExitProgress * 9.05;
     rohanRotY = 0;
+    rohanMode = 'walk';
+    rohanSpeed = 2.8;
+    rohanFidget = false;
+  } else if (eavesdropPhase === 'unlocked') {
+    rohanX = -2.3;
+    rohanY = 0.12;
+    rohanZ = 6.1;
+    rohanRotY = Math.PI;
+    rohanMode = 'sit';
+    rohanFidget = true;
   }
 
   return (
@@ -349,12 +382,19 @@ export function StationArchitecture({
         </mesh>
       </group>
 
-      {/* Interrogation Rooms Dividing Wall (Z = -4.0) */}
+      {/* Interrogation Rooms Dividing Wall (Z = -4.0) with true cutout behind Door 01 window */}
       <WallBox position={[-3.35, WALL_HEIGHT / 2, -4.0]} args={[1.5, WALL_HEIGHT, WALL_THICKNESS]} />
       <WallBox position={[3.35, WALL_HEIGHT / 2, -4.0]} args={[1.5, WALL_HEIGHT, WALL_THICKNESS]} />
-      <WallBox position={[0, WALL_HEIGHT / 2, -4.0]} args={[5.4, WALL_HEIGHT, WALL_THICKNESS]} color="#212836" />
+      {/* Left pillar next to Door 01 window */}
+      <WallBox position={[-2.21, WALL_HEIGHT / 2, -4.0]} args={[0.98, WALL_HEIGHT, WALL_THICKNESS]} color="#212836" />
+      {/* Right solid dividing wall covering Door 02 */}
+      <WallBox position={[0.91, WALL_HEIGHT / 2, -4.0]} args={[3.58, WALL_HEIGHT, WALL_THICKNESS]} color="#212836" />
+      {/* Lower sill below Door 01 frosted window */}
+      <WallBox position={[-1.3, 0.54, -4.0]} args={[0.84, 1.08, WALL_THICKNESS]} color="#212836" />
+      {/* Upper lintel above Door 01 frosted window */}
+      <WallBox position={[-1.3, 3.21, -4.0]} args={[0.84, 2.38, WALL_THICKNESS]} color="#212836" />
 
-      {/* INTERROGATION 01 Door (Left, X = -1.3) — Rohan's Room */}
+      {/* INTERROGATION 01 Door (Left, X = -1.3) — Frosted translucent glass over real models */}
       <group position={[-1.3, 0, -3.88]}>
         <LitDoorFrame
           width={1.2}
@@ -362,21 +402,49 @@ export function StationArchitecture({
           accentColor={eavesdropPhase === 'running' ? '#F2B33D' : '#556078'}
           emissiveIntensity={eavesdropPhase === 'running' ? 0.42 : 0.14}
         />
-        <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.2, 2.24, 0.08]} />
+        {/* Lower solid door panel */}
+        <mesh position={[0, 0.54, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.2, 1.08, 0.08]} />
           <meshStandardMaterial color="#252c3b" roughness={0.66} metalness={0.3} />
         </mesh>
-        <mesh position={[0.4, 1.05, 0.07]}>
+        {/* Top door rail */}
+        <mesh position={[0, 2.13, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.2, 0.22, 0.08]} />
+          <meshStandardMaterial color="#252c3b" roughness={0.66} metalness={0.3} />
+        </mesh>
+        {/* Left & right vertical door stiles framing the frosted glass */}
+        <mesh position={[-0.51, 1.55, 0]} castShadow>
+          <boxGeometry args={[0.18, 0.94, 0.08]} />
+          <meshStandardMaterial color="#252c3b" roughness={0.66} metalness={0.3} />
+        </mesh>
+        <mesh position={[0.51, 1.55, 0]} castShadow>
+          <boxGeometry args={[0.18, 0.94, 0.08]} />
+          <meshStandardMaterial color="#252c3b" roughness={0.66} metalness={0.3} />
+        </mesh>
+        {/* Door handle */}
+        <mesh position={[0.45, 1.0, 0.07]}>
           <boxGeometry args={[0.14, 0.05, 0.06]} />
           <meshStandardMaterial color="#F2B33D" metalness={0.7} roughness={0.3} />
         </mesh>
-        <mesh position={[0, 1.62, 0.05]}>
-          <planeGeometry args={[0.6, 0.28]} />
-          <meshBasicMaterial
-            color="#F2B33D"
-            opacity={eavesdropPhase === 'running' ? 0.34 : 0.08}
+        {/* Blurred translucent frosted glass pane */}
+        <mesh position={[0, 1.55, 0.01]}>
+          <planeGeometry args={[0.84, 0.94]} />
+          <meshStandardMaterial
+            map={frostedGlassTexture}
+            color="#d8e2f0"
             transparent
+            opacity={eavesdropPhase === 'running' ? 0.56 : 0.72}
+            roughness={0.94}
+            metalness={0.05}
+            emissive={eavesdropPhase === 'running' ? '#F2B33D' : '#1b2230'}
+            emissiveIntensity={eavesdropPhase === 'running' ? 0.2 : 0.06}
+            depthWrite={false}
           />
+        </mesh>
+        {/* Subtle center mullion bar for authentic precinct door look */}
+        <mesh position={[0, 1.55, 0.03]}>
+          <boxGeometry args={[0.03, 0.94, 0.03]} />
+          <meshStandardMaterial color="#1d222e" roughness={0.6} />
         </mesh>
         <mesh position={[0, 2.66, 0.05]}>
           <planeGeometry args={[1.56, 0.48]} />
@@ -385,6 +453,44 @@ export function StationArchitecture({
           />
         </mesh>
       </group>
+
+      {/* Room 01 Staging behind Door 01 frosted glass (real Inspector + Rohan models) */}
+      {!inInterrogationMode && (
+        <group position={[-1.3, 0, -5.65]}>
+          <pointLight
+            position={[0, 2.7, 0.35]}
+            color="#f2b33d"
+            intensity={eavesdropPhase === 'running' ? 28 : 8}
+            distance={6.2}
+          />
+          {/* Small Room 01 table silhouette */}
+          <mesh position={[0, 0.76, 0]}>
+            <boxGeometry args={[1.5, 0.08, 0.85]} />
+            <meshStandardMaterial color="#252932" roughness={0.75} />
+          </mesh>
+          {/* Real 3D Inspector Deshmukh visible behind frosted glass */}
+          <CharacterFigure
+            spec={INSPECTOR_SPEC}
+            position={[0, 0.12, -0.58]}
+            rotation={[0, 0, 0]}
+            mode={eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR' ? 'talk' : 'sit'}
+            seated
+            audioLevel={eavesdropSpeaker === 'INSPECTOR' ? 0.75 : 0}
+          />
+          {/* Real 3D Rohan seated across from Inspector during eavesdrop */}
+          {eavesdropPhase === 'running' && (
+            <CharacterFigure
+              spec={ROHAN_SPEC}
+              position={[0.12, 0.12, 0.56]}
+              rotation={[0, Math.PI, 0]}
+              mode={eavesdropSpeaker === 'ROHAN' ? 'talk' : 'sit'}
+              seated
+              fidget={eavesdropSpeaker !== 'ROHAN'}
+              audioLevel={eavesdropSpeaker === 'ROHAN' ? 0.7 : 0}
+            />
+          )}
+        </group>
+      )}
 
       {/* INTERROGATION 02 Door (Right, X = +1.3) — Player's Room */}
       <group position={[1.3, 0, -3.88]}>
@@ -420,18 +526,16 @@ export function StationArchitecture({
         </mesh>
       </group>
 
-      {/* Scripted NPC Rohan: seated on bench during prep, walking to/from Room 01 */}
-      {showRohanMesh && (
-        <group position={[rohanX, rohanY, rohanZ]} rotation={[0, rohanRotY, 0]}>
-          <mesh castShadow>
-            <capsuleGeometry args={[0.29, 0.88, 8, 14]} />
-            <meshStandardMaterial color="#c99b66" roughness={0.68} metalness={0.08} />
-          </mesh>
-          <mesh position={[0, 0.4, 0.26]}>
-            <boxGeometry args={[0.24, 0.09, 0.08]} />
-            <meshStandardMaterial color="#202530" />
-          </mesh>
-        </group>
+      {/* Real 3D Blocky Rohan NPC: fidgets on bench, walks into Room 01, walks back out */}
+      {showRohanHallwayNpc && (
+        <CharacterFigure
+          spec={ROHAN_SPEC}
+          position={[rohanX, rohanY, rohanZ]}
+          rotation={[0, rohanRotY, 0]}
+          mode={rohanMode}
+          speed={rohanSpeed}
+          fidget={rohanFidget}
+        />
       )}
 
       {/* ================= INTERROGATION ROOM (X: -4..4, Z: -10..-4) ================= */}
@@ -459,10 +563,46 @@ export function StationArchitecture({
           ))
         )}
         {/* Amber case folder on the table */}
-        <mesh position={[0.25, 0.835, -0.05]} rotation={[0, 0.25, 0]}>
+        <mesh position={[0.22, 0.835, -0.05]} rotation={[0, 0.25, 0]}>
           <boxGeometry args={[0.42, 0.025, 0.54]} />
-          <meshStandardMaterial color="#8f6b29" roughness={0.85} />
+          <meshStandardMaterial color="#8f6b29" roughness={0.85} flatShading />
         </mesh>
+
+        {/* Inspector's spare khaki cap resting on the interrogation table */}
+        <group position={[-0.58, 0.82, -0.14]} rotation={[0, 0.42, 0]}>
+          <mesh position={[0, 0.06, 0]} castShadow>
+            <boxGeometry args={[0.28, 0.11, 0.26]} />
+            <meshStandardMaterial color="#aa935c" flatShading roughness={0.86} />
+          </mesh>
+          <mesh position={[0, 0.025, 0.16]} rotation={[0.12, 0, 0]} castShadow>
+            <boxGeometry args={[0.27, 0.025, 0.14]} />
+            <meshStandardMaterial color="#1d1e24" flatShading roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.075, 0.135]}>
+            <boxGeometry args={[0.055, 0.055, 0.02]} />
+            <meshStandardMaterial color="#f2b33d" flatShading roughness={0.35} metalness={0.7} />
+          </mesh>
+        </group>
+
+        {/* Cutting-chai glass on the table */}
+        <group position={[0.64, 0.82, -0.18]}>
+          {/* Outer fluted glass */}
+          <mesh position={[0, 0.075, 0]} castShadow>
+            <cylinderGeometry args={[0.048, 0.036, 0.15, 8]} />
+            <meshStandardMaterial
+              color="#d7e1ea"
+              transparent
+              opacity={0.48}
+              roughness={0.25}
+              metalness={0.1}
+            />
+          </mesh>
+          {/* Warm amber cutting chai inside */}
+          <mesh position={[0, 0.055, 0]}>
+            <cylinderGeometry args={[0.04, 0.032, 0.095, 8]} />
+            <meshStandardMaterial color="#9e622b" flatShading roughness={0.45} />
+          </mesh>
+        </group>
       </group>
 
       {/* Two Suspect Chairs (facing Inspector at -Z) */}
@@ -479,21 +619,26 @@ export function StationArchitecture({
         </group>
       ))}
 
-      {/* Inspector Deshmukh simple seated figure across the table */}
+      {/* Inspector Deshmukh real 3D blocky character seated across the table */}
       <group position={[0, 0, -7.85]}>
         <mesh position={[0, 0.44, 0]} castShadow>
-          <boxGeometry args={[0.58, 0.08, 0.55]} />
-          <meshStandardMaterial color="#1d222c" roughness={0.8} />
+          <boxGeometry args={[0.62, 0.08, 0.58]} />
+          <meshStandardMaterial color="#1d222c" roughness={0.8} flatShading />
         </mesh>
-        <mesh position={[0, 0.96, 0]} castShadow>
-          <capsuleGeometry args={[0.27, 0.55, 8, 12]} />
-          <meshStandardMaterial color="#0b0d12" roughness={0.85} />
+        <mesh position={[0, 0.78, -0.24]} castShadow>
+          <boxGeometry args={[0.62, 0.64, 0.08]} />
+          <meshStandardMaterial color="#181c26" roughness={0.82} flatShading />
         </mesh>
-        {/* Cap brim glint */}
-        <mesh position={[0, 1.48, 0.05]}>
-          <cylinderGeometry args={[0.22, 0.24, 0.12, 12]} />
-          <meshStandardMaterial color="#12161e" roughness={0.7} />
-        </mesh>
+        {inInterrogationMode && (
+          <CharacterFigure
+            spec={INSPECTOR_SPEC}
+            position={[0, 0.12, 0]}
+            rotation={[0, 0, 0]}
+            mode="sit"
+            seated
+            audioRef={inspectorAudioRef}
+          />
+        )}
       </group>
 
       {/* Corner CCTV housing prop */}

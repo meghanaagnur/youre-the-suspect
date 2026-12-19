@@ -210,9 +210,9 @@ export const CONFIG = {
     /** Seated capsule coordinates inside the interrogation room. */
     SEATED_POSITION: { x: -0.45, z: -6.15 },
     /** Fixed upper-corner CCTV camera coordinates inside the interrogation room. */
-    CCTV_CAMERA_POSITION: { x: 2.85, y: 2.55, z: -4.45 },
+    CCTV_CAMERA_POSITION: { x: 2.25, y: 2.15, z: -4.95 },
     /** Fixed CCTV camera look-at target centering the interrogation table & seated suspects. */
-    CCTV_CAMERA_TARGET: { x: -0.1, y: 0.95, z: -7.15 },
+    CCTV_CAMERA_TARGET: { x: -0.1, y: 1.0, z: -7.25 },
     /** Camera label displayed on the CCTV overlay. */
     CCTV_LABEL: 'CAM 02',
     /** Subtle dark blue-grey fog color and distance range for depth. */
@@ -284,5 +284,21 @@ export const CONFIG = {
       'Your timeline broke right under this lamp. Pack your things — you are under arrest.',
     FALLBACK_RELEASE_LINE:
       "I can't hold you. Yet. Don't leave Pune without telling this desk.",
+  },
+
+  /**
+   * Checkpoint 4 blocky low-poly 3D character presets, animation tuning, and CCTV look.
+   */
+  CHARACTERS: {
+    /** Default player character preset selected before user picks one. */
+    DEFAULT_PRESET_ID: 'amber-dupatta' as const,
+    /** localStorage key persisting the chosen player preset across reloads. */
+    STORAGE_KEY: 'yts_player_preset',
+    /** Turntable angular velocity (rad/s) for the Title screen 3D preset cards. */
+    PREVIEW_ROTATION_SPEED: 0.72,
+    /** Multiplier mapping raw Live API RMS audio level into [0..1] talk gesture intensity. */
+    TALK_AUDIO_GAIN: 4.5,
+    /** CSS filter applied ONLY to the 3D WebGL canvas in CCTV interrogation mode. */
+    CCTV_3D_FILTER: 'grayscale(100%) contrast(1.2) brightness(0.96)',
   },
 } as const;

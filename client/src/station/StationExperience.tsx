@@ -18,6 +18,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { GameState } from '../../../shared/types.js';
+import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
+import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { EndingExperience } from '../endings/EndingExperience.js';
 import { InterrogationScreen } from '../screens/InterrogationScreen.js';
 import type { GameAction } from '../state/gameReducer.js';
@@ -41,19 +43,21 @@ import { useStationControls } from './useStationControls.js';
 interface StationExperienceProps {
   gameState: GameState;
   gameDispatch: Dispatch<GameAction>;
+  playerPreset: PlayerPresetId;
   onRestartFromBriefing: () => void;
 }
 
 /**
- * Mounts the 3D walkable police station with Checkpoint 3A Alibi Prep, Map,
- * and Checkpoint 2 eavesdrop + knock flow.
+ * Mounts the 3D walkable police station with Checkpoint 4 blocky characters,
+ * Checkpoint 3A Alibi Prep & Map, and Checkpoint 2 eavesdrop + knock flow.
  *
- * @param props - Shared interrogation `GameState`, `gameDispatch`, and demo restart callback.
+ * @param props - Shared interrogation `GameState`, `gameDispatch`, chosen preset, and demo restart callback.
  * @returns Full-viewport station shell JSX.
  */
 export function StationExperience({
   gameState,
   gameDispatch,
+  playerPreset,
   onRestartFromBriefing,
 }: StationExperienceProps) {
   const [machineState, machineDispatch] = useReducer(
@@ -76,6 +80,7 @@ export function StationExperience({
   const lockedTimerRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const spawnCounterRef = useRef(0);
+  const inspectorAudioRef = useRef<LiveAudioBridge>({ level: 0, isSpeaking: false });
 
   nearbyRef.current = nearby;
   eavesdropRef.current = eavesdrop;
@@ -228,12 +233,22 @@ export function StationExperience({
   return (
     <div className="station-root">
       <StationScene
+        playerPreset={playerPreset}
         machineState={machineState}
         keysRef={keysRef}
         spawnRequest={spawnRequest}
         eavesdropPhase={eavesdrop.phase}
+        eavesdropSpeaker={
+          eavesdrop.currentLine?.speaker === 'INSPECTOR' || eavesdrop.currentLine?.speaker === 'ROHAN'
+            ? eavesdrop.currentLine.speaker
+            : null
+        }
         rohanEnterProgress={eavesdrop.rohanEnterProgress}
         rohanExitProgress={eavesdrop.rohanExitProgress}
+        cctvBlackAndWhite={
+          machineState.mode === 'INTERROGATION' && gameState.screen !== 'verdict'
+        }
+        inspectorAudioRef={inspectorAudioRef}
         onNearbyChange={setNearby}
         onDoor01DistanceChange={setDoor01Distance}
       />
@@ -265,6 +280,7 @@ export function StationExperience({
                 state={gameState}
                 dispatch={gameDispatch}
                 priorStatements={eavesdrop.priorStatements}
+                inspectorAudioRef={inspectorAudioRef}
               />
             </div>
           </>

@@ -25,6 +25,27 @@
   z-index: 1;
 }
 
+/* Black-and-white CCTV effect applied strictly to the 3D view ONLY —
+   Notebook, red contradiction alerts, amber buttons, and REC dot stay in full color! */
+.station-canvas-host.cctv-bw-mode canvas {
+  filter: grayscale(100%) contrast(1.22) brightness(0.95);
+}
+
+.station-canvas-host.cctv-bw-mode::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.045) 0px,
+    rgba(255, 255, 255, 0.045) 1px,
+    rgba(0, 0, 0, 0.14) 2px,
+    rgba(0, 0, 0, 0.14) 4px
+  );
+  z-index: 2;
+}
+
 /* Layer the existing black-box InterrogationScreen transparently over the 3D CCTV room */
 .station-interrogation-overlay {
   position: fixed;
@@ -54,8 +75,12 @@
 
 .station-interrogation-overlay .inspector-frame {
   justify-content: flex-end;
-  padding-bottom: 0.5rem;
+  padding-bottom: 0.1rem;
   pointer-events: none;
+}
+
+.station-interrogation-overlay .room-topbar {
+  margin-bottom: 1.55rem;
 }
 
 .station-interrogation-overlay .inspector-nameplate {
@@ -108,13 +133,13 @@
 
 .cctv-hud-top {
   position: absolute;
-  top: 4.15rem;
+  top: 3.35rem;
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.32rem 0.95rem;
+  gap: 0.55rem;
+  padding: 0.24rem 0.85rem;
   background: rgba(12, 14, 19, 0.86);
   border: 1px solid rgba(242, 179, 61, 0.45);
   border-radius: 3px;
@@ -615,12 +640,35 @@
 
 .agreed-story-hud.compact {
   top: auto;
-  bottom: 8.8rem;
+  bottom: 8.6rem;
   left: 50%;
   transform: translateX(-50%);
   width: min(390px, 44vw);
   background: rgba(12, 16, 24, 0.9);
   z-index: 24;
+}
+
+@media (max-width: 980px) {
+  .agreed-story-hud.compact {
+    bottom: 0.25rem;
+    width: min(640px, 94vw);
+    padding: 0.28rem 0.7rem;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .agreed-story-hud.compact .agreed-story-label {
+    margin-bottom: 0;
+    white-space: nowrap;
+  }
+
+  .agreed-story-hud.compact .agreed-story-body {
+    font-size: 0.68rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .agreed-story-label {

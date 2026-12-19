@@ -1,0 +1,352 @@
+/**
+ * Procedural Blocky Character Builder (`client/src/characters/buildCharacter.ts`)
+ *
+ * Feature:
+ *   Constructs toy-like, low-poly flat-shaded Three.js characters strictly from
+ *   simple boxes and low-segment cylinders (zero external models or textures).
+ *
+ * Use cases:
+ *   - Build Inspector Deshmukh, Rohan, and all three player presets through one factory.
+ *   - Expose named groups (`head`, `hair`, `torso`, `armL`, `armR`, `legL`, `legR`,
+ *     `accessories`) for real-time procedural idle, walk, sit, and talk animations.
+ */
+
+import * as THREE from 'three';
+import { logCall } from '../utils/logger.js';
+import type { BuiltCharacter, CharacterSpec } from './characterTypes.js';
+
+/**
+ * Builds a flat-shaded low-poly blocky 3D character from a `CharacterSpec`.
+ * Feet rest at `y = 0` in the returned group's local coordinate space, facing `+Z`.
+ *
+ * @param spec - Palette, hairstyle, and accessory specification.
+ * @returns `BuiltCharacter` holding the root `THREE.Group`, named `parts`, and `dispose()`.
+ */
+export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
+  logCall('buildCharacter', { id: spec.id, hairStyle: spec.hairStyle });
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(geo: T): T => {
+    geometries.push(geo);
+    return geo;
+  };
+
+  const makeMat = (
+    color: string,
+    opts?: { roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number }
+  ): THREE.MeshStandardMaterial => {
+    const mat = new THREE.MeshStandardMaterial({
+      color,
+      flatShading: true,
+      roughness: opts?.roughness ?? 0.86,
+      metalness: opts?.metalness ?? 0.08,
+      emissive: opts?.emissive ?? '#000000',
+      emissiveIntensity: opts?.emissiveIntensity ?? 0,
+    });
+    materials.push(mat);
+    return mat;
+  };
+
+  const makeBox = (
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    pos: [number, number, number],
+    rot?: [number, number, number],
+    opts?: { roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number }
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, d)), makeMat(color, opts));
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    if (rot) {
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+    }
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  const makeCyl = (
+    rTop: number,
+    rBot: number,
+    h: number,
+    segs: number,
+    color: string,
+    pos: [number, number, number],
+    rot?: [number, number, number],
+    opts?: { roughness?: number; metalness?: number }
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(rTop, rBot, h, segs)),
+      makeMat(color, opts)
+    );
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    if (rot) {
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+    }
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  const group = new THREE.Group();
+  group.name = `character:${spec.id}`;
+
+  const accessories = new THREE.Group();
+  accessories.name = 'accessories';
+
+  // ---------------- LEGS (short chunky toy proportions, hip pivot at y = 0.50) ----------------
+  const buildLeg = (side: -1 | 1, name: string): THREE.Group => {
+    const leg = new THREE.Group();
+    leg.name = name;
+    leg.position.set(side * 0.135, 0.5, 0);
+    leg.add(makeBox(0.18, 0.42, 0.2, spec.trousersColor, [0, -0.21, 0]));
+    leg.add(makeBox(0.2, 0.1, 0.27, spec.shoeColor, [0, -0.45, 0.035]));
+    return leg;
+  };
+  const legL = buildLeg(-1, 'legL');
+  const legR = buildLeg(1, 'legR');
+  group.add(legL, legR);
+
+  // ---------------- TORSO (waist pivot at y = 0.50) ----------------
+  const torso = new THREE.Group();
+  torso.name = 'torso';
+  torso.position.set(0, 0.5, 0);
+
+  // Main chunky torso block
+  torso.add(makeBox(0.46, 0.52, 0.28, spec.torsoColor, [0, 0.26, 0]));
+
+  // Subtle neck collar block
+  torso.add(makeCyl(0.1, 0.11, 0.09, 6, spec.skinColor, [0, 0.55, 0]));
+
+  // Optional open jacket / hoodie layered over inner shirt or kurta
+  if (spec.accessories.outerLayerColor && spec.accessories.innerShirtColor) {
+    torso.add(makeBox(0.22, 0.5, 0.03, spec.accessories.innerShirtColor, [0, 0.26, 0.135]));
+    // Subtle collar/lapel ridges framing the open outer layer
+    torso.add(makeBox(0.08, 0.5, 0.035, spec.accessories.outerLayerColor, [-0.15, 0.26, 0.138]));
+    torso.add(makeBox(0.08, 0.5, 0.035, spec.accessories.outerLayerColor, [0.15, 0.26, 0.138]));
+  }
+
+  // Optional longer kurta hem falling past the waist
+  if (spec.accessories.longKurtaHem) {
+    const hemColor = spec.accessories.innerShirtColor ?? spec.torsoColor;
+    torso.add(makeBox(0.48, 0.16, 0.29, hemColor, [0, -0.05, 0]));
+  }
+
+  // Optional leather belt & brass buckle (Inspector Deshmukh)
+  if (spec.accessories.beltColor) {
+    torso.add(makeBox(0.485, 0.065, 0.305, spec.accessories.beltColor, [0, 0.04, 0]));
+    torso.add(
+      makeBox(0.095, 0.075, 0.04, '#f2b33d', [0, 0.04, 0.15], undefined, {
+        roughness: 0.35,
+        metalness: 0.65,
+      })
+    );
+  }
+
+  // Optional amber dupatta draped over one shoulder and across chest/back
+  if (spec.accessories.dupattaColor) {
+    const dColor = spec.accessories.dupattaColor;
+    // Front diagonal drape
+    torso.add(makeBox(0.14, 0.64, 0.04, dColor, [-0.04, 0.25, 0.155], [0, 0, -0.44]));
+    // Shoulder cap over left shoulder
+    torso.add(makeBox(0.17, 0.055, 0.33, dColor, [-0.16, 0.525, 0]));
+    // Back trailing tail
+    torso.add(makeBox(0.15, 0.58, 0.04, dColor, [-0.16, 0.23, -0.155], [0, 0, 0.08]));
+  }
+
+  // Optional backpack strap & slim pack (Rohan)
+  if (spec.accessories.backpackStrapColor) {
+    const bColor = spec.accessories.backpackStrapColor;
+    // Strap over right shoulder
+    torso.add(makeBox(0.065, 0.54, 0.035, bColor, [0.16, 0.27, 0.15], [0, 0, 0.08]));
+    torso.add(makeBox(0.07, 0.04, 0.32, bColor, [0.16, 0.528, 0]));
+    // Small blocky backpack behind torso
+    torso.add(makeBox(0.32, 0.38, 0.14, bColor, [0, 0.27, -0.2]));
+  }
+
+  // Optional crossbody shoulder bag (Red kurta preset)
+  if (spec.accessories.shoulderBagColor) {
+    const sColor = spec.accessories.shoulderBagColor;
+    // Diagonal strap
+    torso.add(makeBox(0.045, 0.62, 0.03, sColor, [0.02, 0.24, 0.152], [0, 0, 0.56]));
+    torso.add(makeBox(0.045, 0.62, 0.03, sColor, [0.02, 0.24, -0.152], [0, 0, -0.56]));
+    // Small leather pouch on right hip
+    torso.add(makeBox(0.14, 0.17, 0.18, sColor, [0.27, 0.0, 0.0]));
+  }
+
+  // ---------------- ARMS (shoulder pivot at y = 0.45 inside torso) ----------------
+  const buildArm = (side: -1 | 1, name: string): THREE.Group => {
+    const arm = new THREE.Group();
+    arm.name = name;
+    arm.position.set(side * 0.31, 0.45, 0);
+
+    if (spec.accessories.rolledSleeves) {
+      // Upper rolled khaki sleeve + lower exposed skin forearm
+      arm.add(makeBox(0.16, 0.2, 0.17, spec.sleeveColor, [0, -0.09, 0]));
+      arm.add(makeBox(0.175, 0.05, 0.185, spec.sleeveColor, [0, -0.19, 0]));
+      arm.add(makeBox(0.135, 0.2, 0.14, spec.skinColor, [0, -0.29, 0]));
+    } else {
+      arm.add(makeBox(0.155, 0.37, 0.165, spec.sleeveColor, [0, -0.18, 0]));
+    }
+
+    // Blocky hand
+    arm.add(makeBox(0.135, 0.11, 0.14, spec.skinColor, [0, -0.41, 0]));
+
+    // Optional smartphone held in Rohan's right hand
+    if (side === 1 && spec.accessories.holdsPhone) {
+      const phone = makeBox(0.09, 0.16, 0.025, '#1b2029', [0.01, -0.42, 0.11], [-0.45, 0, 0], {
+        roughness: 0.35,
+        metalness: 0.4,
+      });
+      const screen = makeBox(0.07, 0.125, 0.008, '#5587c4', [0.01, -0.42, 0.125], [-0.45, 0, 0], {
+        emissive: '#6ea8ff',
+        emissiveIntensity: 0.55,
+      });
+      arm.add(phone, screen);
+    }
+
+    return arm;
+  };
+  const armL = buildArm(-1, 'armL');
+  const armR = buildArm(1, 'armR');
+  torso.add(armL, armR);
+
+  // ---------------- HEAD (big toy-like head, neck pivot at y = 0.56 inside torso) ----------------
+  const head = new THREE.Group();
+  head.name = 'head';
+  head.position.set(0, 0.56, 0);
+
+  // Main head cube
+  head.add(makeBox(0.42, 0.42, 0.4, spec.skinColor, [0, 0.21, 0]));
+  // Ears
+  head.add(makeBox(0.06, 0.11, 0.09, spec.skinColor, [-0.23, 0.2, 0]));
+  head.add(makeBox(0.06, 0.11, 0.09, spec.skinColor, [0.23, 0.2, 0]));
+  // Eyes & small nose block facing +Z
+  head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [-0.09, 0.23, 0.205]));
+  head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [0.09, 0.23, 0.205]));
+  head.add(makeBox(0.065, 0.07, 0.055, spec.skinColor, [0, 0.17, 0.215]));
+
+  // ---------------- HAIR ----------------
+  const hair = new THREE.Group();
+  hair.name = 'hair';
+
+  switch (spec.hairStyle) {
+    case 'inspector-grey-temples': {
+      hair.add(makeBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.36, -0.01]));
+      hair.add(makeBox(0.44, 0.22, 0.12, spec.hairColor, [0, 0.24, -0.17]));
+      const grey = spec.templeGreyColor ?? '#a3aab5';
+      // Signature grey hair blocks at both temples
+      hair.add(makeBox(0.05, 0.13, 0.15, grey, [-0.215, 0.24, 0.02]));
+      hair.add(makeBox(0.05, 0.13, 0.15, grey, [0.215, 0.24, 0.02]));
+      break;
+    }
+    case 'messy-blocks': {
+      // Rohan: uneven messy blocks on top & sides
+      hair.add(makeBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.38, -0.01]));
+      hair.add(makeBox(0.44, 0.24, 0.12, spec.hairColor, [0, 0.26, -0.17]));
+      hair.add(makeBox(0.16, 0.1, 0.18, spec.hairColor, [-0.1, 0.47, 0.08], [0.1, 0, -0.18]));
+      hair.add(makeBox(0.15, 0.11, 0.16, spec.hairColor, [0.09, 0.46, 0.02], [-0.1, 0, 0.2]));
+      hair.add(makeBox(0.14, 0.09, 0.14, spec.hairColor, [0, 0.45, -0.1], [0.14, 0, 0.1]));
+      hair.add(makeBox(0.11, 0.09, 0.08, spec.hairColor, [-0.12, 0.36, 0.2], [0, 0, -0.2]));
+      hair.add(makeBox(0.1, 0.08, 0.08, spec.hairColor, [0.08, 0.36, 0.205], [0, 0, 0.15]));
+      break;
+    }
+    case 'long-bob': {
+      hair.add(makeBox(0.45, 0.14, 0.43, spec.hairColor, [0, 0.38, -0.01]));
+      hair.add(makeBox(0.45, 0.38, 0.13, spec.hairColor, [0, 0.2, -0.17]));
+      hair.add(makeBox(0.08, 0.3, 0.22, spec.hairColor, [-0.22, 0.19, -0.02]));
+      hair.add(makeBox(0.08, 0.3, 0.22, spec.hairColor, [0.22, 0.19, -0.02]));
+      hair.add(makeBox(0.36, 0.08, 0.08, spec.hairColor, [0, 0.35, 0.185]));
+      break;
+    }
+    case 'short-crop': {
+      hair.add(makeBox(0.44, 0.12, 0.42, spec.hairColor, [0, 0.39, -0.01]));
+      hair.add(makeBox(0.44, 0.18, 0.1, spec.hairColor, [0, 0.28, -0.175]));
+      hair.add(makeBox(0.28, 0.07, 0.16, spec.hairColor, [0.04, 0.45, 0.08], [0, 0, -0.1]));
+      break;
+    }
+    case 'high-bun': {
+      hair.add(makeBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.38, -0.01]));
+      hair.add(makeBox(0.44, 0.28, 0.12, spec.hairColor, [0, 0.24, -0.17]));
+      hair.add(makeCyl(0.11, 0.12, 0.14, 7, spec.hairColor, [0, 0.47, -0.12], [0.2, 0, 0]));
+      hair.add(makeBox(0.38, 0.07, 0.06, spec.hairColor, [0, 0.35, 0.19]));
+      break;
+    }
+  }
+  head.add(hair);
+
+  // ---------------- HEAD ACCESSORIES ----------------
+  if (spec.accessories.moustache) {
+    // Thick black Inspector Deshmukh moustache
+    head.add(makeBox(0.22, 0.065, 0.055, '#151414', [0, 0.11, 0.218]));
+    head.add(makeBox(0.06, 0.05, 0.05, '#151414', [-0.12, 0.095, 0.215], [0, 0, 0.3]));
+    head.add(makeBox(0.06, 0.05, 0.05, '#151414', [0.12, 0.095, 0.215], [0, 0, -0.3]));
+  }
+
+  if (spec.accessories.foreheadGlasses) {
+    // Reading glasses pushed up onto his forehead
+    const frameColor = '#272a33';
+    head.add(makeBox(0.12, 0.065, 0.03, frameColor, [-0.095, 0.34, 0.215]));
+    head.add(makeBox(0.12, 0.065, 0.03, frameColor, [0.095, 0.34, 0.215]));
+    head.add(makeBox(0.05, 0.022, 0.03, frameColor, [0, 0.34, 0.215]));
+    // Subtle reflective lens sheen
+    head.add(makeBox(0.085, 0.038, 0.034, '#a6c6e8', [-0.095, 0.34, 0.216], undefined, {
+      roughness: 0.2,
+      metalness: 0.55,
+    }));
+    head.add(makeBox(0.085, 0.038, 0.034, '#a6c6e8', [0.095, 0.34, 0.216], undefined, {
+      roughness: 0.2,
+      metalness: 0.55,
+    }));
+  }
+
+  if (spec.accessories.policeCap) {
+    const capColor = spec.accessories.capColor ?? '#aa935c';
+    const badgeColor = spec.accessories.badgeColor ?? '#f2b33d';
+    const capGroup = new THREE.Group();
+    capGroup.name = 'policeCap';
+    // Main khaki crown
+    capGroup.add(makeBox(0.47, 0.12, 0.45, capColor, [0, 0.45, 0]));
+    // Peaked top band
+    capGroup.add(makeBox(0.44, 0.06, 0.42, '#8b7749', [0, 0.4, 0]));
+    // Dark shiny visor brim
+    capGroup.add(makeBox(0.44, 0.035, 0.22, '#1c1d22', [0, 0.385, 0.24], [0.12, 0, 0]));
+    // Small gold Pune Police cap badge
+    capGroup.add(
+      makeBox(0.075, 0.075, 0.03, badgeColor, [0, 0.46, 0.232], undefined, {
+        roughness: 0.3,
+        metalness: 0.72,
+      })
+    );
+    accessories.add(capGroup);
+  }
+
+  head.add(accessories);
+  torso.add(head);
+  group.add(torso);
+
+  return {
+    group,
+    parts: {
+      head,
+      hair,
+      torso,
+      armL,
+      armR,
+      legL,
+      legR,
+      accessories,
+    },
+    dispose: () => {
+      for (const geo of geometries) {
+        geo.dispose();
+      }
+      for (const mat of materials) {
+        mat.dispose();
+      }
+    },
+  };
+}

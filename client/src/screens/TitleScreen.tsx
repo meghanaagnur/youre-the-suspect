@@ -13,21 +13,30 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { HealthResponse, SuspectsPair } from '../../../shared/types.js';
+import { PresetPicker } from '../characters/PresetPicker.js';
+import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { fetchHealth } from '../services/backendApi.js';
 import { logCall, logError } from '../utils/logger.js';
 
 interface TitleScreenProps {
   initialSuspects: SuspectsPair;
+  selectedPreset: PlayerPresetId;
+  onSelectPreset: (id: PlayerPresetId) => void;
   onStart: (suspects: SuspectsPair) => void;
 }
 
 /**
- * Renders the noir title screen with suspect name inputs and Start action.
+ * Renders the noir title screen with suspect name inputs, 3D character preset picker, and Start action.
  *
- * @param props - Initial suspect names and callback to begin Case Briefing.
+ * @param props - Initial suspect names, selected preset, and callbacks.
  * @returns Title screen JSX.
  */
-export function TitleScreen({ initialSuspects, onStart }: TitleScreenProps) {
+export function TitleScreen({
+  initialSuspects,
+  selectedPreset,
+  onSelectPreset,
+  onStart,
+}: TitleScreenProps) {
   const [suspect1, setSuspect1] = useState(initialSuspects.suspect1);
   const [suspect2, setSuspect2] = useState(initialSuspects.suspect2);
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -73,13 +82,15 @@ export function TitleScreen({ initialSuspects, onStart }: TitleScreenProps) {
   return (
     <main className="screen-frame title-screen">
       <div className="title-lamp-beam" aria-hidden="true" />
-      <section className="title-card">
+      <section className="title-card title-card-wide">
         <div className="case-stamp">PUNE POLICE · CASE FILE {CONFIG.CASE_FILE.id}</div>
         <h1 className="title-main">YOU&apos;RE THE SUSPECT</h1>
         <p className="title-subtitle">
           A noir voice interrogation game. Two suspects, one laptop, one sharp-tongued
           Inspector watching every word.
         </p>
+
+        <PresetPicker selectedId={selectedPreset} onSelect={onSelectPreset} />
 
         <form className="suspect-form" onSubmit={handleSubmit}>
           <div className="input-row">

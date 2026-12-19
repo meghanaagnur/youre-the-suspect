@@ -1,21 +1,25 @@
 /**
- * Player Capsule & Dual Camera Controller (`client/src/station/PlayerController.tsx`)
+ * Player Character & Dual Camera Controller (`client/src/station/PlayerController.tsx`)
  *
  * Feature:
- *   Controls the capsule player avatar, wall-sliding movement in `EXPLORING` mode,
- *   smooth third-person follow camera, proximity interactable detection, and the
- *   fixed corner `CAM 02` CCTV angle in `INTERROGATION` mode.
+ *   Mounts the player's chosen blocky low-poly 3D character (`buildCharacter`),
+ *   drives wall-sliding movement with speed-matched walk/idle animations in
+ *   `EXPLORING` mode, smooth over-the-shoulder follow camera, proximity detection,
+ *   and the seated pose + fixed corner `CAM 02` CCTV angle in `INTERROGATION` mode.
  *
  * Use cases:
- *   - Move cleanly with WASD / Arrow keys without clipping through walls or the bench.
- *   - Smoothly follow behind and above the player capsule using central config values.
- *   - Snap to a seated pose and fixed CCTV corner camera while inside Room 02.
+ *   - Walk around the Waiting Area and Hallway as the chosen Title screen preset.
+ *   - Sit facing Inspector Deshmukh across the interrogation table under CCTV.
  */
 
-import { useEffect, useRef, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
+import { updateCharacterAnimation } from '../characters/animateCharacter.js';
+import { buildCharacter } from '../characters/buildCharacter.js';
+import { getPlayerPresetSpec } from '../characters/cast.js';
+import type { PlayerPresetId } from '../characters/characterTypes.js';
 import {
   distanceToDoor01,
   findNearestInteractable,
@@ -31,6 +35,7 @@ import type { MovementKeysState } from './useStationControls.js';
 import { logCall } from '../utils/logger.js';
 
 interface PlayerControllerProps {
+  playerPreset: PlayerPresetId;
   machineState: StationMachineState;
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
@@ -52,12 +57,13 @@ const _cctvTarget = new THREE.Vector3(
 );
 
 /**
- * Renders the player capsule and runs the 60fps camera/movement update loop.
+ * Renders the player's chosen blocky 3D character and runs the 60fps camera/movement loop.
  *
- * @param props - State machine, live movement keys ref, optional teleport request, and proximity callback.
- * @returns Player capsule Three.js group.
+ * @param props - Chosen preset ID, station machine state, movement keys ref, teleport request, and callbacks.
+ * @returns Player character Three.js group.
  */
 export function PlayerController({
+  playerPreset,
   machineState,
   keysRef,
   spawnRequest,
@@ -75,29 +81,41 @@ export function PlayerController({
   const lastDoor01DistRef = useRef<number>(-1);
   const initializedCamRef = useRef(false);
 
+  const built = useMemo(
+    () => buildCharacter(getPlayerPresetSpec(playerPreset)),
+    [playerPreset]
+  );
+
+  useEffect(() => {
+    return () => {
+      built.dispose();
+    };
+  }, [built]);
+
   // Teleport player when leaving interrogation back to hallway.
   useEffect(() => {
     if (!spawnRequest) return;
     logCall('PlayerController.teleport', { x: spawnRequest.x, z: spawnRequest.z });
     posRef.current.x = spawnRequest.x;
     posRef.current.z = spawnRequest.z;
-    facingRef.current = 0; // Facing south (+Z) or slightly back toward hallway
+    facingRef.current = 0; // Facing south (+Z) into hallway
     initializedCamRef.current = false;
   }, [spawnRequest]);
 
-  useFrame((_state, delta) => {
+  useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const group = groupRef.current;
     if (!group) return;
 
     if (isInterrogationMode(machineState)) {
-      // Seat capsule at the interrogation table facing Inspector Deshmukh (-Z).
+      // Seat blocky character at the interrogation table facing Inspector Deshmukh (-Z).
       group.position.set(
         CONFIG.STATION.SEATED_POSITION.x,
-        0.58,
+        0.12,
         CONFIG.STATION.SEATED_POSITION.z
       );
       group.rotation.y = Math.PI;
+      updateCharacterAnimation(built, { mode: 'sit' }, state.clock.elapsedTime, dt);
 
       camera.position.copy(_cctvPos);
       camera.lookAt(_cctvTarget);
@@ -120,20 +138,26 @@ export function PlayerController({
       if (k.right) dx += 1;
     }
 
+    let actualSpeed = 0;
     if (dx !== 0 || dz !== 0) {
+      const prevX = posRef.current.x;
+      const prevZ = posRef.current.z;
       const len = Math.hypot(dx, dz);
       dx = (dx / len) * CONFIG.STATION.WALK_SPEED * dt;
       dz = (dz / len) * CONFIG.STATION.WALK_SPEED * dt;
 
       const resolved = resolvePlayerMovement(
-        posRef.current.x,
-        posRef.current.z,
+        prevX,
+        prevZ,
         dx,
         dz,
         CONFIG.STATION.PLAYER_RADIUS
       );
       posRef.current.x = resolved.x;
       posRef.current.z = resolved.z;
+
+      const movedDist = Math.hypot(resolved.x - prevX, resolved.z - prevZ);
+      actualSpeed = dt > 0 ? movedDist / dt : 0;
 
       const targetYaw = Math.atan2(dx, dz);
       let yawDiff = targetYaw - facingRef.current;
@@ -142,12 +166,21 @@ export function PlayerController({
       facingRef.current += yawDiff * Math.min(1, dt * 10);
     }
 
-    group.position.set(posRef.current.x, 0.85, posRef.current.z);
+    group.position.set(posRef.current.x, 0, posRef.current.z);
     group.rotation.y = facingRef.current;
 
+    updateCharacterAnimation(
+      built,
+      {
+        mode: actualSpeed > 0.25 ? 'walk' : 'idle',
+        speed: actualSpeed,
+      },
+      state.clock.elapsedTime,
+      dt
+    );
+
     // Over-the-shoulder third-person follow camera positioned behind (+Z), higher,
-    // and slightly right (+X) so the player capsule sits lower-left of center with
-    // the path ahead clearly visible — strictly clamped inside room walls.
+    // and slightly right (+X) so the player sits lower-left of center.
     const rawCamX = posRef.current.x + CONFIG.STATION.CAMERA_SHOULDER_OFFSET_X;
     const rawCamZ = posRef.current.z + CONFIG.STATION.CAMERA_DISTANCE;
     const clampedCamZ = Math.min(rawCamZ, 9.1);
@@ -199,18 +232,9 @@ export function PlayerController({
   return (
     <group
       ref={groupRef}
-      position={[CONFIG.STATION.SPAWN_POSITION.x, 0.85, CONFIG.STATION.SPAWN_POSITION.z]}
+      position={[CONFIG.STATION.SPAWN_POSITION.x, 0, CONFIG.STATION.SPAWN_POSITION.z]}
     >
-      {/* Simple capsule suspect character */}
-      <mesh castShadow>
-        <capsuleGeometry args={[0.3, 0.9, 8, 16]} />
-        <meshStandardMaterial color="#8fa1bd" roughness={0.6} metalness={0.12} />
-      </mesh>
-      {/* Amber front marker so facing direction is unmistakable */}
-      <mesh position={[0, 0.42, 0.28]}>
-        <boxGeometry args={[0.28, 0.1, 0.08]} />
-        <meshStandardMaterial color={CONFIG.STATION.LIGHT_COLOR} emissive={CONFIG.STATION.LIGHT_COLOR} emissiveIntensity={0.45} />
-      </mesh>
+      <primitive object={built.group} />
     </group>
   );
 }

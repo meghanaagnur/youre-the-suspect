@@ -13,6 +13,9 @@
 
 import { useCallback, useReducer, useState } from 'react';
 import type { SuspectsPair } from '../../shared/types.js';
+import { loadSavedPlayerPreset, savePlayerPreset } from './characters/cast.js';
+import type { PlayerPresetId } from './characters/characterTypes.js';
+import './characters/characters.css';
 import { CaseBriefingScreen } from './screens/CaseBriefingScreen.js';
 import { TitleScreen } from './screens/TitleScreen.js';
 import { createInitialGameState, gameReducer } from './state/gameReducer.js';
@@ -31,8 +34,17 @@ export function App() {
     createInitialGameState()
   );
   const [inStation, setInStation] = useState(false);
+  const [playerPreset, setPlayerPreset] = useState<PlayerPresetId>(() =>
+    loadSavedPlayerPreset()
+  );
 
-  logCall('App.render', { screen: state.screen, inStation });
+  logCall('App.render', { screen: state.screen, inStation, playerPreset });
+
+  const handleSelectPreset = useCallback((id: PlayerPresetId) => {
+    logCall('App.handleSelectPreset', { id });
+    savePlayerPreset(id);
+    setPlayerPreset(id);
+  }, []);
 
   const handleStartBriefing = useCallback((suspects: SuspectsPair) => {
     logCall('App.handleStartBriefing', { ...suspects });
@@ -57,6 +69,8 @@ export function App() {
       {!inStation && state.screen === 'title' && (
         <TitleScreen
           initialSuspects={state.suspects}
+          selectedPreset={playerPreset}
+          onSelectPreset={handleSelectPreset}
           onStart={handleStartBriefing}
         />
       )}
@@ -72,6 +86,7 @@ export function App() {
         <StationExperience
           gameState={state}
           gameDispatch={dispatch}
+          playerPreset={playerPreset}
           onRestartFromBriefing={handleRestartFromBriefing}
         />
       )}
