@@ -307,6 +307,7 @@ export function StationExperience({
         machineState={machineState}
         keysRef={keysRef}
         spawnRequest={spawnRequest}
+        nearbyInteractableId={nearby?.id ?? null}
         eavesdropPhase={eavesdrop.phase}
         eavesdropSpeaker={
           eavesdrop.currentLine?.speaker === 'INSPECTOR' || eavesdrop.currentLine?.speaker === 'ROHAN'

@@ -18,7 +18,9 @@ import { INSPECTOR_SPEC, ROHAN_SPEC } from '../characters/cast.js';
 import { CharacterFigure, type LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { logCall } from '../utils/logger.js';
 import { OneWayMirror } from './OneWayMirror.js';
+import type { StationInteractableId } from './stationLayout.js';
 import {
+  createCorkBoardTexture,
   createFrostedGlassTexture,
   createSignTexture,
   createTownMapTexture,
@@ -120,68 +122,175 @@ function OverheadLamp({
 }
 
 /**
- * Slightly lit 3-piece door frame (left jamb, right jamb, top lintel) with subtle
- * emissive inner trim so doors read sharply against the dark `#1A1E27` walls.
+ * Dark painted-steel 3-piece door frame (left jamb, right jamb, top lintel).
+ * By default it has no neon border; only when `highlighted` is true (player is near
+ * this door) does it display a soft amber proximity highlight.
  *
- * @param props - Door width, height, and subtle accent trim color.
+ * @param props - Door width, height, and whether the player is currently near this door.
  * @returns Door frame Three.js group.
  */
 function LitDoorFrame({
   width,
   height,
-  accentColor,
-  emissiveIntensity = 0.36,
+  highlighted = false,
 }: {
   width: number;
   height: number;
-  accentColor: string;
-  emissiveIntensity?: number;
+  highlighted?: boolean;
 }) {
-  const frameThick = 0.08;
+  const frameThick = 0.085;
   const frameDepth = 0.13;
-  const trimThick = 0.025;
+  const trimThick = 0.022;
   return (
     <group position={[0, 0, 0.02]}>
       {/* Left jamb */}
       <mesh position={[-(width / 2 + frameThick / 2), height / 2, 0]}>
         <boxGeometry args={[frameThick, height + frameThick, frameDepth]} />
-        <meshStandardMaterial color="#2b3344" roughness={0.5} metalness={0.45} />
+        <meshStandardMaterial
+          color={highlighted ? '#3a3c44' : '#262d3b'}
+          roughness={0.58}
+          metalness={0.42}
+        />
       </mesh>
       {/* Right jamb */}
       <mesh position={[width / 2 + frameThick / 2, height / 2, 0]}>
         <boxGeometry args={[frameThick, height + frameThick, frameDepth]} />
-        <meshStandardMaterial color="#2b3344" roughness={0.5} metalness={0.45} />
+        <meshStandardMaterial
+          color={highlighted ? '#3a3c44' : '#262d3b'}
+          roughness={0.58}
+          metalness={0.42}
+        />
       </mesh>
       {/* Top lintel */}
       <mesh position={[0, height + frameThick / 2, 0]}>
         <boxGeometry args={[width + frameThick * 2, frameThick, frameDepth]} />
-        <meshStandardMaterial color="#2b3344" roughness={0.5} metalness={0.45} />
-      </mesh>
-      {/* Subtle lit inner perimeter trim */}
-      <mesh position={[-(width / 2 + 0.005), height / 2, 0.068]}>
-        <boxGeometry args={[trimThick, height, 0.015]} />
         <meshStandardMaterial
-          color={accentColor}
-          emissive={accentColor}
-          emissiveIntensity={emissiveIntensity}
+          color={highlighted ? '#3a3c44' : '#262d3b'}
+          roughness={0.58}
+          metalness={0.42}
         />
       </mesh>
-      <mesh position={[width / 2 + 0.005, height / 2, 0.068]}>
-        <boxGeometry args={[trimThick, height, 0.015]} />
+      {/* Soft amber highlight shown ONLY on the door the player is near */}
+      {highlighted && (
+        <>
+          <mesh position={[-(width / 2 + 0.004), height / 2, 0.068]}>
+            <boxGeometry args={[trimThick, height, 0.014]} />
+            <meshStandardMaterial
+              color="#F2B33D"
+              emissive="#F2B33D"
+              emissiveIntensity={0.34}
+              transparent
+              opacity={0.68}
+            />
+          </mesh>
+          <mesh position={[width / 2 + 0.004, height / 2, 0.068]}>
+            <boxGeometry args={[trimThick, height, 0.014]} />
+            <meshStandardMaterial
+              color="#F2B33D"
+              emissive="#F2B33D"
+              emissiveIntensity={0.34}
+              transparent
+              opacity={0.68}
+            />
+          </mesh>
+          <mesh position={[0, height + 0.004, 0.068]}>
+            <boxGeometry args={[width + 0.028, trimThick, 0.014]} />
+            <meshStandardMaterial
+              color="#F2B33D"
+              emissive="#F2B33D"
+              emissiveIntensity={0.34}
+              transparent
+              opacity={0.68}
+            />
+          </mesh>
+        </>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Painted metal door nameplate mounted above a precinct door (dark steel plate with
+ * off-white typography and a thin coloured stripe; non-neon matte metallic response).
+ *
+ * @param props - Procedural sign texture, plate width/height, Y offset, and optional Z/rotation.
+ * @returns Physical painted metal sign mesh group.
+ */
+function PaintedDoorSign({
+  texture,
+  width,
+  height,
+  y = 2.58,
+  z = 0.035,
+  rotationY = 0,
+}: {
+  texture: THREE.CanvasTexture;
+  width: number;
+  height: number;
+  y?: number;
+  z?: number;
+  rotationY?: number;
+}) {
+  return (
+    <group position={[0, y, z]} rotation={[0, rotationY, 0]}>
+      {/* Dark painted metal backing plate */}
+      <mesh position={[0, 0, -0.014]} castShadow>
+        <boxGeometry args={[width + 0.04, height + 0.04, 0.026]} />
+        <meshStandardMaterial color="#181d26" roughness={0.62} metalness={0.55} />
+      </mesh>
+      {/* Front painted face */}
+      <mesh position={[0, 0, 0.002]}>
+        <planeGeometry args={[width, height]} />
         <meshStandardMaterial
-          color={accentColor}
-          emissive={accentColor}
-          emissiveIntensity={emissiveIntensity}
+          map={texture}
+          roughness={0.68}
+          metalness={0.22}
+          emissive="#d8d4c8"
+          emissiveMap={texture}
+          emissiveIntensity={0.22}
         />
       </mesh>
-      <mesh position={[0, height + 0.005, 0.068]}>
-        <boxGeometry args={[width + 0.03, trimThick, 0.015]} />
+    </group>
+  );
+}
+
+/**
+ * Compact precinct door status beacon mounted above a door nameplate:
+ * red = locked, amber = occupied/ready, blue = observation.
+ *
+ * @param props - Status bulb color, lit state, and vertical offset.
+ * @returns Hooded status bulb mesh group with tiny localized light spill.
+ */
+function DoorStatusLight({
+  color,
+  lit = true,
+  y = 2.94,
+  z = 0.055,
+}: {
+  color: string;
+  lit?: boolean;
+  y?: number;
+  z?: number;
+}) {
+  return (
+    <group position={[0, y, z]}>
+      {/* Dark steel wall mount bracket & protective hood */}
+      <mesh position={[0, 0.02, -0.02]}>
+        <boxGeometry args={[0.2, 0.09, 0.08]} />
+        <meshStandardMaterial color="#1a202b" roughness={0.55} metalness={0.5} />
+      </mesh>
+      {/* Rounded status glass bulb */}
+      <mesh position={[0, -0.01, 0.02]}>
+        <sphereGeometry args={[0.046, 12, 10]} />
         <meshStandardMaterial
-          color={accentColor}
-          emissive={accentColor}
-          emissiveIntensity={emissiveIntensity}
+          color={lit ? color : '#313948'}
+          emissive={lit ? color : '#000000'}
+          emissiveIntensity={lit ? 1.35 : 0}
+          roughness={0.28}
+          metalness={0.1}
         />
       </mesh>
+      {lit && <pointLight position={[0, -0.02, 0.14]} color={color} intensity={1.1} distance={1.4} decay={2} />}
     </group>
   );
 }
@@ -191,6 +300,7 @@ import type { EavesdropPhase } from './useEavesdropScene.js';
 interface StationArchitectureProps {
   eavesdropPhase: EavesdropPhase;
   eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
+  nearbyInteractableId: StationInteractableId | null;
   rohanEnterProgress: number;
   rohanExitProgress: number;
   inInterrogationMode: boolean;
@@ -198,25 +308,28 @@ interface StationArchitectureProps {
 }
 
 /**
- * Renders the complete 3D noir police station geometry, dual interrogation doors
- * (with frosted translucent glass on Door 01 exposing real animated Inspector & Rohan
- * models inside Room 01), blocky Rohan NPC, Room 02 Inspector Deshmukh with live audio
- * gestures, table props (khaki cap + cutting-chai glass), and noir lighting.
+ * Renders the complete 3D noir police station geometry, painted metal door signs with
+ * status lights, frosted translucent glass on Door 01 exposing blurred silhouettes of the
+ * real Inspector & Rohan models inside Room 01, right-wall hallway furnishings (cork board
+ * with photos & red string, wooden bench, water cooler, second dim ceiling lamp), blocky
+ * Rohan NPC, Room 02 Inspector Deshmukh with live audio gestures, and noir lighting.
  *
- * @param props - Eavesdrop state, Rohan entry/exit progress, Room 02 mode flag, and audio bridge.
+ * @param props - Eavesdrop state, nearby interactable ID, Rohan progress, Room 02 flag, and audio bridge.
  * @returns Three.js group containing Waiting Area, Hallway, Room 01 staging, and Room 02.
  */
 export function StationArchitecture({
   eavesdropPhase,
   eavesdropSpeaker,
+  nearbyInteractableId,
   rohanEnterProgress,
   rohanExitProgress,
   inInterrogationMode,
   inspectorAudioRef,
 }: StationArchitectureProps) {
-  logCall('StationArchitecture.render', { eavesdropPhase, inInterrogationMode });
+  logCall('StationArchitecture.render', { eavesdropPhase, nearbyInteractableId, inInterrogationMode });
 
   const mapTexture = useMemo(() => createTownMapTexture(), []);
+  const corkBoardTexture = useMemo(() => createCorkBoardTexture(), []);
   const frostedGlassTexture = useMemo(() => createFrostedGlassTexture(), []);
   const evidenceSignTexture = useMemo(
     () => createSignTexture('INVESTIGATORS ONLY', 'EVIDENCE ROOM · LOCKED', '#E5484D'),
@@ -250,6 +363,7 @@ export function StationArchitecture({
   useEffect(() => {
     return () => {
       mapTexture.dispose();
+      corkBoardTexture.dispose();
       frostedGlassTexture.dispose();
       evidenceSignTexture.dispose();
       door01OccupiedSign.dispose();
@@ -261,6 +375,7 @@ export function StationArchitecture({
     };
   }, [
     mapTexture,
+    corkBoardTexture,
     frostedGlassTexture,
     evidenceSignTexture,
     door01OccupiedSign,
@@ -369,16 +484,133 @@ export function StationArchitecture({
       </group>
 
       {/* ================= WIDER HALLWAY (X: -2.6..2.6, Z: -4.0..2.0) ================= */}
-      <OverheadLamp x={0} z={-0.3} intensity={65} distance={10.5} angle={0.68} />
+      {/* Primary hallway lamp centered near interrogation & observation doors */}
+      <OverheadLamp x={0} z={-1.75} intensity={64} distance={11.0} angle={0.68} />
+      {/* Second dimmer ceiling lamp over right-side corridor props so no area falls pitch-black */}
+      <OverheadLamp x={0.95} z={0.85} intensity={40} distance={9.5} angle={0.68} />
 
       {/* Hallway West Wall */}
       <WallBox position={[-2.7, WALL_HEIGHT / 2, -1.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.2]} />
       {/* Hallway East Wall */}
       <WallBox position={[2.7, WALL_HEIGHT / 2, -1.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.2]} />
 
-      {/* Evidence Room Locked Door (West wall) + Slightly Lit Frame + Sign */}
+      {/* Right Hallway Wall: Investigation Cork Board with Photos & Red String */}
+      <group position={[2.56, 1.82, -1.55]} rotation={[0, -Math.PI / 2, 0]}>
+        {/* Dark walnut wood frame */}
+        <mesh position={[0, 0, -0.025]} castShadow>
+          <boxGeometry args={[2.06, 1.18, 0.05]} />
+          <meshStandardMaterial color="#36271d" roughness={0.78} flatShading />
+        </mesh>
+        {/* Cork board surface with polaroids & red string */}
+        <mesh position={[0, 0, 0.005]}>
+          <planeGeometry args={[1.92, 1.04]} />
+          <meshStandardMaterial map={corkBoardTexture} roughness={0.88} metalness={0.04} />
+        </mesh>
+        {/* Chalk/pin tray ledge along bottom */}
+        <mesh position={[0, -0.59, 0.045]} castShadow>
+          <boxGeometry args={[2.02, 0.04, 0.09]} />
+          <meshStandardMaterial color="#2a1e17" roughness={0.75} />
+        </mesh>
+      </group>
+
+      {/* Right Hallway Wall: Wooden Waiting Bench beneath Cork Board (grounded y = 0) */}
+      <group position={[2.28, 0, -1.55]} rotation={[0, -Math.PI / 2, 0]}>
+        {/* Warm aged wood seat planks */}
+        <mesh position={[0, 0.46, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.64, 0.08, 0.56]} />
+          <meshStandardMaterial color="#5e412c" roughness={0.82} flatShading />
+        </mesh>
+        {/* Wooden backrest slats */}
+        <mesh position={[0, 0.86, -0.22]} castShadow receiveShadow>
+          <boxGeometry args={[1.64, 0.16, 0.06]} />
+          <meshStandardMaterial color="#533825" roughness={0.84} flatShading />
+        </mesh>
+        <mesh position={[0, 0.67, -0.22]} castShadow receiveShadow>
+          <boxGeometry args={[1.64, 0.12, 0.06]} />
+          <meshStandardMaterial color="#4b3221" roughness={0.84} flatShading />
+        </mesh>
+        {/* Grounded steel legs & backrest uprights */}
+        {[-0.68, 0.68].map((lx) => (
+          <group key={`hb-${lx}`}>
+            <mesh position={[lx, 0.21, 0.2]} castShadow>
+              <boxGeometry args={[0.07, 0.42, 0.07]} />
+              <meshStandardMaterial color="#1a202b" roughness={0.65} metalness={0.45} />
+            </mesh>
+            <mesh position={[lx, 0.48, -0.22]} castShadow>
+              <boxGeometry args={[0.07, 0.96, 0.07]} />
+              <meshStandardMaterial color="#1a202b" roughness={0.65} metalness={0.45} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+
+      {/* Right Hallway Wall: Precinct Water Cooler (grounded y = 0) */}
+      <group position={[2.28, 0, 0.85]} rotation={[0, -Math.PI / 2, 0]}>
+        {/* Cabinet body */}
+        <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.46, 1.04, 0.46]} />
+          <meshStandardMaterial color="#87919e" roughness={0.62} metalness={0.18} flatShading />
+        </mesh>
+        {/* Dark base plinth grounded at y = 0 */}
+        <mesh position={[0, 0.04, 0]}>
+          <boxGeometry args={[0.48, 0.08, 0.48]} />
+          <meshStandardMaterial color="#1c212c" roughness={0.7} />
+        </mesh>
+        {/* Recessed dispensing alcove */}
+        <mesh position={[0, 0.78, 0.205]}>
+          <boxGeometry args={[0.3, 0.26, 0.08]} />
+          <meshStandardMaterial color="#252c38" roughness={0.75} />
+        </mesh>
+        {/* Drip tray */}
+        <mesh position={[0, 0.65, 0.25]}>
+          <boxGeometry args={[0.32, 0.03, 0.09]} />
+          <meshStandardMaterial color="#181d26" roughness={0.6} />
+        </mesh>
+        {/* Cold (blue) & Hot (red) spigots */}
+        <mesh position={[-0.07, 0.84, 0.24]}>
+          <boxGeometry args={[0.04, 0.05, 0.06]} />
+          <meshStandardMaterial color="#4e8ee0" roughness={0.4} />
+        </mesh>
+        <mesh position={[0.07, 0.84, 0.24]}>
+          <boxGeometry args={[0.04, 0.05, 0.06]} />
+          <meshStandardMaterial color="#d84d4d" roughness={0.4} />
+        </mesh>
+        {/* Side paper cup dispenser tube */}
+        <mesh position={[0.265, 0.86, 0.04]} castShadow>
+          <cylinderGeometry args={[0.045, 0.045, 0.36, 10]} />
+          <meshStandardMaterial color="#cad2dd" roughness={0.45} transparent opacity={0.8} />
+        </mesh>
+        {/* Bottle collar */}
+        <mesh position={[0, 1.07, 0]}>
+          <cylinderGeometry args={[0.15, 0.17, 0.08, 12]} />
+          <meshStandardMaterial color="#262e3c" roughness={0.5} />
+        </mesh>
+        {/* Translucent 20L water jug */}
+        <mesh position={[0, 1.33, 0]} castShadow>
+          <cylinderGeometry args={[0.18, 0.18, 0.44, 14]} />
+          <meshStandardMaterial
+            color="#6ea8db"
+            transparent
+            opacity={0.56}
+            roughness={0.22}
+            metalness={0.08}
+          />
+        </mesh>
+        {/* Water fill core inside jug */}
+        <mesh position={[0, 1.25, 0]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.26, 12]} />
+          <meshStandardMaterial
+            color="#4a88c2"
+            transparent
+            opacity={0.62}
+            roughness={0.18}
+          />
+        </mesh>
+      </group>
+
+      {/* Evidence Room Locked Door (West wall) — painted metal sign + red locked status light */}
       <group position={[-2.56, 0, -0.5]} rotation={[0, Math.PI / 2, 0]}>
-        <LitDoorFrame width={1.15} height={2.24} accentColor="#E5484D" emissiveIntensity={0.38} />
+        <LitDoorFrame width={1.15} height={2.24} highlighted={nearbyInteractableId === 'evidence-door'} />
         <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.15, 2.24, 0.09]} />
           <meshStandardMaterial color="#232936" roughness={0.68} metalness={0.28} />
@@ -386,30 +618,26 @@ export function StationArchitecture({
         {/* Handle */}
         <mesh position={[0.38, 1.05, 0.07]}>
           <boxGeometry args={[0.14, 0.05, 0.06]} />
-          <meshStandardMaterial color="#E5484D" metalness={0.6} roughness={0.35} />
+          <meshStandardMaterial color="#8c96a8" metalness={0.7} roughness={0.32} />
         </mesh>
-        {/* Sign: INVESTIGATORS ONLY */}
-        <mesh position={[0, 2.66, 0.03]}>
-          <planeGeometry args={[1.38, 0.44]} />
-          <meshBasicMaterial map={evidenceSignTexture} />
-        </mesh>
+        {/* Painted metal sign plate + red locked status light */}
+        <PaintedDoorSign texture={evidenceSignTexture} width={1.34} height={0.42} />
+        <DoorStatusLight color="#E5484D" lit />
       </group>
 
-      {/* OBSERVATION ROOM Door (Hallway West Wall, Z = -2.25) */}
+      {/* OBSERVATION ROOM Door (Hallway West Wall, Z = -2.25) — blue status light */}
       <group position={[-2.56, 0, -2.25]} rotation={[0, Math.PI / 2, 0]}>
-        <LitDoorFrame width={1.1} height={2.24} accentColor="#6F9ED6" emissiveIntensity={0.38} />
+        <LitDoorFrame width={1.1} height={2.24} highlighted={nearbyInteractableId === 'observation-door'} />
         <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.1, 2.24, 0.09]} />
           <meshStandardMaterial color="#1f2735" roughness={0.66} metalness={0.32} />
         </mesh>
         <mesh position={[0.38, 1.05, 0.07]}>
           <boxGeometry args={[0.14, 0.05, 0.06]} />
-          <meshStandardMaterial color="#6F9ED6" metalness={0.7} roughness={0.3} />
+          <meshStandardMaterial color="#8c96a8" metalness={0.72} roughness={0.3} />
         </mesh>
-        <mesh position={[0, 2.66, 0.03]}>
-          <planeGeometry args={[1.44, 0.44]} />
-          <meshBasicMaterial map={observationDoorSign} />
-        </mesh>
+        <PaintedDoorSign texture={observationDoorSign} width={1.38} height={0.42} />
+        <DoorStatusLight color="#4E8EE0" lit />
       </group>
 
       {/* Interrogation Rooms Dividing Wall (Z = -4.0) with true cutout behind Door 01 window */}
@@ -424,13 +652,12 @@ export function StationArchitecture({
       {/* Upper lintel above Door 01 frosted window */}
       <WallBox position={[-1.3, 3.21, -4.0]} args={[0.84, 2.38, WALL_THICKNESS]} color="#212836" />
 
-      {/* INTERROGATION 01 Door (Left, X = -1.3) — Frosted translucent glass over real models */}
+      {/* INTERROGATION 01 Door (Left, X = -1.3) — Double-frosted glass showing silhouettes only */}
       <group position={[-1.3, 0, -3.88]}>
         <LitDoorFrame
           width={1.2}
           height={2.24}
-          accentColor={eavesdropPhase === 'running' ? '#F2B33D' : '#556078'}
-          emissiveIntensity={eavesdropPhase === 'running' ? 0.42 : 0.14}
+          highlighted={nearbyInteractableId === 'interrogation-01-door'}
         />
         {/* Lower solid door panel */}
         <mesh position={[0, 0.54, 0]} castShadow receiveShadow>
@@ -454,34 +681,50 @@ export function StationArchitecture({
         {/* Door handle */}
         <mesh position={[0.45, 1.0, 0.07]}>
           <boxGeometry args={[0.14, 0.05, 0.06]} />
-          <meshStandardMaterial color="#F2B33D" metalness={0.7} roughness={0.3} />
+          <meshStandardMaterial color="#9aa4b5" metalness={0.72} roughness={0.3} />
         </mesh>
-        {/* Blurred translucent frosted glass pane */}
-        <mesh position={[0, 1.55, 0.01]}>
+        {/* Inner milky frosted diffuser layer so figures read strictly as silhouettes */}
+        <mesh position={[0, 1.55, -0.025]}>
           <planeGeometry args={[0.84, 0.94]} />
           <meshStandardMaterial
             map={frostedGlassTexture}
-            color="#d8e2f0"
+            color="#c3cedd"
             transparent
-            opacity={eavesdropPhase === 'running' ? 0.56 : 0.72}
-            roughness={0.94}
-            metalness={0.05}
-            emissive={eavesdropPhase === 'running' ? '#F2B33D' : '#1b2230'}
-            emissiveIntensity={eavesdropPhase === 'running' ? 0.2 : 0.06}
+            opacity={eavesdropPhase === 'running' ? 0.64 : 0.78}
+            roughness={0.98}
+            metalness={0.02}
+            emissive={eavesdropPhase === 'running' ? '#d9a44b' : '#1b2230'}
+            emissiveIntensity={eavesdropPhase === 'running' ? 0.16 : 0.04}
+            depthWrite={false}
+          />
+        </mesh>
+        {/* Outer frosted glass pane */}
+        <mesh position={[0, 1.55, 0.02]}>
+          <planeGeometry args={[0.84, 0.94]} />
+          <meshStandardMaterial
+            map={frostedGlassTexture}
+            color="#d2dce8"
+            transparent
+            opacity={eavesdropPhase === 'running' ? 0.48 : 0.62}
+            roughness={0.96}
+            metalness={0.04}
+            emissive={eavesdropPhase === 'running' ? '#F2B33D' : '#18202c'}
+            emissiveIntensity={eavesdropPhase === 'running' ? 0.12 : 0.04}
             depthWrite={false}
           />
         </mesh>
         {/* Subtle center mullion bar for authentic precinct door look */}
-        <mesh position={[0, 1.55, 0.03]}>
+        <mesh position={[0, 1.55, 0.032]}>
           <boxGeometry args={[0.03, 0.94, 0.03]} />
           <meshStandardMaterial color="#1d222e" roughness={0.6} />
         </mesh>
-        <mesh position={[0, 2.66, 0.05]}>
-          <planeGeometry args={[1.56, 0.48]} />
-          <meshBasicMaterial
-            map={eavesdropPhase === 'running' ? door01OccupiedSign : door01VacantSign}
-          />
-        </mesh>
+        <PaintedDoorSign
+          texture={eavesdropPhase === 'running' ? door01OccupiedSign : door01VacantSign}
+          width={1.48}
+          height={0.44}
+        />
+        {/* Amber occupied status light */}
+        <DoorStatusLight color="#F2B33D" lit={eavesdropPhase === 'running'} />
       </group>
 
       {/* Room 01 Staging behind Door 01 frosted glass (real Inspector + Rohan models) */}
@@ -563,33 +806,34 @@ export function StationArchitecture({
         <LitDoorFrame
           width={1.2}
           height={2.24}
-          accentColor={room02Unlocked ? '#F2B33D' : '#E5484D'}
-          emissiveIntensity={room02Unlocked ? 0.48 : 0.32}
+          highlighted={nearbyInteractableId === 'interrogation-door'}
         />
         <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.2, 2.24, 0.08]} />
           <meshStandardMaterial color="#262d3b" roughness={0.66} metalness={0.3} />
         </mesh>
+        {/* Brushed steel handle */}
         <mesh position={[0.4, 1.05, 0.07]}>
           <boxGeometry args={[0.14, 0.05, 0.06]} />
+          <meshStandardMaterial color="#9aa4b5" metalness={0.72} roughness={0.3} />
+        </mesh>
+        {/* Subtle dark frosted view slit (non-neon) */}
+        <mesh position={[0, 1.62, 0.044]}>
+          <planeGeometry args={[0.62, 0.26]} />
           <meshStandardMaterial
-            color={room02Unlocked ? '#F2B33D' : '#E5484D'}
-            metalness={0.7}
-            roughness={0.3}
+            map={frostedGlassTexture}
+            color="#313c4e"
+            roughness={0.92}
+            metalness={0.12}
           />
         </mesh>
-        <mesh position={[0, 1.62, 0.05]}>
-          <planeGeometry args={[0.6, 0.28]} />
-          <meshBasicMaterial
-            color={room02Unlocked ? '#F2B33D' : '#E5484D'}
-            opacity={room02Unlocked ? 0.32 : 0.16}
-            transparent
-          />
-        </mesh>
-        <mesh position={[0, 2.66, 0.05]}>
-          <planeGeometry args={[1.56, 0.48]} />
-          <meshBasicMaterial map={room02Unlocked ? door02UnlockedSign : door02LockedSign} />
-        </mesh>
+        <PaintedDoorSign
+          texture={room02Unlocked ? door02UnlockedSign : door02LockedSign}
+          width={1.48}
+          height={0.44}
+        />
+        {/* Red while locked, amber when unlocked/ready */}
+        <DoorStatusLight color={room02Unlocked ? '#F2B33D' : '#E5484D'} lit />
       </group>
 
       {/* Real 3D Blocky Rohan NPC: fidgets on bench, walks into Room 01, walks back out */}
@@ -689,15 +933,24 @@ export function StationArchitecture({
 
           {/* Exit door back to hallway */}
           <group position={[-3.55, 0, -3.52]}>
-            <LitDoorFrame width={1.05} height={2.2} accentColor="#6F9ED6" emissiveIntensity={0.32} />
+            <LitDoorFrame
+              width={1.05}
+              height={2.2}
+              highlighted={nearbyInteractableId === 'observation-exit'}
+            />
             <mesh position={[0, 1.1, 0]}>
               <boxGeometry args={[1.05, 2.2, 0.08]} />
               <meshStandardMaterial color="#1e2533" roughness={0.68} />
             </mesh>
-            <mesh position={[0, 2.55, 0.06]} rotation={[0, Math.PI, 0]}>
-              <planeGeometry args={[1.25, 0.36]} />
-              <meshBasicMaterial map={observationExitSign} />
-            </mesh>
+            <PaintedDoorSign
+              texture={observationExitSign}
+              width={1.22}
+              height={0.36}
+              y={2.52}
+              z={-0.05}
+              rotationY={Math.PI}
+            />
+            <DoorStatusLight color="#4E8EE0" lit y={2.86} z={-0.06} />
           </group>
         </group>
       )}

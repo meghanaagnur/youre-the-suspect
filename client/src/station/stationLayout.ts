@@ -80,6 +80,22 @@ export const OBSERVATION_DESK_OBSTACLE: FloorBounds = {
   maxZ: -5.25,
 };
 
+/** Wooden bench obstacle tucked against the East hallway wall. */
+export const HALLWAY_BENCH_OBSTACLE: FloorBounds = {
+  minX: 1.98,
+  maxX: 2.6,
+  minZ: -2.4,
+  maxZ: -0.7,
+};
+
+/** Water cooler obstacle tucked against the East hallway wall. */
+export const WATER_COOLER_OBSTACLE: FloorBounds = {
+  minX: 2.0,
+  maxX: 2.6,
+  minZ: 0.55,
+  maxZ: 1.15,
+};
+
 /** Solid bench obstacle inside the Waiting Area. */
 export const BENCH_OBSTACLE: FloorBounds = {
   minX: -3.3,
@@ -211,6 +227,12 @@ export function isPointWalkable(x: number, z: number, radius: number): boolean {
     return false;
   }
   if (hitsObstacle(x, z, OBSERVATION_DESK_OBSTACLE, radius)) {
+    return false;
+  }
+  if (hitsObstacle(x, z, HALLWAY_BENCH_OBSTACLE, radius)) {
+    return false;
+  }
+  if (hitsObstacle(x, z, WATER_COOLER_OBSTACLE, radius)) {
     return false;
   }
 

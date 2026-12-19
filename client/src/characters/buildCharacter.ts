@@ -70,6 +70,59 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     return mat;
   };
 
+  /** Zero-specular matte material for hair so dark/black hair never turns orange under warm lamps. */
+  const makeMatteHairMat = (color: string): THREE.MeshLambertMaterial => {
+    const mat = new THREE.MeshLambertMaterial({
+      color,
+      flatShading: true,
+    });
+    materials.push(mat);
+    return mat;
+  };
+
+  const makeHairBox = (
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    pos: [number, number, number],
+    rot?: [number, number, number]
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(w, h, d)),
+      makeMatteHairMat(color)
+    );
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    if (rot) {
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+    }
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  const makeHairCyl = (
+    rTop: number,
+    rBot: number,
+    h: number,
+    segs: number,
+    color: string,
+    pos: [number, number, number],
+    rot?: [number, number, number]
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(rTop, rBot, h, segs)),
+      makeMatteHairMat(color)
+    );
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    if (rot) {
+      mesh.rotation.set(rot[0], rot[1], rot[2]);
+    }
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
   const makeBox = (
     w: number,
     h: number,
@@ -250,50 +303,54 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [0.09, 0.23, 0.205]));
   head.add(makeBox(0.065, 0.07, 0.055, spec.skinColor, [0, 0.17, 0.215]));
 
-  // ---------------- HAIR ----------------
+  // ---------------- HAIR (matte Lambert material so black hair never turns orange under warm lamps) ----------------
   const hair = new THREE.Group();
   hair.name = 'hair';
 
   switch (spec.hairStyle) {
     case 'inspector-grey-temples': {
-      hair.add(makeBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.36, -0.01]));
-      hair.add(makeBox(0.44, 0.22, 0.12, spec.hairColor, [0, 0.24, -0.17]));
+      hair.add(makeHairBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.36, -0.01]));
+      hair.add(makeHairBox(0.44, 0.22, 0.12, spec.hairColor, [0, 0.24, -0.17]));
       const grey = spec.templeGreyColor ?? '#a3aab5';
       // Signature grey hair blocks at both temples
-      hair.add(makeBox(0.05, 0.13, 0.15, grey, [-0.215, 0.24, 0.02]));
-      hair.add(makeBox(0.05, 0.13, 0.15, grey, [0.215, 0.24, 0.02]));
+      hair.add(makeHairBox(0.05, 0.13, 0.15, grey, [-0.215, 0.24, 0.02]));
+      hair.add(makeHairBox(0.05, 0.13, 0.15, grey, [0.215, 0.24, 0.02]));
       break;
     }
     case 'messy-blocks': {
       // Rohan: uneven messy blocks on top & sides
-      hair.add(makeBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.38, -0.01]));
-      hair.add(makeBox(0.44, 0.24, 0.12, spec.hairColor, [0, 0.26, -0.17]));
-      hair.add(makeBox(0.16, 0.1, 0.18, spec.hairColor, [-0.1, 0.47, 0.08], [0.1, 0, -0.18]));
-      hair.add(makeBox(0.15, 0.11, 0.16, spec.hairColor, [0.09, 0.46, 0.02], [-0.1, 0, 0.2]));
-      hair.add(makeBox(0.14, 0.09, 0.14, spec.hairColor, [0, 0.45, -0.1], [0.14, 0, 0.1]));
-      hair.add(makeBox(0.11, 0.09, 0.08, spec.hairColor, [-0.12, 0.36, 0.2], [0, 0, -0.2]));
-      hair.add(makeBox(0.1, 0.08, 0.08, spec.hairColor, [0.08, 0.36, 0.205], [0, 0, 0.15]));
+      hair.add(makeHairBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.38, -0.01]));
+      hair.add(makeHairBox(0.44, 0.24, 0.12, spec.hairColor, [0, 0.26, -0.17]));
+      hair.add(makeHairBox(0.16, 0.1, 0.18, spec.hairColor, [-0.1, 0.47, 0.08], [0.1, 0, -0.18]));
+      hair.add(makeHairBox(0.15, 0.11, 0.16, spec.hairColor, [0.09, 0.46, 0.02], [-0.1, 0, 0.2]));
+      hair.add(makeHairBox(0.14, 0.09, 0.14, spec.hairColor, [0, 0.45, -0.1], [0.14, 0, 0.1]));
+      hair.add(makeHairBox(0.11, 0.09, 0.08, spec.hairColor, [-0.12, 0.36, 0.2], [0, 0, -0.2]));
+      hair.add(makeHairBox(0.1, 0.08, 0.08, spec.hairColor, [0.08, 0.36, 0.205], [0, 0, 0.15]));
       break;
     }
     case 'long-bob': {
-      hair.add(makeBox(0.45, 0.14, 0.43, spec.hairColor, [0, 0.38, -0.01]));
-      hair.add(makeBox(0.45, 0.38, 0.13, spec.hairColor, [0, 0.2, -0.17]));
-      hair.add(makeBox(0.08, 0.3, 0.22, spec.hairColor, [-0.22, 0.19, -0.02]));
-      hair.add(makeBox(0.08, 0.3, 0.22, spec.hairColor, [0.22, 0.19, -0.02]));
-      hair.add(makeBox(0.36, 0.08, 0.08, spec.hairColor, [0, 0.35, 0.185]));
+      // Amber dupatta: long matte black hair with a thick curtain block hanging down to the shoulders
+      hair.add(makeHairBox(0.45, 0.14, 0.43, spec.hairColor, [0, 0.38, -0.01]));
+      // Long rear hair block extending past the neck down to shoulder level
+      hair.add(makeHairBox(0.45, 0.58, 0.13, spec.hairColor, [0, 0.12, -0.19]));
+      // Side locks framing face down past jaw
+      hair.add(makeHairBox(0.085, 0.38, 0.22, spec.hairColor, [-0.22, 0.16, -0.02]));
+      hair.add(makeHairBox(0.085, 0.38, 0.22, spec.hairColor, [0.22, 0.16, -0.02]));
+      // Top bangs
+      hair.add(makeHairBox(0.38, 0.08, 0.08, spec.hairColor, [0, 0.35, 0.185]));
       break;
     }
     case 'short-crop': {
-      hair.add(makeBox(0.44, 0.12, 0.42, spec.hairColor, [0, 0.39, -0.01]));
-      hair.add(makeBox(0.44, 0.18, 0.1, spec.hairColor, [0, 0.28, -0.175]));
-      hair.add(makeBox(0.28, 0.07, 0.16, spec.hairColor, [0.04, 0.45, 0.08], [0, 0, -0.1]));
+      hair.add(makeHairBox(0.44, 0.12, 0.42, spec.hairColor, [0, 0.39, -0.01]));
+      hair.add(makeHairBox(0.44, 0.18, 0.1, spec.hairColor, [0, 0.28, -0.175]));
+      hair.add(makeHairBox(0.28, 0.07, 0.16, spec.hairColor, [0.04, 0.45, 0.08], [0, 0, -0.1]));
       break;
     }
     case 'high-bun': {
-      hair.add(makeBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.38, -0.01]));
-      hair.add(makeBox(0.44, 0.28, 0.12, spec.hairColor, [0, 0.24, -0.17]));
-      hair.add(makeCyl(0.11, 0.12, 0.14, 7, spec.hairColor, [0, 0.47, -0.12], [0.2, 0, 0]));
-      hair.add(makeBox(0.38, 0.07, 0.06, spec.hairColor, [0, 0.35, 0.19]));
+      hair.add(makeHairBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.38, -0.01]));
+      hair.add(makeHairBox(0.44, 0.28, 0.12, spec.hairColor, [0, 0.24, -0.17]));
+      hair.add(makeHairCyl(0.11, 0.12, 0.14, 7, spec.hairColor, [0, 0.47, -0.12], [0.2, 0, 0]));
+      hair.add(makeHairBox(0.38, 0.07, 0.06, spec.hairColor, [0, 0.35, 0.19]));
       break;
     }
   }

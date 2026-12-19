@@ -18,7 +18,7 @@ import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
 import { PlayerController } from './PlayerController.js';
 import { StationArchitecture } from './StationArchitecture.js';
-import type { StationInteractable } from './stationLayout.js';
+import type { StationInteractable, StationInteractableId } from './stationLayout.js';
 import type { StationMachineState } from './stationStateMachine.js';
 import type { MovementKeysState } from './useStationControls.js';
 
@@ -29,6 +29,7 @@ interface StationSceneProps {
   machineState: StationMachineState;
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
+  nearbyInteractableId: StationInteractableId | null;
   eavesdropPhase: EavesdropPhase;
   eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
   rohanEnterProgress: number;
@@ -50,6 +51,7 @@ export function StationScene({
   machineState,
   keysRef,
   spawnRequest,
+  nearbyInteractableId,
   eavesdropPhase,
   eavesdropSpeaker,
   rohanEnterProgress,
@@ -92,6 +94,7 @@ export function StationScene({
         <StationArchitecture
           eavesdropPhase={eavesdropPhase}
           eavesdropSpeaker={eavesdropSpeaker}
+          nearbyInteractableId={nearbyInteractableId}
           rohanEnterProgress={rohanEnterProgress}
           rohanExitProgress={rohanExitProgress}
           inInterrogationMode={machineState.mode === 'INTERROGATION'}
