@@ -38,7 +38,7 @@ export const WAITING_AREA_BOUNDS: FloorBounds = {
   minX: -4.5,
   maxX: 4.5,
   minZ: 2.0,
-  maxZ: 8.5,
+  maxZ: 9.6,
 };
 
 /** Short Hallway connecting Waiting Area to Interrogation Room. */
@@ -75,7 +75,7 @@ export const STATION_INTERACTABLES: readonly StationInteractable[] = [
   },
   {
     id: 'evidence-door',
-    prompt: '[E] Evidence Room (INVESTIGATORS ONLY)',
+    prompt: '[E] Evidence room (locked)',
     x: -1.05,
     z: -1.0,
   },

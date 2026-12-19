@@ -183,14 +183,19 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
-  padding: 0.72rem 1.35rem;
-  background: rgba(26, 30, 39, 0.94);
-  border: 1px solid rgba(242, 179, 61, 0.7);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.62rem 1.25rem;
+  background: rgba(18, 22, 30, 0.94);
+  border: 1px solid rgba(242, 179, 61, 0.72);
   border-radius: 4px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 20px rgba(242, 179, 61, 0.25);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 18px rgba(242, 179, 61, 0.22);
   font-family: 'Special Elite', monospace;
-  font-size: 0.95rem;
-  letter-spacing: 0.08em;
+  font-size: 0.92rem;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-align: center;
+  white-space: nowrap;
   color: #f2efe6;
   pointer-events: none;
 }

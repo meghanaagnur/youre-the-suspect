@@ -141,21 +141,22 @@ export function PlayerController({
     group.position.set(posRef.current.x, 0.85, posRef.current.z);
     group.rotation.y = facingRef.current;
 
-    // Smooth third-person follow camera positioned behind (+Z) and above the player,
-    // strictly clamped inside the Waiting Area / Hallway walls so it never clips outside.
-    const rawCamX = posRef.current.x;
+    // Over-the-shoulder third-person follow camera positioned behind (+Z), higher,
+    // and slightly right (+X) so the player capsule sits lower-left of center with
+    // the path ahead clearly visible — strictly clamped inside room walls.
+    const rawCamX = posRef.current.x + CONFIG.STATION.CAMERA_SHOULDER_OFFSET_X;
     const rawCamZ = posRef.current.z + CONFIG.STATION.CAMERA_DISTANCE;
-    const clampedCamZ = Math.min(rawCamZ, 8.05);
-    const inHallwayView = posRef.current.z < 1.6;
+    const clampedCamZ = Math.min(rawCamZ, 9.1);
+    const inHallwayView = posRef.current.z < 1.5;
     const clampedCamX = inHallwayView
-      ? Math.max(-1.05, Math.min(1.05, rawCamX))
-      : Math.max(-3.95, Math.min(3.95, rawCamX));
+      ? Math.max(-1.12, Math.min(1.12, rawCamX))
+      : Math.max(-4.0, Math.min(4.0, rawCamX));
 
     _desiredCamPos.set(clampedCamX, CONFIG.STATION.CAMERA_HEIGHT, clampedCamZ);
     _lookTarget.set(
-      posRef.current.x,
+      posRef.current.x + CONFIG.STATION.CAMERA_LOOK_OFFSET_X,
       CONFIG.STATION.CAMERA_LOOK_AHEAD_Y,
-      posRef.current.z - 0.85
+      posRef.current.z - CONFIG.STATION.CAMERA_LOOK_AHEAD_Z
     );
 
     if (!initializedCamRef.current) {
@@ -190,7 +191,7 @@ export function PlayerController({
       {/* Simple capsule suspect character */}
       <mesh castShadow>
         <capsuleGeometry args={[0.3, 0.9, 8, 16]} />
-        <meshStandardMaterial color="#cfd4de" roughness={0.65} metalness={0.1} />
+        <meshStandardMaterial color="#8fa1bd" roughness={0.6} metalness={0.12} />
       </mesh>
       {/* Amber front marker so facing direction is unmistakable */}
       <mesh position={[0, 0.42, 0.28]}>

@@ -50,15 +50,21 @@ export function StationScene({
           near: 0.1,
           far: 60,
           position: [
-            CONFIG.STATION.SPAWN_POSITION.x,
+            CONFIG.STATION.SPAWN_POSITION.x + CONFIG.STATION.CAMERA_SHOULDER_OFFSET_X,
             CONFIG.STATION.CAMERA_HEIGHT,
-            CONFIG.STATION.SPAWN_POSITION.z + CONFIG.STATION.CAMERA_DISTANCE,
+            Math.min(CONFIG.STATION.SPAWN_POSITION.z + CONFIG.STATION.CAMERA_DISTANCE, 9.1),
           ],
         }}
       >
-        <color attach="background" args={[CONFIG.STATION.FLOOR_COLOR]} />
-        <fog attach="fog" args={[CONFIG.STATION.FLOOR_COLOR, 9, 25]} />
-        <ambientLight intensity={0.44} color="#b7c2d9" />
+        <color attach="background" args={[CONFIG.STATION.FOG_COLOR]} />
+        <fog
+          attach="fog"
+          args={[CONFIG.STATION.FOG_COLOR, CONFIG.STATION.FOG_NEAR, CONFIG.STATION.FOG_FAR]}
+        />
+        {/* Cool blue-grey noir fill keeps #1A1E27 walls and #12141A floor clearly readable instead of black */}
+        <hemisphereLight args={['#9bb3db', '#2c374c', 1.85]} />
+        <ambientLight intensity={0.82} color="#8ba2c9" />
+        <directionalLight position={[2.5, 9, 6]} intensity={0.68} color="#a9c0e6" />
 
         <StationArchitecture />
         <PlayerController

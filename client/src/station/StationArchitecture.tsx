@@ -12,11 +12,12 @@
  */
 
 import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
 import { logCall } from '../utils/logger.js';
 import { createSignTexture, createTownMapTexture } from './stationTextures.js';
 
-const WALL_HEIGHT = 3.4;
+const WALL_HEIGHT = 4.4;
 const WALL_THICKNESS = 0.2;
 
 /**
@@ -43,47 +44,137 @@ function WallBox({
 }
 
 /**
- * Simple hanging overhead amber lamp fixture + one point light per room.
+ * Simple hanging overhead amber lamp fixture emitting a focused downward light pool
+ * directly under the fixture so surrounding walls remain cool dark blue-grey.
  *
- * @param props - World X/Z center of the room and light intensity/distance.
- * @returns Lamp fixture mesh and warm `#F2B33D` point light.
+ * @param props - World X/Z center of the room and spotlight intensity/angle/distance.
+ * @returns Lamp fixture mesh and focused downward `#F2B33D` spotlight.
  */
 function OverheadLamp({
   x,
   z,
-  intensity = 18,
-  distance = 13,
+  intensity = 34,
+  distance = 9.5,
+  angle = 0.56,
 }: {
   x: number;
   z: number;
   intensity?: number;
   distance?: number;
+  angle?: number;
 }) {
+  const target = useMemo(() => {
+    const obj = new THREE.Object3D();
+    obj.position.set(0, -WALL_HEIGHT, 0);
+    return obj;
+  }, []);
+
   return (
     <group position={[x, WALL_HEIGHT - 0.1, z]}>
       {/* Cord */}
-      <mesh position={[0, -0.14, 0]}>
-        <cylinderGeometry args={[0.02, 0.02, 0.28, 8]} />
-        <meshStandardMaterial color="#2a2f3a" />
+      <mesh position={[0, -0.35, 0]}>
+        <cylinderGeometry args={[0.02, 0.02, 0.7, 8]} />
+        <meshStandardMaterial color="#2a3140" />
       </mesh>
       {/* Shade */}
-      <mesh position={[0, -0.32, 0]}>
-        <cylinderGeometry args={[0.16, 0.4, 0.14, 16]} />
-        <meshStandardMaterial color="#151921" roughness={0.6} metalness={0.35} />
+      <mesh position={[0, -0.74, 0]}>
+        <cylinderGeometry args={[0.16, 0.42, 0.16, 16]} />
+        <meshStandardMaterial color="#151923" roughness={0.6} metalness={0.38} />
       </mesh>
       {/* Glowing amber bulb */}
-      <mesh position={[0, -0.4, 0]}>
+      <mesh position={[0, -0.83, 0]}>
         <sphereGeometry args={[0.09, 12, 12]} />
         <meshBasicMaterial color={CONFIG.STATION.LIGHT_COLOR} />
       </mesh>
-      <pointLight
-        position={[0, -0.6, 0]}
+      <primitive object={target} />
+      <spotLight
+        position={[0, -0.86, 0]}
+        target={target}
         color={CONFIG.STATION.LIGHT_COLOR}
         intensity={intensity}
         distance={distance}
-        decay={1.5}
+        angle={angle}
+        penumbra={0.65}
+        decay={1.2}
         castShadow
       />
+      {/* Subtle bright pool disc on the floor directly beneath the lamp */}
+      <mesh position={[0, -WALL_HEIGHT + 0.115, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[1.55, 28]} />
+        <meshBasicMaterial
+          color={CONFIG.STATION.LIGHT_COLOR}
+          transparent
+          opacity={0.14}
+          depthWrite={false}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Slightly lit 3-piece door frame (left jamb, right jamb, top lintel) with subtle
+ * emissive inner trim so doors read sharply against the dark `#1A1E27` walls.
+ *
+ * @param props - Door width, height, and subtle accent trim color.
+ * @returns Door frame Three.js group.
+ */
+function LitDoorFrame({
+  width,
+  height,
+  accentColor,
+  emissiveIntensity = 0.36,
+}: {
+  width: number;
+  height: number;
+  accentColor: string;
+  emissiveIntensity?: number;
+}) {
+  const frameThick = 0.08;
+  const frameDepth = 0.13;
+  const trimThick = 0.025;
+  return (
+    <group position={[0, 0, 0.02]}>
+      {/* Left jamb */}
+      <mesh position={[-(width / 2 + frameThick / 2), height / 2, 0]}>
+        <boxGeometry args={[frameThick, height + frameThick, frameDepth]} />
+        <meshStandardMaterial color="#2b3344" roughness={0.5} metalness={0.45} />
+      </mesh>
+      {/* Right jamb */}
+      <mesh position={[width / 2 + frameThick / 2, height / 2, 0]}>
+        <boxGeometry args={[frameThick, height + frameThick, frameDepth]} />
+        <meshStandardMaterial color="#2b3344" roughness={0.5} metalness={0.45} />
+      </mesh>
+      {/* Top lintel */}
+      <mesh position={[0, height + frameThick / 2, 0]}>
+        <boxGeometry args={[width + frameThick * 2, frameThick, frameDepth]} />
+        <meshStandardMaterial color="#2b3344" roughness={0.5} metalness={0.45} />
+      </mesh>
+      {/* Subtle lit inner perimeter trim */}
+      <mesh position={[-(width / 2 + 0.005), height / 2, 0.068]}>
+        <boxGeometry args={[trimThick, height, 0.015]} />
+        <meshStandardMaterial
+          color={accentColor}
+          emissive={accentColor}
+          emissiveIntensity={emissiveIntensity}
+        />
+      </mesh>
+      <mesh position={[width / 2 + 0.005, height / 2, 0.068]}>
+        <boxGeometry args={[trimThick, height, 0.015]} />
+        <meshStandardMaterial
+          color={accentColor}
+          emissive={accentColor}
+          emissiveIntensity={emissiveIntensity}
+        />
+      </mesh>
+      <mesh position={[0, height + 0.005, 0.068]}>
+        <boxGeometry args={[width + 0.03, trimThick, 0.015]} />
+        <meshStandardMaterial
+          color={accentColor}
+          emissive={accentColor}
+          emissiveIntensity={emissiveIntensity}
+        />
+      </mesh>
     </group>
   );
 }
@@ -117,47 +208,47 @@ export function StationArchitecture() {
   return (
     <group>
       {/* Continuous dark floor slab */}
-      <mesh position={[0, 0, -0.75]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[12, 21]} />
-        <meshStandardMaterial color={CONFIG.STATION.FLOOR_COLOR} roughness={0.86} metalness={0.08} />
+      <mesh position={[0, 0, -0.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[12, 22]} />
+        <meshStandardMaterial color={CONFIG.STATION.FLOOR_COLOR} roughness={0.84} metalness={0.12} />
       </mesh>
 
       {/* Ceiling slab */}
-      <mesh position={[0, WALL_HEIGHT, -0.75]} rotation={[Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[12, 21]} />
-        <meshStandardMaterial color="#0d1016" roughness={0.95} />
+      <mesh position={[0, WALL_HEIGHT, -0.2]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[12, 22]} />
+        <meshStandardMaterial color="#0b0e14" roughness={0.95} />
       </mesh>
 
-      {/* ================= WAITING AREA (X: -4.5..4.5, Z: 2.0..8.5) ================= */}
-      <OverheadLamp x={0} z={5.4} intensity={24} distance={14} />
+      {/* ================= WAITING AREA (X: -4.5..4.5, Z: 2.0..9.6) ================= */}
+      <OverheadLamp x={0} z={4.9} intensity={75} distance={11.5} angle={0.68} />
 
       {/* South wall */}
-      <WallBox position={[0, WALL_HEIGHT / 2, 8.6]} args={[9.4, WALL_HEIGHT, WALL_THICKNESS]} />
+      <WallBox position={[0, WALL_HEIGHT / 2, 9.7]} args={[9.4, WALL_HEIGHT, WALL_THICKNESS]} />
       {/* West wall */}
-      <WallBox position={[-4.6, WALL_HEIGHT / 2, 5.25]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.7]} />
+      <WallBox position={[-4.6, WALL_HEIGHT / 2, 5.85]} args={[WALL_THICKNESS, WALL_HEIGHT, 7.9]} />
       {/* East wall */}
-      <WallBox position={[4.6, WALL_HEIGHT / 2, 5.25]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.7]} />
+      <WallBox position={[4.6, WALL_HEIGHT / 2, 5.85]} args={[WALL_THICKNESS, WALL_HEIGHT, 7.9]} />
       {/* North split walls flanking hallway doorway (X: -1.6..1.6 open) */}
       <WallBox position={[-3.1, WALL_HEIGHT / 2, 2.0]} args={[3.0, WALL_HEIGHT, WALL_THICKNESS]} />
       <WallBox position={[3.1, WALL_HEIGHT / 2, 2.0]} args={[3.0, WALL_HEIGHT, WALL_THICKNESS]} />
 
-      {/* Waiting Area Bench at (-2.3, 6.2) */}
+      {/* Waiting Area Bench at (-2.3, 6.2) — cool dark slate */}
       <group position={[-2.3, 0, 6.2]}>
         {/* Seat */}
         <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.12, 0.68]} />
-          <meshStandardMaterial color="#3c2b1e" roughness={0.85} />
+          <meshStandardMaterial color="#232833" roughness={0.78} metalness={0.14} />
         </mesh>
         {/* Backrest */}
         <mesh position={[0, 0.88, 0.28]} castShadow receiveShadow>
           <boxGeometry args={[2.0, 0.62, 0.1]} />
-          <meshStandardMaterial color="#312217" roughness={0.85} />
+          <meshStandardMaterial color="#1c202a" roughness={0.8} metalness={0.14} />
         </mesh>
         {/* Legs */}
         {[-0.82, 0.82].map((lx) => (
           <mesh key={lx} position={[lx, 0.22, 0]} castShadow>
             <boxGeometry args={[0.1, 0.44, 0.56]} />
-            <meshStandardMaterial color="#1f232c" roughness={0.7} metalness={0.3} />
+            <meshStandardMaterial color="#161b24" roughness={0.68} metalness={0.35} />
           </mesh>
         ))}
       </group>
@@ -175,18 +266,19 @@ export function StationArchitecture() {
       </group>
 
       {/* ================= SHORT HALLWAY (X: -1.6..1.6, Z: -4.0..2.0) ================= */}
-      <OverheadLamp x={0} z={-0.3} intensity={18} distance={11} />
+      <OverheadLamp x={0} z={-0.3} intensity={65} distance={10.5} angle={0.68} />
 
       {/* Hallway West Wall */}
       <WallBox position={[-1.7, WALL_HEIGHT / 2, -1.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.2]} />
       {/* Hallway East Wall */}
       <WallBox position={[1.7, WALL_HEIGHT / 2, -1.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.2]} />
 
-      {/* Evidence Room Locked Door (West wall) + Sign */}
+      {/* Evidence Room Locked Door (West wall) + Slightly Lit Frame + Sign */}
       <group position={[-1.56, 0, -1.0]} rotation={[0, Math.PI / 2, 0]}>
+        <LitDoorFrame width={1.15} height={2.24} accentColor="#E5484D" emissiveIntensity={0.38} />
         <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.15, 2.24, 0.09]} />
-          <meshStandardMaterial color="#272c38" roughness={0.7} metalness={0.25} />
+          <meshStandardMaterial color="#232936" roughness={0.68} metalness={0.28} />
         </mesh>
         {/* Handle */}
         <mesh position={[0.38, 1.05, 0.07]}>
@@ -194,7 +286,7 @@ export function StationArchitecture() {
           <meshStandardMaterial color="#E5484D" metalness={0.6} roughness={0.35} />
         </mesh>
         {/* Sign: INVESTIGATORS ONLY */}
-        <mesh position={[0, 2.6, 0.02]}>
+        <mesh position={[0, 2.66, 0.03]}>
           <planeGeometry args={[1.38, 0.44]} />
           <meshBasicMaterial map={evidenceSignTexture} />
         </mesh>
@@ -203,13 +295,14 @@ export function StationArchitecture() {
       {/* Interrogation Room Dividing Wall (Z = -4.0) with door */}
       <WallBox position={[-2.85, WALL_HEIGHT / 2, -4.0]} args={[2.5, WALL_HEIGHT, WALL_THICKNESS]} />
       <WallBox position={[2.85, WALL_HEIGHT / 2, -4.0]} args={[2.5, WALL_HEIGHT, WALL_THICKNESS]} />
-      <WallBox position={[0, WALL_HEIGHT / 2, -4.0]} args={[3.4, WALL_HEIGHT, WALL_THICKNESS]} color="#161a22" />
+      <WallBox position={[0, WALL_HEIGHT / 2, -4.0]} args={[3.4, WALL_HEIGHT, WALL_THICKNESS]} color="#212836" />
 
-      {/* Interrogation Room Door on North End of Hallway */}
+      {/* Interrogation Room Door on North End of Hallway + Slightly Lit Amber Frame */}
       <group position={[0, 0, -3.88]}>
+        <LitDoorFrame width={1.25} height={2.24} accentColor="#F2B33D" emissiveIntensity={0.42} />
         <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.25, 2.24, 0.08]} />
-          <meshStandardMaterial color="#2d3340" roughness={0.68} metalness={0.28} />
+          <meshStandardMaterial color="#262d3b" roughness={0.66} metalness={0.3} />
         </mesh>
         {/* Door handle */}
         <mesh position={[0.42, 1.05, 0.07]}>
@@ -219,17 +312,17 @@ export function StationArchitecture() {
         {/* Wired glass window slit */}
         <mesh position={[0, 1.62, 0.05]}>
           <planeGeometry args={[0.62, 0.28]} />
-          <meshBasicMaterial color="#F2B33D" opacity={0.22} transparent />
+          <meshBasicMaterial color="#F2B33D" opacity={0.28} transparent />
         </mesh>
         {/* Door Sign */}
-        <mesh position={[0, 2.6, 0.04]}>
+        <mesh position={[0, 2.66, 0.05]}>
           <planeGeometry args={[1.56, 0.48]} />
           <meshBasicMaterial map={interrogationSignTexture} />
         </mesh>
       </group>
 
       {/* ================= INTERROGATION ROOM (X: -4..4, Z: -10..-4) ================= */}
-      <OverheadLamp x={0} z={-7.0} intensity={26} distance={14} />
+      <OverheadLamp x={0} z={-7.0} intensity={82} distance={11.5} angle={0.7} />
 
       {/* Back North wall */}
       <WallBox position={[0, WALL_HEIGHT / 2, -10.1]} args={[8.4, WALL_HEIGHT, WALL_THICKNESS]} />

@@ -184,11 +184,17 @@ export const CONFIG = {
     /** Player capsule horizontal collision radius in meters. */
     PLAYER_RADIUS: 0.38,
     /** Third-person follow camera distance behind the player in meters. */
-    CAMERA_DISTANCE: 3.1,
+    CAMERA_DISTANCE: 4.4,
     /** Third-person follow camera elevation above floor in meters. */
-    CAMERA_HEIGHT: 2.75,
-    /** Vertical look-at height target on the player capsule. */
-    CAMERA_LOOK_AHEAD_Y: 1.05,
+    CAMERA_HEIGHT: 3.5,
+    /** Slight over-the-shoulder X offset so the player sits lower-left of center. */
+    CAMERA_SHOULDER_OFFSET_X: 0.85,
+    /** Horizontal look-ahead offset so the hallway path ahead is clearly framed. */
+    CAMERA_LOOK_OFFSET_X: 0.55,
+    /** Vertical look-at height target ahead of the player capsule. */
+    CAMERA_LOOK_AHEAD_Y: 1.15,
+    /** Forward (-Z) look-at distance ahead of the player capsule. */
+    CAMERA_LOOK_AHEAD_Z: 2.6,
     /** Exponential smoothing factor for the third-person camera follow. */
     CAMERA_SMOOTHNESS: 7.5,
     /** Maximum distance from an interactive object center to display `[E]` prompt. */
@@ -198,7 +204,7 @@ export const CONFIG = {
     /** Visibility duration for the locked evidence door toast (ms). */
     LOCKED_TOAST_MS: 2400,
     /** Initial spawn point in the waiting area next to the bench. */
-    SPAWN_POSITION: { x: 0, z: 5.4 },
+    SPAWN_POSITION: { x: 0, z: 4.8 },
     /** Hallway position where the player stands after leaving the interrogation room. */
     HALLWAY_RETURN_POSITION: { x: 0, z: -2.0 },
     /** Seated capsule coordinates inside the interrogation room. */
@@ -209,6 +215,10 @@ export const CONFIG = {
     CCTV_CAMERA_TARGET: { x: -0.1, y: 0.95, z: -7.15 },
     /** Camera label displayed on the CCTV overlay. */
     CCTV_LABEL: 'CAM 02',
+    /** Subtle dark blue-grey fog color and distance range for depth. */
+    FOG_COLOR: '#111622',
+    FOG_NEAR: 8.5,
+    FOG_FAR: 22,
     /** Noir station palette colors. */
     WALL_COLOR: '#1A1E27',
     FLOOR_COLOR: '#12141A',

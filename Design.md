@@ -2,7 +2,7 @@
 
 > Noir voice interrogation web game where an AI police inspector (Inspector Deshmukh, Pune Police) questions two suspects sharing one laptop.
 
-**Status:** Checkpoint 1 complete & acceptance-tested — walkable 3D police station (`react-three-fiber` + `drei`) wraps the unmodified black-box interrogation experience. Both `gemini-4-live` and `gemini-4-neon` verified live.
+**Status:** Checkpoint 1 + station polish complete — cool dark blue-grey noir 3D station with over-the-shoulder camera, focused amber light pools, lit door frames, fog, and single-line centered prompts wrapping the untouched black-box interrogation game.
 
 ## 1. Architecture Overview
 
@@ -87,3 +87,4 @@ Added `WALK_SPEED`, `PLAYER_RADIUS`, `CAMERA_DISTANCE`, `CAMERA_HEIGHT`, `CAMERA
   - Verified live `POST /api/live/token` (`gemini-4-live`) minted valid `v1beta` ephemeral tokens with zero key/token leakage in logs.
   - Verified live browser interrogation at `http://localhost:5173`: green `CONNECTED` badge, live `INSPECTOR:` Marathi-flavored opening transcript streaming into the notebook, `set_current_suspect("Meghana")` amber glow highlight, and active hesitation countdown (`Meghana, answer within 4s...`).
 - **Checkpoint 1 (`checkpoint 1: walkable station`):** Built walkable 3D police station under `client/src/station/` with React 18–compatible `three`, `@react-three/fiber@^8.17.10`, and `@react-three/drei@^9.117.3`. Verified baseline commit `36f986d` (`working 2D interrogation`), zero modifications to existing interrogation/server code, clean builds, and full browser acceptance test: Waiting Area camera (fixed wall clipping), `"TOWN MAP"` (`E`/`Esc`), locked Evidence Room (`"Locked: investigators only"`), Interrogation Room fade + fixed `CAM 02` CCTV overlay + live Inspector Deshmukh + hold `Space` Push-to-Talk + `"Leave room"` back to hallway.
+- **Station Polish (`station polish`):** Updated only `shared/config.ts` (`CONFIG.STATION`) and `client/src/station/*` (zero interrogation edits): single-line centered snug `.station-prompt-pill` with shortened `[E] Evidence room (locked)`, pulled-back higher over-the-shoulder camera (`CAMERA_DISTANCE: 4.4`, `CAMERA_HEIGHT: 3.5`, `CAMERA_SHOULDER_OFFSET_X: 0.85`, `CAMERA_LOOK_OFFSET_X: 0.55`, `CAMERA_LOOK_AHEAD_Z: 2.6`), raised ceiling (`4.4m`) and South wall (`Z = 9.7`), cool blue-grey hemisphere/ambient/directional fill + subtle fog (`#111622`, `8.5–22`), focused downward amber `<spotLight>` pools under each lamp, cool slate bench/capsule tones, and slightly lit 3-piece frames on both doors (red trim on Evidence Room, amber trim on Interrogation 02). Verified in browser at `1280×800`.
