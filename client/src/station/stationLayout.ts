@@ -18,6 +18,9 @@ import { logCall } from '../utils/logger.js';
 export type StationInteractableId =
   | 'town-map'
   | 'evidence-door'
+  | 'observation-door'
+  | 'observation-exit'
+  | 'observation-glass'
   | 'interrogation-01-door'
   | 'interrogation-door';
 
@@ -61,6 +64,22 @@ export const INTERROGATION_ROOM_BOUNDS: FloorBounds = {
   maxZ: -4.0,
 };
 
+/** Small dark Observation Room off the west hallway overlooking Room 01. */
+export const OBSERVATION_ROOM_BOUNDS: FloorBounds = {
+  minX: -5.7,
+  maxX: -2.9,
+  minZ: -7.3,
+  maxZ: -3.5,
+};
+
+/** Solid desk obstacle inside the Observation Room. */
+export const OBSERVATION_DESK_OBSTACLE: FloorBounds = {
+  minX: -5.55,
+  maxX: -4.45,
+  minZ: -6.55,
+  maxZ: -5.25,
+};
+
 /** Solid bench obstacle inside the Waiting Area. */
 export const BENCH_OBSTACLE: FloorBounds = {
   minX: -3.3,
@@ -82,6 +101,24 @@ export const STATION_INTERACTABLES: readonly StationInteractable[] = [
     prompt: '[E] Evidence room (locked)',
     x: -2.05,
     z: -0.5,
+  },
+  {
+    id: 'observation-door',
+    prompt: '[E] Enter observation room',
+    x: -2.05,
+    z: -2.25,
+  },
+  {
+    id: 'observation-exit',
+    prompt: '[E] Return to hallway',
+    x: -3.55,
+    z: -3.95,
+  },
+  {
+    id: 'observation-glass',
+    prompt: '[E] Watch through glass',
+    x: -3.35,
+    z: -5.65,
   },
   {
     id: 'interrogation-01-door',
@@ -153,13 +190,33 @@ function hitsObstacle(x: number, z: number, obstacle: FloorBounds, padding: numb
  * @param radius - Player capsule collision radius.
  * @returns True if the position is walkable.
  */
+/**
+ * Checks whether `(x, z)` lies inside the small Observation Room bounds.
+ *
+ * @param x - World X position.
+ * @param z - World Z position.
+ * @returns True if inside the Observation Room.
+ */
+export function isInsideObservationRoom(x: number, z: number): boolean {
+  return (
+    x >= OBSERVATION_ROOM_BOUNDS.minX &&
+    x <= OBSERVATION_ROOM_BOUNDS.maxX &&
+    z >= OBSERVATION_ROOM_BOUNDS.minZ &&
+    z <= OBSERVATION_ROOM_BOUNDS.maxZ
+  );
+}
+
 export function isPointWalkable(x: number, z: number, radius: number): boolean {
   if (hitsObstacle(x, z, BENCH_OBSTACLE, radius)) {
+    return false;
+  }
+  if (hitsObstacle(x, z, OBSERVATION_DESK_OBSTACLE, radius)) {
     return false;
   }
 
   const inWaiting = isInsideBounds(x, z, WAITING_AREA_BOUNDS, radius);
   const inHallway = isInsideBounds(x, z, HALLWAY_BOUNDS, radius);
+  const inObservation = isInsideBounds(x, z, OBSERVATION_ROOM_BOUNDS, radius);
   // Allow smooth crossing right across the open doorway strip at Z = 2.0.
   const inDoorway =
     x >= HALLWAY_BOUNDS.minX + radius &&
@@ -167,7 +224,7 @@ export function isPointWalkable(x: number, z: number, radius: number): boolean {
     z >= HALLWAY_BOUNDS.maxZ - radius - 0.1 &&
     z <= WAITING_AREA_BOUNDS.minZ + radius + 0.1;
 
-  return inWaiting || inHallway || inDoorway;
+  return inWaiting || inHallway || inDoorway || inObservation;
 }
 
 /**

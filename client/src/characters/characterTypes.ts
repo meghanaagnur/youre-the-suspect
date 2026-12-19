@@ -108,4 +108,8 @@ export interface CharacterAnimationState {
   seated?: boolean;
   /** If true, snaps rig transforms immediately without smoothing (initial mount / seat transition). */
   snap?: boolean;
+  /** Optional Checkpoint 5B hint: leans torso forward while speaking/questioning. */
+  leanIn?: boolean;
+  /** Optional Checkpoint 5B hint: periodically glances toward the one-way mirror (`-X`). */
+  glanceAtMirror?: boolean;
 }

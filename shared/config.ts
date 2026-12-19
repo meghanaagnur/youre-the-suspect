@@ -218,9 +218,9 @@ export const CONFIG = {
     /** Exact top Y surface of Inspector Deshmukh's chair (center 0.44 + thickness/2 0.04). */
     INSPECTOR_CHAIR_SEAT_TOP_Y: 0.48,
     /** Fixed upper-corner CCTV camera coordinates inside the interrogation room. */
-    CCTV_CAMERA_POSITION: { x: 2.25, y: 2.15, z: -4.95 },
-    /** Fixed CCTV camera look-at target centering the interrogation table & seated suspects. */
-    CCTV_CAMERA_TARGET: { x: -0.1, y: 1.0, z: -7.25 },
+    CCTV_CAMERA_POSITION: { x: 2.15, y: 1.92, z: -4.85 },
+    /** Fixed CCTV camera look-at target centering the table, Inspector, and one-way mirror. */
+    CCTV_CAMERA_TARGET: { x: -0.2, y: 1.24, z: -7.25 },
     /** Camera label displayed on the CCTV overlay. */
     CCTV_LABEL: 'CAM 02',
     /** Subtle dark blue-grey fog color and distance range for depth. */
@@ -331,5 +331,34 @@ export const CONFIG = {
     ARREST_WAIT_TIMEOUT_MS: 20000,
     /** localStorage key storing explicit mugshot camera consent (`"yes"` | `"no"`). */
     CONSENT_STORAGE_KEY: 'yts_mugshot_consent',
+  },
+
+  /**
+   * Checkpoint 5B one-way observation mirror and dark Observation Room settings.
+   */
+  MIRROR: {
+    /** Width of the one-way observation window in meters. */
+    PANE_WIDTH: 2.5,
+    /** Height of the one-way observation window in meters. */
+    PANE_HEIGHT: 1.2,
+    /** Vertical center height of the pane (standing eye height, meters). */
+    PANE_CENTER_Y: 1.65,
+    /** Period (seconds) of the dim officer silhouette appearing behind Room 02's mirror. */
+    SILHOUETTE_CYCLE_SECONDS: 16,
+    /** Duration (seconds) the dim silhouette lingers visibly each cycle. */
+    SILHOUETTE_VISIBLE_SECONDS: 8.5,
+    /** Lightweight reflection texture dimensions for Three.js Reflector. */
+    REFLECTOR_TEXTURE_WIDTH: 256,
+    REFLECTOR_TEXTURE_HEIGHT: 128,
+    /** Spawn coordinates inside the Observation Room when entering from the hallway. */
+    OBSERVATION_SPAWN: { x: -4.15, z: -4.35 },
+    /** Hallway return coordinates when exiting the Observation Room. */
+    OBSERVATION_HALLWAY_RETURN: { x: -1.85, z: -2.25 },
+    /** Player standing spot right in front of the Observation Room glass. */
+    OBSERVATION_GLASS_STAND: { x: -3.38, z: -5.65 },
+    /** Fixed over-the-shoulder camera viewing Room 01 through the observation glass. */
+    OBSERVATION_CAMERA_POSITION: { x: -4.35, y: 1.66, z: -6.12 },
+    /** Target point inside Room 01 centering Inspector Deshmukh and Rohan. */
+    OBSERVATION_CAMERA_TARGET: { x: -1.25, y: 1.15, z: -5.65 },
   },
 } as const;

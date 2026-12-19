@@ -174,6 +174,45 @@ export function StationExperience({
     }, CONFIG.STATION.TRANSITION_FADE_MS);
   }, [gameDispatch, mugshot.discard]);
 
+  const handleEnterObservation = useCallback(() => {
+    logCall('StationExperience.handleEnterObservation', {});
+    machineDispatch({ type: 'START_ENTER_OBSERVATION' });
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+    }
+    transitionTimerRef.current = window.setTimeout(() => {
+      spawnCounterRef.current += 1;
+      setSpawnRequest({
+        id: spawnCounterRef.current,
+        x: CONFIG.MIRROR.OBSERVATION_SPAWN.x,
+        z: CONFIG.MIRROR.OBSERVATION_SPAWN.z,
+      });
+      machineDispatch({ type: 'COMPLETE_ENTER_OBSERVATION' });
+    }, CONFIG.STATION.TRANSITION_FADE_MS);
+  }, []);
+
+  const handleLeaveObservation = useCallback(() => {
+    logCall('StationExperience.handleLeaveObservation', {});
+    machineDispatch({ type: 'START_LEAVE_OBSERVATION' });
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+    }
+    transitionTimerRef.current = window.setTimeout(() => {
+      spawnCounterRef.current += 1;
+      setSpawnRequest({
+        id: spawnCounterRef.current,
+        x: CONFIG.MIRROR.OBSERVATION_HALLWAY_RETURN.x,
+        z: CONFIG.MIRROR.OBSERVATION_HALLWAY_RETURN.z,
+      });
+      machineDispatch({ type: 'COMPLETE_LEAVE_OBSERVATION' });
+    }, CONFIG.STATION.TRANSITION_FADE_MS);
+  }, []);
+
+  const handleExitGlassView = useCallback(() => {
+    logCall('StationExperience.handleExitGlassView', {});
+    machineDispatch({ type: 'EXIT_GLASS_VIEW' });
+  }, []);
+
   const handleInteract = useCallback(() => {
     const target = nearbyRef.current;
     const ev = eavesdropRef.current;
@@ -193,6 +232,21 @@ export function StationExperience({
       return;
     }
 
+    if (target.id === 'observation-door') {
+      handleEnterObservation();
+      return;
+    }
+
+    if (target.id === 'observation-exit') {
+      handleLeaveObservation();
+      return;
+    }
+
+    if (target.id === 'observation-glass') {
+      machineDispatch({ type: 'ENTER_GLASS_VIEW' });
+      return;
+    }
+
     if (target.id === 'interrogation-01-door') {
       if (ev.phase === 'running' && !ev.knockUsed) {
         ev.triggerKnock();
@@ -207,7 +261,7 @@ export function StationExperience({
       }
       handleEnterInterrogation();
     }
-  }, [handleEnterInterrogation, showLockedToast]);
+  }, [handleEnterInterrogation, handleEnterObservation, handleLeaveObservation, showLockedToast]);
 
   const handleRestart = useCallback(() => {
     logCall('StationExperience.handleRestart', {});
@@ -224,6 +278,7 @@ export function StationExperience({
     onToggleMap: handleToggleMap,
     onAlibiChoice: alibiPrep.selectChoice,
     onFinishAlibiPrep: alibiPrep.finishPrep,
+    onExitGlassView: handleExitGlassView,
     onRestartFromBriefing: handleRestart,
   });
 
@@ -273,10 +328,15 @@ export function StationExperience({
         hidden={machineState.isMapOpen || machineState.mode !== 'EXPLORING'}
       />
 
+      {/* Audio stays muted inside Observation Room — eavesdropping at Door 01 is the only way to hear lines */}
       <EavesdropSubtitles
         line={eavesdrop.currentLine}
         distanceToDoor01={door01Distance}
-        visible={machineState.mode === 'EXPLORING' && !machineState.isMapOpen}
+        visible={
+          machineState.mode === 'EXPLORING' &&
+          !machineState.isMapOpen &&
+          !machineState.isInObservationRoom
+        }
       />
 
       {machineState.mode === 'INTERROGATION' && (

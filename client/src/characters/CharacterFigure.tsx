@@ -34,6 +34,8 @@ interface CharacterFigureProps {
   audioLevel?: number;
   fidget?: boolean;
   seated?: boolean;
+  leanIn?: boolean;
+  glanceAtMirror?: boolean;
   /** Optional turntable rotation speed in rad/s (used on Title screen previews). */
   autoRotateSpeed?: number;
   /** Optional mutable Live API audio ref to drive `talk` gestures at 60fps. */
@@ -56,6 +58,8 @@ export function CharacterFigure({
   audioLevel = 0,
   fidget = false,
   seated = false,
+  leanIn = false,
+  glanceAtMirror = false,
   autoRotateSpeed = 0,
   audioRef,
 }: CharacterFigureProps) {
@@ -92,6 +96,8 @@ export function CharacterFigure({
         fidget,
         seated: effectiveSeated,
         snap: shouldSnap,
+        leanIn,
+        glanceAtMirror,
       },
       state.clock.elapsedTime,
       dt

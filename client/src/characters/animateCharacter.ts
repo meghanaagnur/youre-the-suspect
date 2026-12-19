@@ -154,8 +154,21 @@ export function updateCharacterAnimation(
       armLRotZ = 0.14 + Math.sin(elapsedTime * 4.8) * 0.12 * amp;
       armRRotZ = -0.16 - Math.cos(elapsedTime * 5.1) * 0.12 * amp;
 
+      if (state.leanIn) {
+        torsoRotX = 0.11;
+      }
+
       torsoScaleY = 1 + Math.sin(elapsedTime * 3.8) * (0.02 + level * 0.02);
       break;
+    }
+  }
+
+  // Optional Checkpoint 5B detail: Inspector occasionally glances straight at the West mirror.
+  if (state.glanceAtMirror && state.mode !== 'walk') {
+    const mirrorPhase = elapsedTime % 11;
+    if (mirrorPhase > 6.5 && mirrorPhase < 9.0) {
+      headRotY = -1.28;
+      headRotX = -0.04;
     }
   }
 

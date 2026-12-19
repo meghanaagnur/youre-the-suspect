@@ -18,12 +18,19 @@ import { logCall } from '../utils/logger.js';
 export type StationInputMode = 'EXPLORING' | 'INTERROGATION' | 'TRANSITION';
 
 /** Pending fade target executed midway through a `TRANSITION` fade curtain. */
-export type StationPendingTransition = 'enter-interrogation' | 'leave-interrogation' | null;
+export type StationPendingTransition =
+  | 'enter-interrogation'
+  | 'leave-interrogation'
+  | 'enter-observation'
+  | 'leave-observation'
+  | null;
 
 /** Serializable state for the station input-mode state machine. */
 export interface StationMachineState {
   mode: StationInputMode;
   isMapOpen: boolean;
+  isInObservationRoom: boolean;
+  isObservingGlass: boolean;
   lockedMessage: string | null;
   fadeVisible: boolean;
   pendingTransition: StationPendingTransition;
@@ -39,6 +46,12 @@ export type StationMachineAction =
   | { type: 'COMPLETE_ENTER_INTERROGATION' }
   | { type: 'START_LEAVE_INTERROGATION' }
   | { type: 'COMPLETE_LEAVE_INTERROGATION' }
+  | { type: 'START_ENTER_OBSERVATION' }
+  | { type: 'COMPLETE_ENTER_OBSERVATION' }
+  | { type: 'START_LEAVE_OBSERVATION' }
+  | { type: 'COMPLETE_LEAVE_OBSERVATION' }
+  | { type: 'ENTER_GLASS_VIEW' }
+  | { type: 'EXIT_GLASS_VIEW' }
   | { type: 'FINISH_FADE_IN' };
 
 /**
@@ -51,6 +64,8 @@ export function createInitialStationMachineState(): StationMachineState {
   return {
     mode: 'EXPLORING',
     isMapOpen: false,
+    isInObservationRoom: false,
+    isObservingGlass: false,
     lockedMessage: null,
     fadeVisible: false,
     pendingTransition: null,
@@ -61,10 +76,10 @@ export function createInitialStationMachineState(): StationMachineState {
  * Checks whether WASD / Arrow movement is currently permitted.
  *
  * @param state - Current station machine state.
- * @returns True only while exploring with the town map closed.
+ * @returns True only while exploring with the town map closed and not locked at the glass.
  */
 export function canMove(state: StationMachineState): boolean {
-  return state.mode === 'EXPLORING' && !state.isMapOpen;
+  return state.mode === 'EXPLORING' && !state.isMapOpen && !state.isObservingGlass;
 }
 
 /**
@@ -163,10 +178,66 @@ export function stationStateReducer(
         ...state,
         mode: 'EXPLORING',
         isMapOpen: false,
+        isInObservationRoom: false,
+        isObservingGlass: false,
         lockedMessage: null,
         fadeVisible: false,
         pendingTransition: null,
       };
+
+    case 'START_ENTER_OBSERVATION':
+      if (state.mode !== 'EXPLORING') return state;
+      return {
+        ...state,
+        mode: 'TRANSITION',
+        isMapOpen: false,
+        isObservingGlass: false,
+        lockedMessage: null,
+        fadeVisible: true,
+        pendingTransition: 'enter-observation',
+      };
+
+    case 'COMPLETE_ENTER_OBSERVATION':
+      if (state.pendingTransition !== 'enter-observation') return state;
+      return {
+        ...state,
+        mode: 'EXPLORING',
+        isInObservationRoom: true,
+        isObservingGlass: false,
+        fadeVisible: false,
+        pendingTransition: null,
+      };
+
+    case 'START_LEAVE_OBSERVATION':
+      if (state.mode !== 'EXPLORING') return state;
+      return {
+        ...state,
+        mode: 'TRANSITION',
+        isMapOpen: false,
+        isObservingGlass: false,
+        lockedMessage: null,
+        fadeVisible: true,
+        pendingTransition: 'leave-observation',
+      };
+
+    case 'COMPLETE_LEAVE_OBSERVATION':
+      if (state.pendingTransition !== 'leave-observation') return state;
+      return {
+        ...state,
+        mode: 'EXPLORING',
+        isInObservationRoom: false,
+        isObservingGlass: false,
+        fadeVisible: false,
+        pendingTransition: null,
+      };
+
+    case 'ENTER_GLASS_VIEW':
+      if (state.mode !== 'EXPLORING' || !state.isInObservationRoom) return state;
+      return { ...state, isObservingGlass: true, isMapOpen: false };
+
+    case 'EXIT_GLASS_VIEW':
+      if (!state.isObservingGlass) return state;
+      return { ...state, isObservingGlass: false };
 
     case 'FINISH_FADE_IN':
       return { ...state, fadeVisible: false };

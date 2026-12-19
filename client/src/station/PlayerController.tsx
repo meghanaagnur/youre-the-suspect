@@ -23,6 +23,7 @@ import type { PlayerPresetId } from '../characters/characterTypes.js';
 import {
   distanceToDoor01,
   findNearestInteractable,
+  isInsideObservationRoom,
   resolvePlayerMovement,
   type StationInteractable,
 } from './stationLayout.js';
@@ -54,6 +55,16 @@ const _cctvTarget = new THREE.Vector3(
   CONFIG.STATION.CCTV_CAMERA_TARGET.x,
   CONFIG.STATION.CCTV_CAMERA_TARGET.y,
   CONFIG.STATION.CCTV_CAMERA_TARGET.z
+);
+const _obsCamPos = new THREE.Vector3(
+  CONFIG.MIRROR.OBSERVATION_CAMERA_POSITION.x,
+  CONFIG.MIRROR.OBSERVATION_CAMERA_POSITION.y,
+  CONFIG.MIRROR.OBSERVATION_CAMERA_POSITION.z
+);
+const _obsCamTarget = new THREE.Vector3(
+  CONFIG.MIRROR.OBSERVATION_CAMERA_TARGET.x,
+  CONFIG.MIRROR.OBSERVATION_CAMERA_TARGET.y,
+  CONFIG.MIRROR.OBSERVATION_CAMERA_TARGET.z
 );
 
 /**
@@ -137,6 +148,27 @@ export function PlayerController({
       return;
     }
 
+    // Fixed behind-the-shoulder view looking through the Observation Room glass into Room 01.
+    if (machineState.isObservingGlass) {
+      group.position.set(
+        CONFIG.MIRROR.OBSERVATION_GLASS_STAND.x,
+        0,
+        CONFIG.MIRROR.OBSERVATION_GLASS_STAND.z
+      );
+      group.rotation.y = Math.PI / 2;
+      updateCharacterAnimation(built, { mode: 'idle' }, state.clock.elapsedTime, dt);
+
+      const obsAlpha = 1 - Math.exp(-CONFIG.STATION.CAMERA_SMOOTHNESS * dt);
+      camera.position.lerp(_obsCamPos, obsAlpha);
+      camera.lookAt(_obsCamTarget);
+
+      if (lastNearbyIdRef.current !== null) {
+        lastNearbyIdRef.current = null;
+        onNearbyChange(null);
+      }
+      return;
+    }
+
     // Exploring / Transition camera & movement.
     let dx = 0;
     let dz = 0;
@@ -190,22 +222,29 @@ export function PlayerController({
       dt
     );
 
-    // Over-the-shoulder third-person follow camera positioned behind (+Z), higher,
-    // and slightly right (+X) so the player sits lower-left of center.
-    const rawCamX = posRef.current.x + CONFIG.STATION.CAMERA_SHOULDER_OFFSET_X;
-    const rawCamZ = posRef.current.z + CONFIG.STATION.CAMERA_DISTANCE;
-    const clampedCamZ = Math.min(rawCamZ, 9.1);
-    const inHallwayView = posRef.current.z < 1.5;
-    const clampedCamX = inHallwayView
-      ? Math.max(-2.05, Math.min(2.05, rawCamX))
-      : Math.max(-4.0, Math.min(4.0, rawCamX));
+    // Over-the-shoulder third-person follow camera clamped neatly inside whichever room holds the player.
+    const inObsRoom = isInsideObservationRoom(posRef.current.x, posRef.current.z);
+    if (inObsRoom) {
+      const clampedObsX = Math.max(-5.45, Math.min(-3.2, posRef.current.x - 1.35));
+      const clampedObsZ = Math.max(-6.95, Math.min(-3.75, posRef.current.z + 1.45));
+      _desiredCamPos.set(clampedObsX, 2.35, clampedObsZ);
+      _lookTarget.set(posRef.current.x + 1.1, 1.15, posRef.current.z - 0.15);
+    } else {
+      const rawCamX = posRef.current.x + CONFIG.STATION.CAMERA_SHOULDER_OFFSET_X;
+      const rawCamZ = posRef.current.z + CONFIG.STATION.CAMERA_DISTANCE;
+      const clampedCamZ = Math.min(rawCamZ, 9.1);
+      const inHallwayView = posRef.current.z < 1.5;
+      const clampedCamX = inHallwayView
+        ? Math.max(-2.05, Math.min(2.05, rawCamX))
+        : Math.max(-4.0, Math.min(4.0, rawCamX));
 
-    _desiredCamPos.set(clampedCamX, CONFIG.STATION.CAMERA_HEIGHT, clampedCamZ);
-    _lookTarget.set(
-      posRef.current.x + CONFIG.STATION.CAMERA_LOOK_OFFSET_X,
-      CONFIG.STATION.CAMERA_LOOK_AHEAD_Y,
-      posRef.current.z - CONFIG.STATION.CAMERA_LOOK_AHEAD_Z
-    );
+      _desiredCamPos.set(clampedCamX, CONFIG.STATION.CAMERA_HEIGHT, clampedCamZ);
+      _lookTarget.set(
+        posRef.current.x + CONFIG.STATION.CAMERA_LOOK_OFFSET_X,
+        CONFIG.STATION.CAMERA_LOOK_AHEAD_Y,
+        posRef.current.z - CONFIG.STATION.CAMERA_LOOK_AHEAD_Z
+      );
+    }
 
     if (!initializedCamRef.current) {
       camera.position.copy(_desiredCamPos);

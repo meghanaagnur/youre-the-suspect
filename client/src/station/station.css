@@ -690,3 +690,39 @@
   border: 2px solid #f2b33d;
   box-shadow: 0 32px 90px rgba(0, 0, 0, 0.85), inset 0 0 40px rgba(0, 0, 0, 0.4);
 }
+
+/* Checkpoint 5B: Observation Room muted speaker indicator */
+.observation-speaker-badge {
+  position: fixed;
+  top: 1.05rem;
+  right: 1.35rem;
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.42rem 0.9rem;
+  background: rgba(14, 18, 26, 0.92);
+  border: 1px solid rgba(111, 158, 214, 0.55);
+  border-radius: 4px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  color: #cfe0f5;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.obs-speaker-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5a4040;
+  border: 1px solid #8a93a6;
+}
+
+.obs-speaker-copy {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.74rem;
+  letter-spacing: 0;
+  color: #9bb0cb;
+}

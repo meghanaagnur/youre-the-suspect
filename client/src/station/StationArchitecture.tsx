@@ -17,6 +17,7 @@ import { CONFIG } from '../../../shared/config.js';
 import { INSPECTOR_SPEC, ROHAN_SPEC } from '../characters/cast.js';
 import { CharacterFigure, type LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { logCall } from '../utils/logger.js';
+import { OneWayMirror } from './OneWayMirror.js';
 import {
   createFrostedGlassTexture,
   createSignTexture,
@@ -237,6 +238,14 @@ export function StationArchitecture({
     () => createSignTexture('INTERROGATION 02', 'PRESS [E] TO ENTER', '#F2B33D'),
     []
   );
+  const observationDoorSign = useMemo(
+    () => createSignTexture('OBSERVATION', 'ROOM 01 · ONE-WAY VIEW', '#6F9ED6'),
+    []
+  );
+  const observationExitSign = useMemo(
+    () => createSignTexture('HALLWAY', 'PRESS [E] TO EXIT', '#6F9ED6'),
+    []
+  );
 
   useEffect(() => {
     return () => {
@@ -247,6 +256,8 @@ export function StationArchitecture({
       door01VacantSign.dispose();
       door02LockedSign.dispose();
       door02UnlockedSign.dispose();
+      observationDoorSign.dispose();
+      observationExitSign.dispose();
     };
   }, [
     mapTexture,
@@ -256,6 +267,8 @@ export function StationArchitecture({
     door01VacantSign,
     door02LockedSign,
     door02UnlockedSign,
+    observationDoorSign,
+    observationExitSign,
   ]);
 
   const room02Unlocked = eavesdropPhase === 'unlocked';
@@ -382,6 +395,23 @@ export function StationArchitecture({
         </mesh>
       </group>
 
+      {/* OBSERVATION ROOM Door (Hallway West Wall, Z = -2.25) */}
+      <group position={[-2.56, 0, -2.25]} rotation={[0, Math.PI / 2, 0]}>
+        <LitDoorFrame width={1.1} height={2.24} accentColor="#6F9ED6" emissiveIntensity={0.38} />
+        <mesh position={[0, 1.12, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.1, 2.24, 0.09]} />
+          <meshStandardMaterial color="#1f2735" roughness={0.66} metalness={0.32} />
+        </mesh>
+        <mesh position={[0.38, 1.05, 0.07]}>
+          <boxGeometry args={[0.14, 0.05, 0.06]} />
+          <meshStandardMaterial color="#6F9ED6" metalness={0.7} roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 2.66, 0.03]}>
+          <planeGeometry args={[1.44, 0.44]} />
+          <meshBasicMaterial map={observationDoorSign} />
+        </mesh>
+      </group>
+
       {/* Interrogation Rooms Dividing Wall (Z = -4.0) with true cutout behind Door 01 window */}
       <WallBox position={[-3.35, WALL_HEIGHT / 2, -4.0]} args={[1.5, WALL_HEIGHT, WALL_THICKNESS]} />
       <WallBox position={[3.35, WALL_HEIGHT / 2, -4.0]} args={[1.5, WALL_HEIGHT, WALL_THICKNESS]} />
@@ -460,8 +490,8 @@ export function StationArchitecture({
           <pointLight
             position={[0, 2.7, 0.35]}
             color="#f2b33d"
-            intensity={eavesdropPhase === 'running' ? 28 : 8}
-            distance={6.2}
+            intensity={eavesdropPhase === 'running' ? 48 : 20}
+            distance={7.5}
           />
           {/* Small Room 01 table silhouette */}
           <mesh position={[0, 0.76, 0]}>
@@ -490,8 +520,13 @@ export function StationArchitecture({
             rotation={[0, 0, 0]}
             mode={eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR' ? 'talk' : 'sit'}
             seated
+            leanIn={eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR'}
+            glanceAtMirror={eavesdropPhase === 'running'}
             audioLevel={eavesdropSpeaker === 'INSPECTOR' ? 0.75 : 0}
           />
+          {/* Subtle Room 01 rear/east enclosure walls seen from the Observation Room */}
+          <WallBox position={[0, WALL_HEIGHT / 2, -1.75]} args={[3.4, WALL_HEIGHT, 0.16]} color="#181e29" />
+          <WallBox position={[1.75, WALL_HEIGHT / 2, 0]} args={[0.16, WALL_HEIGHT, 3.6]} color="#181e29" />
           {/* Real 3D Rohan seated flush on Room 01 chair during eavesdrop */}
           {eavesdropPhase === 'running' && (
             <>
@@ -569,15 +604,126 @@ export function StationArchitecture({
         />
       )}
 
-      {/* ================= INTERROGATION ROOM (X: -4..4, Z: -10..-4) ================= */}
-      <OverheadLamp x={0} z={-7.0} intensity={82} distance={11.5} angle={0.7} />
+      {/* ================= OBSERVATION ROOM (X: -5.8..-2.8, Z: -7.4..-3.4) ================= */}
+      {!inInterrogationMode && (
+        <group>
+          {/* Dim covert floor */}
+          <mesh position={[-4.3, 0.01, -5.4]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[3.1, 4.1]} />
+            <meshStandardMaterial color="#181f2b" roughness={0.86} metalness={0.1} />
+          </mesh>
+          {/* Cool overhead observation fill so desk, chair, speaker & glass frame read clearly */}
+          <pointLight position={[-4.35, 3.0, -5.3]} color="#9bbce8" intensity={28} distance={9} decay={1.2} />
+          <pointLight position={[-4.3, 1.9, -4.1]} color="#7ea0cf" intensity={14} distance={6.5} decay={1.3} />
 
-      {/* Back North wall */}
-      <WallBox position={[0, WALL_HEIGHT / 2, -10.1]} args={[8.4, WALL_HEIGHT, WALL_THICKNESS]} />
-      {/* West wall */}
-      <WallBox position={[-4.1, WALL_HEIGHT / 2, -7.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.4]} />
-      {/* East wall */}
-      <WallBox position={[4.1, WALL_HEIGHT / 2, -7.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.4]} />
+          {/* West, North, and South walls */}
+          <WallBox position={[-5.8, WALL_HEIGHT / 2, -5.4]} args={[WALL_THICKNESS, WALL_HEIGHT, 4.2]} color="#1b2230" />
+          <WallBox position={[-4.3, WALL_HEIGHT / 2, -7.4]} args={[3.2, WALL_HEIGHT, WALL_THICKNESS]} color="#1b2230" />
+          <WallBox position={[-4.3, WALL_HEIGHT / 2, -3.4]} args={[3.2, WALL_HEIGHT, WALL_THICKNESS]} color="#1b2230" />
+
+          {/* Shared East wall (X = -2.8) split cleanly around the 2.5m x 1.2m observation window */}
+          <WallBox position={[-2.8, WALL_HEIGHT / 2, -3.9]} args={[0.16, WALL_HEIGHT, 1.0]} color="#202938" />
+          <WallBox position={[-2.8, WALL_HEIGHT / 2, -7.15]} args={[0.16, WALL_HEIGHT, 0.5]} color="#202938" />
+          <WallBox position={[-2.8, 0.525, -5.65]} args={[0.16, 1.05, 2.5]} color="#202938" />
+          <WallBox position={[-2.8, 3.325, -5.65]} args={[0.16, 2.15, 2.5]} color="#202938" />
+
+          {/* See-through tinted observation pane looking directly into Room 01 */}
+          <OneWayMirror
+            side="observation"
+            position={[-2.8, CONFIG.MIRROR.PANE_CENTER_Y, -5.65]}
+            rotation={[0, -Math.PI / 2, 0]}
+          />
+
+          {/* Desk */}
+          <group position={[-5.0, 0, -5.9]}>
+            <mesh position={[0, 0.74, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.82, 0.07, 1.25]} />
+              <meshStandardMaterial color="#1d222d" roughness={0.75} metalness={0.28} flatShading />
+            </mesh>
+            {[-0.35, 0.35].map((lx) =>
+              [-0.55, 0.55].map((lz) => (
+                <mesh key={`obs-d-${lx}-${lz}`} position={[lx, 0.36, lz]} castShadow>
+                  <boxGeometry args={[0.06, 0.72, 0.06]} />
+                  <meshStandardMaterial color="#141821" roughness={0.7} />
+                </mesh>
+              ))
+            )}
+          </group>
+
+          {/* Chair grounded to y = 0 */}
+          <group position={[-4.28, 0, -5.9]}>
+            <mesh position={[0, 0.44, 0]} castShadow>
+              <boxGeometry args={[0.48, 0.065, 0.48]} />
+              <meshStandardMaterial color="#1c212c" roughness={0.82} flatShading />
+            </mesh>
+            <mesh position={[0.2, 0.72, 0]} castShadow>
+              <boxGeometry args={[0.065, 0.52, 0.48]} />
+              <meshStandardMaterial color="#181c25" roughness={0.82} flatShading />
+            </mesh>
+            {[-0.19, 0.19].map((lx) =>
+              [-0.19, 0.19].map((lz) => (
+                <mesh key={`obs-c-${lx}-${lz}`} position={[lx, 0.205, lz]}>
+                  <boxGeometry args={[0.045, 0.41, 0.045]} />
+                  <meshStandardMaterial color="#12161f" roughness={0.7} />
+                </mesh>
+              ))
+            )}
+          </group>
+
+          {/* Old wall speaker box (OFF by default — eavesdropping at Door 01 stays the only way to hear) */}
+          <group position={[-2.94, 1.9, -4.02]} rotation={[0, -Math.PI / 2, 0]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.38, 0.46, 0.16]} />
+              <meshStandardMaterial color="#252b36" roughness={0.72} metalness={0.3} flatShading />
+            </mesh>
+            <mesh position={[0, 0.04, 0.085]}>
+              <planeGeometry args={[0.28, 0.28]} />
+              <meshStandardMaterial color="#101319" roughness={0.9} />
+            </mesh>
+            {/* Unlit dark OFF indicator LED */}
+            <mesh position={[0.12, -0.15, 0.086]}>
+              <sphereGeometry args={[0.018, 8, 8]} />
+              <meshBasicMaterial color="#3b2626" />
+            </mesh>
+          </group>
+
+          {/* Exit door back to hallway */}
+          <group position={[-3.55, 0, -3.52]}>
+            <LitDoorFrame width={1.05} height={2.2} accentColor="#6F9ED6" emissiveIntensity={0.32} />
+            <mesh position={[0, 1.1, 0]}>
+              <boxGeometry args={[1.05, 2.2, 0.08]} />
+              <meshStandardMaterial color="#1e2533" roughness={0.68} />
+            </mesh>
+            <mesh position={[0, 2.55, 0.06]} rotation={[0, Math.PI, 0]}>
+              <planeGeometry args={[1.25, 0.36]} />
+              <meshBasicMaterial map={observationExitSign} />
+            </mesh>
+          </group>
+        </group>
+      )}
+
+      {/* ================= INTERROGATION ROOM 02 (walls mounted only inside Room 02 so West wall never cuts Observation Room!) ================= */}
+      {inInterrogationMode && (
+        <>
+          <OverheadLamp x={0} z={-7.0} intensity={82} distance={11.5} angle={0.7} />
+
+          {/* Back North wall (Z = -10.1) split cleanly around Room 02's 2.5m x 1.2m one-way mirror centered in CAM 02 */}
+          <WallBox position={[-3.75, WALL_HEIGHT / 2, -10.1]} args={[0.9, WALL_HEIGHT, WALL_THICKNESS]} />
+          <WallBox position={[1.65, WALL_HEIGHT / 2, -10.1]} args={[5.1, WALL_HEIGHT, WALL_THICKNESS]} />
+          <WallBox position={[-2.1, 0.45, -10.1]} args={[2.5, 0.9, WALL_THICKNESS]} />
+          <WallBox position={[-2.1, 3.25, -10.1]} args={[2.5, 2.3, WALL_THICKNESS]} />
+          <OneWayMirror
+            side="mirror"
+            position={[-2.1, 1.5, -10.02]}
+            rotation={[0, 0, 0]}
+            showSilhouette={true}
+          />
+          {/* West wall */}
+          <WallBox position={[-4.1, WALL_HEIGHT / 2, -7.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.4]} />
+          {/* East wall */}
+          <WallBox position={[4.1, WALL_HEIGHT / 2, -7.0]} args={[WALL_THICKNESS, WALL_HEIGHT, 6.4]} />
+        </>
+      )}
 
       {/* Interrogation Table */}
       <group position={[0, 0, -7.0]}>

@@ -66,6 +66,7 @@ export function buildInspectorSystemInstruction(suspect1: string, suspect2: stri
     `- Around Round ${CONFIG.GAME_RULES.EVIDENCE_SCHEDULE.E2}, reveal ${e2.id} using reveal_evidence("${e2.id}").`,
     `- Around Round ${CONFIG.GAME_RULES.EVIDENCE_SCHEDULE.E3} (optional earlier if fitting), you may reveal ${e3.id} using reveal_evidence("${e3.id}").`,
     `- You may occasionally bluff ("Your friend already told me everything, don't test my patience").`,
+    `- Once during the interrogation, you may glance toward the dark one-way mirror on the wall and remark: "My colleagues are watching too."`,
     ``,
     `TOOL RULES (always call tools silently in parallel with speaking):`,
     `- Call set_current_suspect(name) every time you choose which suspect must answer next ("${suspect1}" or "${suspect2}").`,

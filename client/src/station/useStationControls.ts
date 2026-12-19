@@ -37,6 +37,7 @@ interface UseStationControlsOptions {
   onToggleMap?: () => void;
   onAlibiChoice?: (key: '1' | '2' | '3') => void;
   onFinishAlibiPrep?: () => void;
+  onExitGlassView?: () => void;
   onRestartFromBriefing?: () => void;
 }
 
@@ -54,6 +55,7 @@ export function useStationControls({
   onToggleMap,
   onAlibiChoice,
   onFinishAlibiPrep,
+  onExitGlassView,
   onRestartFromBriefing,
 }: UseStationControlsOptions): MutableRefObject<MovementKeysState> {
   const keysRef = useRef<MovementKeysState>({
@@ -70,6 +72,7 @@ export function useStationControls({
   const onToggleMapRef = useRef(onToggleMap);
   const onAlibiChoiceRef = useRef(onAlibiChoice);
   const onFinishAlibiRef = useRef(onFinishAlibiPrep);
+  const onExitGlassRef = useRef(onExitGlassView);
   const onRestartRef = useRef(onRestartFromBriefing);
 
   stateRef.current = machineState;
@@ -79,6 +82,7 @@ export function useStationControls({
   onToggleMapRef.current = onToggleMap;
   onAlibiChoiceRef.current = onAlibiChoice;
   onFinishAlibiRef.current = onFinishAlibiPrep;
+  onExitGlassRef.current = onExitGlassView;
   onRestartRef.current = onRestartFromBriefing;
 
   useEffect(() => {
@@ -170,6 +174,12 @@ export function useStationControls({
       if (event.code === 'Escape' && current.isMapOpen) {
         event.preventDefault();
         onCloseMapRef.current();
+        return;
+      }
+
+      if (current.isObservingGlass && !event.repeat && (event.code === 'Escape' || event.code === 'KeyE')) {
+        event.preventDefault();
+        onExitGlassRef.current?.();
         return;
       }
 

@@ -70,10 +70,26 @@ export function StationHud({
             </div>
           )}
 
-          {nearbyPrompt && (
-            <div className="station-prompt-pill" role="status">
-              {nearbyPrompt}
+          {machineState.isInObservationRoom && (
+            <div className="observation-speaker-badge" role="status">
+              <span className="obs-speaker-dot" aria-hidden="true" />
+              <span>SPEAKER OFF</span>
+              <span className="obs-speaker-copy">
+                You can see them, but the speaker is off
+              </span>
             </div>
+          )}
+
+          {machineState.isObservingGlass ? (
+            <div className="station-prompt-pill" role="status">
+              [E] or [ESC] Step back
+            </div>
+          ) : (
+            nearbyPrompt && (
+              <div className="station-prompt-pill" role="status">
+                {nearbyPrompt}
+              </div>
+            )
           )}
         </>
       )}
