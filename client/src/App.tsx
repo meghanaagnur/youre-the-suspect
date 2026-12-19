@@ -18,6 +18,7 @@ import { TitleScreen } from './screens/TitleScreen.js';
 import { createInitialGameState, gameReducer } from './state/gameReducer.js';
 import { StationExperience } from './station/StationExperience.js';
 import './station/station.css';
+import './endings/endings.css';
 import { logCall } from './utils/logger.js';
 
 /**

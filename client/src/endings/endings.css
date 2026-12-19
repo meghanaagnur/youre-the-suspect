@@ -1,0 +1,801 @@
+/**
+ * Checkpoint 3B Endings Stylesheet (`client/src/endings/endings.css`)
+ *
+ * Feature:
+ *   Styles the four Checkpoint 3B ending screens to match the uploaded design mockups:
+ *   full-screen Mugshot Wall, white `* C L I C K *` camera flash, ARRESTED + THE TRUTH
+ *   split screen, and THE PETH TIMES newspaper front page with sidebar.
+ *
+ * Use cases:
+ *   - Keep ending layouts crisp and unclipped at `1280x800` and smaller viewports.
+ *   - Preserve the noir typography pairing (Oswald, Inter, Special Elite).
+ */
+
+/* -------------------------------------------------------------------------- */
+/* Stage 1: Full-screen Mugshot Wall (2s hold)                                */
+/* -------------------------------------------------------------------------- */
+.ending-mugshot-full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #ddd6c5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.mugshot-ruler-layer {
+  position: absolute;
+  inset: 2% 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.mugshot-ruler-row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 22px;
+}
+
+.mugshot-ruler-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: rgba(30, 32, 38, 0.25);
+}
+
+.mugshot-ruler-num {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #2b2e35;
+  padding-bottom: 4px;
+  z-index: 1;
+}
+
+.mugshot-ruler-num.right {
+  margin-left: auto;
+}
+
+.mugshot-center-stack {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.mugshot-portrait-box {
+  position: relative;
+  width: clamp(240px, 31vw, 390px);
+  height: clamp(265px, 50vh, 455px);
+  background: #bdb6a6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.mugshot-silhouette-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mugshot-placeholder-label {
+  position: relative;
+  z-index: 2;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #262930;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.mugshot-placard {
+  width: clamp(280px, 36vw, 455px);
+  background: #141922;
+  border: 2px solid #353c48;
+  padding: 16px 24px 18px;
+  text-align: center;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+.mugshot-placard-dept {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.85rem;
+  letter-spacing: 0.14em;
+  color: #c9ced8;
+}
+
+.mugshot-placard-name {
+  font-family: 'Oswald', sans-serif;
+  font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #f2efe6;
+  line-height: 1.08;
+  margin: 4px 0 6px;
+}
+
+.mugshot-placard-meta {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  color: #cfd4dd;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Stage 2: White Camera Flash (* C L I C K *)                                */
+/* -------------------------------------------------------------------------- */
+.ending-flash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: radial-gradient(circle at 50% 44%, #ffffff 0%, #fbfaf6 52%, #efede4 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  animation: endingFlashPulse 0.65s ease-out forwards;
+}
+
+@keyframes endingFlashPulse {
+  0% {
+    opacity: 0.92;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.flash-ruler-layer {
+  position: absolute;
+  inset: 3% 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.flash-ruler-line {
+  width: 100%;
+  height: 1px;
+  background: rgba(120, 116, 106, 0.16);
+}
+
+.flash-ghost-frame {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.flash-ghost-portrait {
+  width: clamp(240px, 31vw, 390px);
+  height: clamp(265px, 50vh, 455px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(168, 162, 146, 0.45) 100%);
+}
+
+.flash-ghost-placard {
+  width: clamp(280px, 36vw, 455px);
+  height: 118px;
+  background: linear-gradient(180deg, rgba(160, 155, 140, 0.72) 0%, rgba(160, 155, 140, 0.35) 100%);
+}
+
+.flash-click-text {
+  position: relative;
+  z-index: 3;
+  font-family: 'Special Elite', monospace;
+  font-size: clamp(1.25rem, 2.2vw, 1.85rem);
+  letter-spacing: 0.28em;
+  color: #36342f;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Stage 3: Split Screen (ARRESTED + THE TRUTH & Newspaper Truth view)        */
+/* -------------------------------------------------------------------------- */
+.ending-split-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #0e1117;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px 28px;
+  overflow-y: auto;
+}
+
+.ending-slide-in {
+  animation: endingTruthSlide 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes endingTruthSlide {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ending-split-inner {
+  width: min(1200px, 100%);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(260px, 410px) minmax(0, 1fr);
+  gap: clamp(22px, 3.6vw, 48px);
+  align-items: center;
+}
+
+/* Left Framed Mugshot Card */
+.ending-mugshot-card {
+  position: relative;
+  background: #ddd6c5;
+  padding: 22px 20px 24px;
+  border-radius: 2px;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.52);
+  overflow: hidden;
+  min-height: 500px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mugshot-card-ruler {
+  position: absolute;
+  inset: 22px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.mugshot-card-ruler-row {
+  position: relative;
+  padding: 0 12px;
+}
+
+.mugshot-card-num {
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.78rem;
+  color: #2c2f36;
+  background: transparent;
+}
+
+.mugshot-card-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: rgba(30, 32, 38, 0.24);
+}
+
+.mugshot-card-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding-left: 24px;
+}
+
+.mugshot-card-center .mugshot-portrait-box {
+  width: 78%;
+  height: 330px;
+}
+
+.mugshot-card-placard {
+  width: 88%;
+  background: #141922;
+  border: 2px solid #353c48;
+  padding: 14px 16px 16px;
+  text-align: center;
+}
+
+.mugshot-card-name {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #f2efe6;
+  line-height: 1.08;
+  margin: 4px 0 5px;
+}
+
+/* Right Truth Reveal Panel */
+.ending-truth-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: #f2efe6;
+}
+
+.ending-stamp-wrap {
+  margin-bottom: 2px;
+}
+
+.ending-stamp-arrested {
+  display: inline-block;
+  padding: 6px 26px 8px;
+  border: 4px solid #e5484d;
+  color: #e5484d;
+  font-family: 'Oswald', sans-serif;
+  font-size: clamp(2.4rem, 4.4vw, 3.6rem);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  transform: rotate(-3.5deg);
+  transform-origin: left center;
+}
+
+.ending-stamp-walkfree {
+  display: inline-block;
+  padding: 6px 24px 8px;
+  border: 4px solid #f2b33d;
+  color: #f2b33d;
+  font-family: 'Oswald', sans-serif;
+  font-size: clamp(2.2rem, 4vw, 3.2rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  transform: rotate(-2deg);
+  transform-origin: left center;
+}
+
+.ending-booked-line {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 1.02rem;
+  color: #f2efe6;
+}
+
+.ending-closing-quote {
+  margin: -6px 0 0;
+  font-family: 'Inter', sans-serif;
+  font-style: italic;
+  font-size: 0.9rem;
+  color: #c9ced8;
+}
+
+.ending-closing-quote span {
+  font-style: normal;
+  color: #9ba3b2;
+}
+
+.ending-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ending-stat-card {
+  background: #141923;
+  border: 1px solid #282f3c;
+  border-radius: 3px;
+  padding: 14px 16px;
+}
+
+.ending-stat-value {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1.85rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.ending-stat-value.neutral {
+  color: #f2efe6;
+}
+
+.ending-stat-value.red {
+  color: #e5484d;
+}
+
+.ending-stat-value.amber {
+  color: #f2b33d;
+}
+
+.ending-stat-label {
+  margin-top: 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.78rem;
+  color: #c9ced8;
+}
+
+.ending-truth-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ending-truth-heading {
+  margin: 4px 0 0;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.85rem;
+  letter-spacing: 0.14em;
+  color: #f2b33d;
+}
+
+.ending-timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ending-timeline-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.94rem;
+  line-height: 1.42;
+}
+
+.ending-timeline-time {
+  font-weight: 700;
+  color: #f2efe6;
+}
+
+.ending-timeline-event {
+  color: #d6dae2;
+}
+
+.ending-truth-culprit {
+  color: #f2efe6;
+  font-weight: 700;
+}
+
+.ending-clue-box {
+  background: #ede4ce;
+  color: #181a20;
+  border-left: 4px solid #f2b33d;
+  padding: 14px 18px;
+  border-radius: 2px;
+}
+
+.ending-clue-label {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.76rem;
+  letter-spacing: 0.1em;
+  color: #8b3a2e;
+  margin-bottom: 5px;
+}
+
+.ending-clue-text {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #1a1d23;
+}
+
+.ending-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.ending-btn-amber {
+  background: #f2b33d;
+  color: #12141a;
+  border: 1px solid #f2b33d;
+  border-radius: 4px;
+  padding: 12px 22px;
+  font-family: 'Oswald', sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.ending-btn-amber:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+.ending-btn-outline {
+  background: rgba(18, 22, 30, 0.75);
+  color: #f2efe6;
+  border: 1px solid #3c4352;
+  border-radius: 4px;
+  padding: 12px 22px;
+  font-family: 'Oswald', sans-serif;
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.ending-btn-outline:hover {
+  border-color: #f2b33d;
+  background: rgba(242, 179, 61, 0.08);
+}
+
+.ending-btn-amber.full-width,
+.ending-btn-outline.full-width {
+  width: 100%;
+  text-align: center;
+}
+
+/* -------------------------------------------------------------------------- */
+/* WALK FREE: THE PETH TIMES Newspaper Front Page + Sidebar                   */
+/* -------------------------------------------------------------------------- */
+.ending-newspaper-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #121210;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px 28px;
+  overflow-y: auto;
+}
+
+.ending-newspaper-layout {
+  width: min(1200px, 100%);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 215px;
+  gap: clamp(20px, 3vw, 40px);
+  align-items: center;
+}
+
+.newspaper-sheet {
+  background: #f3ede0;
+  color: #14171d;
+  padding: 20px 26px 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58);
+}
+
+.newspaper-sheet.tilted {
+  transform: rotate(-1deg);
+}
+
+.newspaper-sheet.compact {
+  padding: 18px 20px;
+}
+
+.newspaper-dateline {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: #3a3731;
+  margin-bottom: 6px;
+}
+
+.newspaper-rule-heavy {
+  height: 3px;
+  background: #14171d;
+}
+
+.newspaper-rule-thin {
+  height: 1px;
+  background: rgba(20, 23, 29, 0.35);
+}
+
+.newspaper-masthead {
+  margin: 8px 0 6px;
+  font-family: 'Oswald', sans-serif;
+  font-size: clamp(2rem, 3.8vw, 3.1rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: #111419;
+  line-height: 1;
+}
+
+.newspaper-masthead.compact {
+  font-size: 1.6rem;
+}
+
+.newspaper-headline {
+  margin: 10px 0 8px;
+  font-family: 'Oswald', sans-serif;
+  font-size: clamp(2.4rem, 5.2vw, 4.3rem);
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  text-align: center;
+  color: #0e1116;
+  line-height: 1;
+}
+
+.newspaper-headline.compact {
+  font-size: 1.85rem;
+}
+
+.newspaper-subhead {
+  margin: 0 0 12px;
+  font-family: 'Inter', sans-serif;
+  font-style: italic;
+  font-size: 1.02rem;
+  text-align: center;
+  color: #292b30;
+}
+
+.newspaper-body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 16px 0;
+}
+
+.newspaper-photo-wrap {
+  width: 100%;
+  background: #1b212d;
+  overflow: hidden;
+}
+
+.newspaper-photo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.newspaper-caption {
+  margin: 8px 0 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.78rem;
+  color: #36342f;
+}
+
+.newspaper-right-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.9rem;
+  color: #181b22;
+}
+
+.newspaper-casefile-heading {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  color: #8b322e;
+  margin-bottom: 2px;
+}
+
+.newspaper-casefile-stat {
+  line-height: 1.35;
+}
+
+.newspaper-casefile-note {
+  margin: 4px 0;
+  line-height: 1.4;
+  color: #22252b;
+}
+
+.newspaper-casefile-quote {
+  margin: 6px 0 0;
+  font-style: italic;
+  line-height: 1.42;
+  color: #20232a;
+}
+
+.newspaper-footer {
+  border-top: 2px solid #14171d;
+  padding-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.newspaper-footer-left {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #111419;
+}
+
+.newspaper-footer-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  font-family: 'Oswald', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #111419;
+  cursor: pointer;
+}
+
+.newspaper-footer-btn:hover {
+  text-decoration: underline;
+}
+
+.ending-newspaper-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.newspaper-sidebar-title {
+  margin: 0;
+  font-family: 'Oswald', sans-serif;
+  font-size: 2.35rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #f2b33d;
+  line-height: 1;
+}
+
+.newspaper-sidebar-copy {
+  margin: 0 0 8px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  color: #d6dae2;
+}
+
+.ending-newspaper-mini-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.newspaper-mini-stats {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(20, 23, 29, 0.25);
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.72rem;
+  color: #3a3731;
+}
+
+.ending-back-link {
+  background: transparent;
+  border: none;
+  color: #c9ced8;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.ending-back-link:hover {
+  color: #f2b33d;
+}
+
+@media (max-width: 720px) {
+  .ending-split-inner,
+  .ending-newspaper-layout,
+  .newspaper-body-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .newspaper-sheet.tilted {
+    transform: none;
+  }
+}

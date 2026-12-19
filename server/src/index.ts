@@ -18,6 +18,7 @@ import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CONFIG } from '../../shared/config.js';
 import { analystRouter } from './routes/analystRoutes.js';
+import { closingRouter } from './routes/closingRoutes.js';
 import { healthRouter } from './routes/healthRoutes.js';
 import { liveRouter } from './routes/liveRoutes.js';
 import { hasConfiguredApiKey } from './services/geminiClient.js';
@@ -69,6 +70,7 @@ export function createApp(): express.Express {
   app.use(`${CONFIG.NETWORK.API_PREFIX}/health`, healthRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/live`, liveRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/analyst`, analystRouter);
+  app.use(`${CONFIG.NETWORK.API_PREFIX}/closing`, closingRouter);
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     logError('Unhandled Express error', err);

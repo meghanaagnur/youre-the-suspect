@@ -260,4 +260,29 @@ export const CONFIG = {
     /** Seated Rohan NPC coordinates on the Waiting Area bench. */
     BENCH_SIT_POSITION: { x: -2.3, y: 0.56, z: 6.15 },
   },
+
+  /**
+   * Checkpoint 3B accusation threshold, ending sequence timings, and print/placard labels.
+   */
+  ENDINGS: {
+    /** Final suspicion >= 70 accuses & arrests the player; < 70 releases them. */
+    ACCUSATION_THRESHOLD: 70,
+    /** Hold duration for the full-screen mugshot wall before camera flash (ms). */
+    MUGSHOT_HOLD_MS: 2000,
+    /** Duration of the white `* C L I C K *` camera flash frame (ms). */
+    FLASH_DURATION_MS: 650,
+    /** Placard case code displayed on the mugshot booking board. */
+    CASE_PLACARD_CODE: 'CASE 0419',
+    /** Broadsheet masthead name for the Walk Free newspaper ending. */
+    NEWSPAPER_NAME: 'THE PETH TIMES',
+    /** Front-page main headline for the Walk Free ending. */
+    NEWSPAPER_HEADLINE: 'PUNE PAIR WALKS FREE',
+    /** Edition line price text for the newspaper front page. */
+    NEWSPAPER_EDITION: 'LATE CITY EDITION · ₹5',
+    /** Fallback closing lines if the server closing-line request fails. */
+    FALLBACK_ARREST_LINE:
+      'Your timeline broke right under this lamp. Pack your things — you are under arrest.',
+    FALLBACK_RELEASE_LINE:
+      "I can't hold you. Yet. Don't leave Pune without telling this desk.",
+  },
 } as const;

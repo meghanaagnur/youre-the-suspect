@@ -9,15 +9,20 @@
  *   - Inspect the full chronological statement log after every suspect reply.
  *   - Catch factual contradictions between Suspect 1 and Suspect 2, within a single
  *     suspect's own statements, or against the case facts and revealed evidence.
- *   - Return strict JSON `{ contradiction, speaker, earlier_quote, new_quote, explanation, severity }`.
+ *   - Flag impossible or tight journeys against the Town Map walking times as
+ *     `type: "travel_time"` (`severity: 1`) so the Inspector asks a follow-up instead
+ *     of instantly penalizing guilt.
+ *   - Return strict JSON `{ contradiction, type, speaker, earlier_quote, new_quote, explanation, severity }`.
  */
 
 import { CONFIG } from '../../../shared/config.js';
 import type {
   AnalystCheckRequest,
   AnalystCheckResponse,
+  AnalystFlagType,
   ContradictionSeverity,
 } from '../../../shared/types.js';
+import { getInspectorPublicCaseBrief } from '../../../story/case.js';
 import { logCall, logGeminiCall } from '../utils/logger.js';
 import { createInteractionsClient } from './geminiClient.js';
 
@@ -27,31 +32,44 @@ const ANALYST_RESPONSE_SCHEMA = {
   properties: {
     contradiction: {
       type: 'boolean',
-      description: 'True only if a clear factual contradiction exists in the latest statement.',
+      description: 'True if a clear factual contradiction OR an impossible/tight travel-time journey exists in the latest statement.',
+    },
+    type: {
+      type: 'string',
+      enum: ['contradiction', 'travel_time', 'none'],
+      description: '"travel_time" for impossible or too-tight journeys between map locations (always severity 1), "contradiction" for factual clashes, or "none" when contradiction is false.',
     },
     speaker: {
       type: 'string',
-      description: 'Name of the suspect who just uttered the contradicting statement.',
+      description: 'Name of the suspect who just uttered the flagged statement.',
     },
     earlier_quote: {
       type: 'string',
-      description: 'Exact or concise earlier quote (from a suspect, case fact, or evidence) that conflicts.',
+      description: 'Exact or concise earlier quote (from a suspect, case fact, map walking time, or evidence) that conflicts.',
     },
     new_quote: {
       type: 'string',
-      description: 'Exact or concise quote from the latest suspect answer that contradicts the earlier quote.',
+      description: 'Exact or concise quote from the latest suspect answer that triggers the flag.',
     },
     explanation: {
       type: 'string',
-      description: 'Brief 1-sentence forensic note explaining the mismatch for Inspector Deshmukh.',
+      description: 'Brief 1-sentence forensic note for Inspector Deshmukh. For travel_time, state the exact walking minutes and suggest asking how they got there.',
     },
     severity: {
       type: 'integer',
       enum: [1, 2, 3],
-      description: '1 = minor inconsistency, 2 = clear alibi/timeline clash, 3 = direct major lie.',
+      description: 'Always 1 for travel_time. For contradiction: 1 = minor inconsistency, 2 = clear alibi/timeline clash, 3 = direct major lie.',
     },
   },
-  required: ['contradiction', 'speaker', 'earlier_quote', 'new_quote', 'explanation', 'severity'],
+  required: [
+    'contradiction',
+    'type',
+    'speaker',
+    'earlier_quote',
+    'new_quote',
+    'explanation',
+    'severity',
+  ],
 };
 
 /**
@@ -63,15 +81,25 @@ function buildAnalystSystemInstruction(): string {
   logCall('analystService.buildAnalystSystemInstruction', {});
   return [
     'You are the forensic Contradiction Analyst assisting Inspector Deshmukh of Pune Police.',
-    'Review the full interrogation transcript, the case summary, and all evidence revealed so far.',
-    'Focus on whether the LATEST suspect statement introduces a clear factual contradiction:',
-    '1. Contradicting what the other suspect previously claimed (time, place, who ordered/paid, route, clothing, people present).',
-    '2. Contradicting something the same suspect previously claimed.',
-    '3. Directly contradicting a known case fact or a revealed piece of evidence.',
-    'Ignore vague answers, nervousness, minor phrasing differences, jokes, or pure denials without a factual clash.',
-    'Never invent quotes that are not present in the transcript, case facts, or revealed evidence.',
-    'If there is NO contradiction, set contradiction to false, severity to 1, and empty strings for quotes/explanation.',
-    'Severity guide:',
+    'Review the full interrogation transcript, the case summary, the Town Map walking times, and all evidence revealed so far.',
+    'Evaluate the LATEST suspect statement using these exact rules:',
+    '1. TRAVEL-TIME CHECK (highest priority for location+time statements):',
+    '   - Compare claimed locations and timestamps against the TOWN MAP WALKING TIMES.',
+    '   - If a statement implies an impossible or impossibly tight journey on foot (for example: at the chai stall at 8:55 and at the pandal at 9:00 when the walk is 8 minutes, or leaving a place with fewer minutes than the walking time requires), set contradiction: true, type: "travel_time", and severity: 1.',
+    '   - In explanation, cite the EXACT walking time in minutes from the map and frame it as a follow-up question prompt (e.g., "Chai stall to pandal is an 8-minute walk, so 8:55 to 9:00 is too tight on foot — ask how they got there.").',
+    '   - Put the relevant map route fact (e.g., "Chai stall to Pandal: 8 min walk") in earlier_quote, and the suspect\'s travel claim in new_quote.',
+    '   - Do NOT mark a pure travel-time squeeze as severity 2 or 3 — it MUST be type "travel_time" with severity 1 so the Inspector follows up first instead of presuming guilt.',
+    '2. FACTUAL CONTRADICTIONS (type: "contradiction"):',
+    '   - Contradicting what the other suspect previously claimed (time, place, who ordered/paid, route, clothing, people present).',
+    '   - Contradicting something the same suspect previously claimed.',
+    '   - Directly contradicting a known case fact or a revealed piece of evidence.',
+    '3. UNRELATED PERSONAL SECRET (NOT PROOF OF THEFT):',
+    '   - Evasive, cagey, or nervous answers about unrelated personal matters — such as work, skipping the office, calling in sick, or lying to their boss — MUST NOT be treated as proof of the modak theft.',
+    '   - Unless an office/work claim directly contradicts a sworn alibi time or place in the transcript, return contradiction: false, type: "none".',
+    '4. Ignore vague answers, nervousness, minor phrasing differences, jokes, or pure denials without a factual clash.',
+    '5. Never invent quotes that are not present in the transcript, case facts, map routes, or revealed evidence.',
+    '6. If there is NO contradiction and NO travel-time issue, set contradiction: false, type: "none", severity: 1, and empty strings for quotes/explanation.',
+    'Severity guide (for type "contradiction" only):',
     '- 1: Small detail mismatch (e.g., dish ordered, slight minute drift).',
     '- 2: Clear location, timeline, or companion mismatch.',
     '- 3: Direct, undeniable lie contradicting hard evidence or an explicit earlier admission.',
@@ -92,6 +120,8 @@ function buildAnalystPrompt(request: AnalystCheckRequest): string {
     revealedEvidenceCount: request.revealedEvidence.length,
   });
 
+  const publicBrief = getInspectorPublicCaseBrief(request.suspects.suspect1);
+
   const evidenceBlock =
     request.revealedEvidence.length > 0
       ? request.revealedEvidence
@@ -107,6 +137,9 @@ function buildAnalystPrompt(request: AnalystCheckRequest): string {
     `SUSPECTS: Suspect 1 = ${request.suspects.suspect1}, Suspect 2 = ${request.suspects.suspect2}`,
     `CASE SUMMARY: ${request.caseSummary}`,
     ``,
+    `TOWN MAP WALKING TIMES (minutes on foot):`,
+    publicBrief.mapRoutesText,
+    ``,
     `REVEALED EVIDENCE SO FAR:`,
     evidenceBlock,
     ``,
@@ -114,7 +147,7 @@ function buildAnalystPrompt(request: AnalystCheckRequest): string {
     statementBlock,
     ``,
     `LATEST SPEAKER TO EVALUATE: ${request.latestSpeaker}`,
-    `Did ${request.latestSpeaker}'s latest statement contradict any earlier statement, case fact, or revealed evidence?`,
+    `Did ${request.latestSpeaker}'s latest statement imply an impossible/tight travel-time journey on the Town Map OR contradict any earlier statement, case fact, or revealed evidence?`,
   ].join('\n');
 }
 
@@ -131,16 +164,30 @@ function normalizeAnalystResponse(
 ): AnalystCheckResponse {
   logCall('analystService.normalizeAnalystResponse', {
     contradiction: raw.contradiction,
+    type: raw.type,
     severity: raw.severity,
   });
 
   const contradiction = Boolean(raw.contradiction);
+  const rawType = typeof raw.type === 'string' ? raw.type.trim().toLowerCase() : '';
+  let type: AnalystFlagType = 'none';
+  if (contradiction) {
+    type = rawType === 'travel_time' ? 'travel_time' : 'contradiction';
+  }
+
   const severityNum = Number(raw.severity);
   const severity: ContradictionSeverity =
-    severityNum === 3 ? 3 : severityNum === 2 ? 2 : 1;
+    type === 'travel_time'
+      ? 1
+      : severityNum === 3
+        ? 3
+        : severityNum === 2
+          ? 2
+          : 1;
 
   return {
     contradiction,
+    type,
     speaker: typeof raw.speaker === 'string' && raw.speaker.trim() ? raw.speaker.trim() : fallbackSpeaker,
     earlier_quote: typeof raw.earlier_quote === 'string' ? raw.earlier_quote.trim() : '',
     new_quote: typeof raw.new_quote === 'string' ? raw.new_quote.trim() : '',

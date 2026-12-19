@@ -47,24 +47,23 @@ export type GameAction =
   | { type: 'DISMISS_EVIDENCE_CARD' }
   | { type: 'SET_HESITATION_SECONDS'; seconds: number | null }
   | { type: 'SET_ANALYST_CHECKING'; checking: boolean }
+  | { type: 'SET_FINAL_FOLLOWUP'; active: boolean }
   | { type: 'BEGIN_ARREST_SEQUENCE' }
   | { type: 'BEGIN_END_SEQUENCE' }
-  | { type: 'FINISH_VERDICT'; reason?: string }
+  | { type: 'FINISH_VERDICT'; reason?: string; closingLine?: string }
   | { type: 'RESET_GAME'; keepNames?: boolean };
 
 /**
  * Computes the final verdict string from the shared suspicion score.
+ * Checkpoint 3B rule: suspicion >= 70 accuses/arrests the player; below 70 walks free.
  *
  * @param suspicion - Final clamped suspicion score (`0–100`).
- * @returns `'ARRESTED'`, `'WALK FREE (BARELY)'`, or `'WALK FREE'`.
+ * @returns `'ARRESTED'` or `'WALK FREE'`.
  */
 export function computeVerdict(suspicion: number): VerdictOutcome {
   logCall('gameReducer.computeVerdict', { suspicion });
-  if (suspicion >= CONFIG.GAME_RULES.ARREST_THRESHOLD) {
+  if (suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD) {
     return 'ARRESTED';
-  }
-  if (suspicion >= CONFIG.GAME_RULES.BARELY_WALK_FREE_MIN) {
-    return 'WALK FREE (BARELY)';
   }
   return 'WALK FREE';
 }
@@ -109,8 +108,10 @@ export function createInitialGameState(suspects?: SuspectsPair): GameState {
     activeEvidenceCard: null,
     hesitationSecondsLeft: null,
     isAnalystChecking: false,
+    isFinalFollowUp: false,
     isClosingForArrest: false,
     isEndingInterrogation: false,
+    closingLine: null,
     verdict: null,
     verdictReason: null,
   };
@@ -303,10 +304,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'SET_ANALYST_CHECKING':
       return { ...state, isAnalystChecking: action.checking };
 
+    case 'SET_FINAL_FOLLOWUP':
+      return { ...state, isFinalFollowUp: action.active };
+
     case 'BEGIN_ARREST_SEQUENCE':
       return {
         ...state,
         isClosingForArrest: true,
+        isFinalFollowUp: false,
         activeSpeaker: null,
         hesitationSecondsLeft: null,
       };
@@ -315,6 +320,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         isEndingInterrogation: true,
+        isFinalFollowUp: false,
         activeSpeaker: null,
         hesitationSecondsLeft: null,
       };
@@ -326,14 +332,16 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         connectionStatus: 'closed',
         isInspectorSpeaking: false,
         isInspectorThinking: false,
+        isFinalFollowUp: false,
         activeSpeaker: null,
         hesitationSecondsLeft: null,
+        closingLine: action.closingLine ?? state.closingLine,
         verdict: computeVerdict(state.suspicion),
         verdictReason:
           action.reason ??
-          (state.suspicion >= CONFIG.GAME_RULES.ARREST_THRESHOLD
-            ? 'Shared suspicion reached 100 — immediate arrest ordered.'
-            : `All ${CONFIG.GAME_RULES.TOTAL_ROUNDS} rounds completed.`),
+          (state.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD
+            ? `Final suspicion reached ${state.suspicion}/100 — ARRESTED.`
+            : `Final suspicion stayed at ${state.suspicion}/100 — WALK FREE.`),
       };
 
     case 'RESET_GAME':

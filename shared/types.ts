@@ -24,6 +24,12 @@ export type EvidenceId = 'E1' | 'E2' | 'E3';
 /** Contradiction severity returned by the Analyst agent. */
 export type ContradictionSeverity = 1 | 2 | 3;
 
+/** Category of finding emitted by the map-aware Analyst agent. */
+export type AnalystFlagType = 'contradiction' | 'travel_time' | 'none';
+
+/** Binary accusation outcome decided by game rules (`suspicion >= 70`). */
+export type ClosingOutcome = 'ARRESTED' | 'WALK FREE';
+
 /** Connection lifecycle state for the Gemini Live API Inspector session. */
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'closed';
 
@@ -54,7 +60,7 @@ export interface CaseFileData {
 }
 
 /** Kind of entry recorded inside the Inspector's notebook transcript. */
-export type TranscriptEntryKind = 'dialogue' | 'contradiction' | 'evidence' | 'system';
+export type TranscriptEntryKind = 'dialogue' | 'contradiction' | 'evidence' | 'system' | 'followup';
 
 /** Single chronological entry in the Inspector's notebook. */
 export interface TranscriptEntry {
@@ -114,8 +120,10 @@ export interface GameState {
   activeEvidenceCard: EvidenceId | null;
   hesitationSecondsLeft: number | null;
   isAnalystChecking: boolean;
+  isFinalFollowUp: boolean;
   isClosingForArrest: boolean;
   isEndingInterrogation: boolean;
+  closingLine: string | null;
   verdict: VerdictOutcome | null;
   verdictReason: string | null;
 }
@@ -151,11 +159,50 @@ export interface AnalystCheckRequest {
 /** Strict JSON response contract returned by the Analyst agent. */
 export interface AnalystCheckResponse {
   contradiction: boolean;
+  type: AnalystFlagType;
   speaker: string;
   earlier_quote: string;
   new_quote: string;
   explanation: string;
   severity: ContradictionSeverity;
+}
+
+/** Payload sent from client to `POST /api/closing/final-question`. */
+export interface FinalFollowUpRequest {
+  suspects: SuspectsPair;
+  caseSummary: string;
+  revealedEvidence: EvidenceItem[];
+  statements: AnalystStatementItem[];
+}
+
+/** Strict JSON response returned by `POST /api/closing/final-question`. */
+export interface FinalFollowUpResponse {
+  question: string;
+  weakPoint: string;
+}
+
+/** Compact contradiction summary passed into `POST /api/closing/verdict-line`. */
+export interface ClosingContradictionSummary {
+  earlier_quote: string;
+  new_quote: string;
+  explanation: string;
+  severity: ContradictionSeverity;
+}
+
+/** Payload sent from client to `POST /api/closing/verdict-line`. */
+export interface ClosingLineRequest {
+  outcome: ClosingOutcome;
+  suspicion: number;
+  suspects: SuspectsPair;
+  statements: AnalystStatementItem[];
+  contradictions: ClosingContradictionSummary[];
+}
+
+/** Strict JSON response returned by `POST /api/closing/verdict-line`. */
+export interface ClosingLineResponse {
+  outcome: ClosingOutcome;
+  line: string;
+  citedContradiction: string;
 }
 
 /** Response returned by `GET /api/health`. */

@@ -16,13 +16,19 @@ import type { FunctionCall } from '@google/genai';
 import { CONFIG } from '../../../shared/config.js';
 import type {
   AnalystStatementItem,
+  ClosingOutcome,
   EvidenceId,
   GameState,
   SuspectSlot,
 } from '../../../shared/types.js';
 import { PcmMicCapture } from '../audio/pcmCapture.js';
 import { PcmAudioPlayer } from '../audio/pcmPlayback.js';
-import { requestAnalystCheck, requestLiveToken } from '../services/backendApi.js';
+import {
+  requestAnalystCheck,
+  requestClosingLine,
+  requestFinalFollowUp,
+  requestLiveToken,
+} from '../services/backendApi.js';
 import { InspectorLiveClient } from '../services/inspectorLiveClient.js';
 import type { GameAction } from '../state/gameReducer.js';
 import { logCall, logError, logInfo } from '../utils/logger.js';
@@ -96,6 +102,7 @@ export function useInterrogationController(
 
   const turnCompletePendingRef = useRef(false);
   const pendingVerdictAfterAudioRef = useRef<string | null>(null);
+  const pendingClosingLineRef = useRef<string | null>(null);
   const queuedAnalystNoteRef = useRef<string | null>(null);
   const hesitationIntervalRef = useRef<number | null>(null);
   const hesitationPenalizedThisTurnRef = useRef(false);
@@ -107,6 +114,8 @@ export function useInterrogationController(
   const lastSpeakerRef = useRef<SuspectSlot>('suspect1');
   const suspectAnswersCountRef = useRef(0);
   const inspectorSpokeThisTurnRef = useRef(false);
+  const finalFollowUpPhaseRef = useRef<'idle' | 'generating' | 'awaiting_answer' | 'completed'>('idle');
+  const concludingRef = useRef(false);
 
   /** Clears the active 5-second hesitation countdown timer. */
   const clearHesitationTimer = useCallback(() => {
@@ -117,22 +126,190 @@ export function useInterrogationController(
     dispatch({ type: 'SET_HESITATION_SECONDS', seconds: null });
   }, [dispatch]);
 
-  /** Finalizes the current game and transitions cleanly to the Verdict screen. */
+  /** Collects the full statement log including Rohan's prior Room 01 statements. */
+  const collectAllStatements = useCallback((): AnalystStatementItem[] => {
+    const snapshot = stateRef.current;
+    const liveStatements = snapshot.transcript
+      .filter((entry) => entry.kind === 'dialogue' && entry.text.trim().length > 0)
+      .map((entry) => ({ speaker: entry.speaker, text: entry.text.trim() }));
+    return [...priorStatementsRef.current, ...liveStatements];
+  }, []);
+
+  /** Collects revealed evidence items with Suspect 1 placeholder substituted. */
+  const collectRevealedEvidence = useCallback(() => {
+    const snapshot = stateRef.current;
+    return CONFIG.CASE_FILE.evidence
+      .filter((item) => snapshot.revealedEvidence.includes(item.id))
+      .map((item) => ({
+        ...item,
+        text: item.text.replace('Suspect 1', snapshot.suspects.suspect1),
+      }));
+  }, []);
+
+  /** Finalizes the current game and transitions cleanly to the Ending experience. */
   const finalizeVerdict = useCallback(
-    (reason: string) => {
-      logCall('useInterrogationController.finalizeVerdict', { reason });
+    (reason: string, closingLine?: string) => {
+      logCall('useInterrogationController.finalizeVerdict', {
+        reason,
+        hasClosingLine: Boolean(closingLine),
+      });
       clearHesitationTimer();
       if (fallbackVerdictTimerRef.current !== null) {
         window.clearTimeout(fallbackVerdictTimerRef.current);
         fallbackVerdictTimerRef.current = null;
       }
+      const resolvedLine = closingLine ?? pendingClosingLineRef.current ?? undefined;
       pendingVerdictAfterAudioRef.current = null;
+      pendingClosingLineRef.current = null;
       micRef.current?.stopTransmitting();
       liveClientRef.current?.close();
-      dispatch({ type: 'FINISH_VERDICT', reason });
+      dispatch({ type: 'FINISH_VERDICT', reason, closingLine: resolvedLine });
     },
     [clearHesitationTimer, dispatch]
   );
+
+  /** Fetches the Gemini closing line matched to game logic's outcome and concludes. */
+  const concludeWithAccusation = useCallback(
+    async (reason: string, immediate = false) => {
+      if (concludingRef.current || stateRef.current.screen !== 'interrogation') {
+        return;
+      }
+      concludingRef.current = true;
+      const snapshot = stateRef.current;
+      const outcome: ClosingOutcome =
+        snapshot.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD ? 'ARRESTED' : 'WALK FREE';
+      const fallbackLine =
+        outcome === 'ARRESTED'
+          ? CONFIG.ENDINGS.FALLBACK_ARREST_LINE
+          : CONFIG.ENDINGS.FALLBACK_RELEASE_LINE;
+
+      logCall('useInterrogationController.concludeWithAccusation', {
+        reason,
+        outcome,
+        suspicion: snapshot.suspicion,
+        immediate,
+      });
+
+      clearHesitationTimer();
+      micRef.current?.stopTransmitting();
+      dispatch({ type: 'BEGIN_END_SEQUENCE' });
+
+      let closingLine: string = fallbackLine;
+      try {
+        const resp = await requestClosingLine({
+          outcome,
+          suspicion: snapshot.suspicion,
+          suspects: snapshot.suspects,
+          statements: collectAllStatements(),
+          contradictions: snapshot.contradictions.map((c) => ({
+            earlier_quote: c.earlier_quote,
+            new_quote: c.new_quote,
+            explanation: c.explanation,
+            severity: c.severity,
+          })),
+        });
+        if (resp.line.trim()) {
+          closingLine = resp.line.trim();
+        }
+      } catch (error) {
+        logError('Closing verdict-line request failed; using fallback quote', error);
+      }
+
+      if (stateRef.current.screen !== 'interrogation') {
+        return;
+      }
+
+      pendingClosingLineRef.current = closingLine;
+      const canSpeakClosing =
+        !immediate && stateRef.current.connectionStatus === 'connected' && Boolean(liveClientRef.current);
+
+      if (!canSpeakClosing) {
+        finalizeVerdict(reason, closingLine);
+        return;
+      }
+
+      pendingVerdictAfterAudioRef.current = reason;
+      liveClientRef.current?.sendContextText(
+        `[CLOSING VERDICT LINE: Deliver this exact closing line dramatically as your final statement, then stop: "${closingLine}"]`,
+        true
+      );
+
+      if (fallbackVerdictTimerRef.current !== null) {
+        window.clearTimeout(fallbackVerdictTimerRef.current);
+      }
+      fallbackVerdictTimerRef.current = window.setTimeout(() => {
+        finalizeVerdict(reason, closingLine);
+      }, CONFIG.GAME_RULES.END_INTERROGATION_WAIT_MS);
+    },
+    [clearHesitationTimer, collectAllStatements, dispatch, finalizeVerdict]
+  );
+
+  /** Generates and delivers the ONE post-Round-5 final follow-up question. */
+  const triggerFinalFollowUp = useCallback(async () => {
+    if (
+      finalFollowUpPhaseRef.current !== 'idle' ||
+      stateRef.current.isClosingForArrest ||
+      stateRef.current.isEndingInterrogation ||
+      stateRef.current.screen !== 'interrogation'
+    ) {
+      return;
+    }
+
+    finalFollowUpPhaseRef.current = 'generating';
+    const snapshot = stateRef.current;
+    logCall('useInterrogationController.triggerFinalFollowUp', {
+      suspect1: snapshot.suspects.suspect1,
+      suspicion: snapshot.suspicion,
+    });
+
+    dispatch({ type: 'SET_FINAL_FOLLOWUP', active: true });
+    dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+
+    let question = `${snapshot.suspects.suspect1}, before I close this file, explain the biggest gap in your timeline between the chai stall, the pandal, and 9:20 PM.`;
+    let weakPoint = 'Timeline gap between locations';
+
+    try {
+      const followUp = await requestFinalFollowUp({
+        suspects: snapshot.suspects,
+        caseSummary: CONFIG.CASE_FILE.summary,
+        revealedEvidence: collectRevealedEvidence(),
+        statements: collectAllStatements(),
+      });
+      if (followUp.question.trim()) {
+        question = followUp.question.trim();
+      }
+      if (followUp.weakPoint.trim()) {
+        weakPoint = followUp.weakPoint.trim();
+      }
+    } catch (error) {
+      logError('Final follow-up generation failed; using fallback question', error);
+    }
+
+    if (
+      stateRef.current.screen !== 'interrogation' ||
+      stateRef.current.isClosingForArrest
+    ) {
+      return;
+    }
+
+    finalFollowUpPhaseRef.current = 'awaiting_answer';
+    dispatch({
+      type: 'ADD_NOTEBOOK_ENTRY',
+      entry: {
+        kind: 'followup',
+        speaker: 'FINAL QUESTION',
+        text: `Focusing on: ${weakPoint}`,
+        isFinal: true,
+      },
+    });
+
+    const promptCue = `[FINAL FOLLOW-UP QUESTION: Call set_current_suspect("${snapshot.suspects.suspect1}") and ask ${snapshot.suspects.suspect1} this one final question about the weakest point in their story: "${question}" Do NOT call end_interrogation() yet; wait for their answer.]`;
+    if (stateRef.current.isInspectorSpeaking) {
+      queuedAnalystNoteRef.current = promptCue;
+    } else {
+      liveClientRef.current?.sendContextText(promptCue, true);
+    }
+  }, [collectAllStatements, collectRevealedEvidence, dispatch]);
 
   /** Triggers immediate arrest sequence when shared suspicion reaches 100. */
   const triggerArrestSequence = useCallback(
@@ -142,6 +319,7 @@ export function useInterrogationController(
         return;
       }
       logCall('useInterrogationController.triggerArrestSequence', { sourceReason });
+      concludingRef.current = true;
       clearHesitationTimer();
       micRef.current?.stopTransmitting();
       dispatch({ type: 'BEGIN_ARREST_SEQUENCE' });
@@ -155,7 +333,30 @@ export function useInterrogationController(
         },
       });
 
+      pendingClosingLineRef.current = CONFIG.ENDINGS.FALLBACK_ARREST_LINE;
       pendingVerdictAfterAudioRef.current = 'Shared suspicion hit 100 — ARRESTED.';
+
+      void requestClosingLine({
+        outcome: 'ARRESTED',
+        suspicion: CONFIG.GAME_RULES.MAX_SUSPICION,
+        suspects: current.suspects,
+        statements: collectAllStatements(),
+        contradictions: current.contradictions.map((c) => ({
+          earlier_quote: c.earlier_quote,
+          new_quote: c.new_quote,
+          explanation: c.explanation,
+          severity: c.severity,
+        })),
+      })
+        .then((resp) => {
+          if (resp.line.trim()) {
+            pendingClosingLineRef.current = resp.line.trim();
+          }
+        })
+        .catch((error) => {
+          logError('Arrest closing line request failed; using fallback quote', error);
+        });
+
       liveClientRef.current?.sendContextText(
         '[Suspicion reached 100. Deliver ONE short, theatrical closing arrest line now and call end_interrogation().]',
         true
@@ -165,10 +366,13 @@ export function useInterrogationController(
         window.clearTimeout(fallbackVerdictTimerRef.current);
       }
       fallbackVerdictTimerRef.current = window.setTimeout(() => {
-        finalizeVerdict('Shared suspicion hit 100 — ARRESTED.');
+        finalizeVerdict(
+          'Shared suspicion hit 100 — ARRESTED.',
+          pendingClosingLineRef.current ?? CONFIG.ENDINGS.FALLBACK_ARREST_LINE
+        );
       }, CONFIG.GAME_RULES.ARREST_CLOSING_FALLBACK_MS);
     },
-    [clearHesitationTimer, dispatch, finalizeVerdict]
+    [clearHesitationTimer, collectAllStatements, dispatch, finalizeVerdict]
   );
 
   /** Applies suspicion delta and automatically starts the arrest sequence at 100. */
@@ -289,15 +493,12 @@ export function useInterrogationController(
     }
   }, [dispatch, finalizeVerdict, startHesitationTimer]);
 
-  /** Invokes the server-side Gemini 4 Neon Analyst on the full statement log. */
+  /** Invokes the server-side map-aware Gemini 4 Neon Analyst on the full statement log. */
   const runAnalystCheck = useCallback(
     async (speakerSlot: SuspectSlot) => {
       const snapshot = stateRef.current;
       const latestSpeaker = snapshot.suspects[speakerSlot];
-      const liveStatements = snapshot.transcript
-        .filter((entry) => entry.kind === 'dialogue' && entry.text.trim().length > 0)
-        .map((entry) => ({ speaker: entry.speaker, text: entry.text.trim() }));
-      const statements = [...priorStatementsRef.current, ...liveStatements];
+      const statements = collectAllStatements();
 
       if (statements.length < 2) {
         return;
@@ -309,12 +510,7 @@ export function useInterrogationController(
         priorStatementCount: priorStatementsRef.current.length,
       });
 
-      const revealedEvidence = CONFIG.CASE_FILE.evidence
-        .filter((item) => snapshot.revealedEvidence.includes(item.id))
-        .map((item) => ({
-          ...item,
-          text: item.text.replace('Suspect 1', snapshot.suspects.suspect1),
-        }));
+      const revealedEvidence = collectRevealedEvidence();
 
       dispatch({ type: 'SET_ANALYST_CHECKING', checking: true });
       try {
@@ -327,6 +523,31 @@ export function useInterrogationController(
         });
 
         if (result.contradiction && stateRef.current.screen === 'interrogation') {
+          if (result.type === 'travel_time') {
+            // Checkpoint 3B: travel-time squeeze triggers a FOLLOW-UP, NOT an instant theft penalty!
+            dispatch({
+              type: 'ADD_NOTEBOOK_ENTRY',
+              entry: {
+                kind: 'followup',
+                speaker: 'TRAVEL TIME CHECK',
+                text:
+                  result.explanation ||
+                  'That journey is tighter than the Town Map walking time — follow-up requested.',
+                isFinal: true,
+              },
+            });
+
+            if (!stateRef.current.isClosingForArrest) {
+              const followUpNote = `[Analyst travel-time follow-up: ${result.explanation}. Ask them directly how they got there in time (for example: "The stall is eight minutes on foot. Did you fly?"). Do NOT add suspicion yet; only raise suspicion on their next turn if their explanation does not hold up.]`;
+              if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
+                queuedAnalystNoteRef.current = followUpNote;
+              } else {
+                liveClientRef.current?.sendContextText(followUpNote, true);
+              }
+            }
+            return;
+          }
+
           const added =
             CONFIG.GAME_RULES.SUSPICION_DELTAS.CONTRADICTION_SEVERITY[result.severity] ?? 10;
 
@@ -366,7 +587,7 @@ export function useInterrogationController(
         dispatch({ type: 'SET_ANALYST_CHECKING', checking: false });
       }
     },
-    [applySuspicion, dispatch]
+    [applySuspicion, collectAllStatements, collectRevealedEvidence, dispatch]
   );
 
   /** Executes a batch of tool calls emitted by Inspector Deshmukh. */
@@ -445,18 +666,29 @@ export function useInterrogationController(
           }
 
           case 'end_interrogation': {
-            dispatch({ type: 'BEGIN_END_SEQUENCE' });
-            pendingVerdictAfterAudioRef.current =
-              snapshot.suspicion >= CONFIG.GAME_RULES.ARREST_THRESHOLD
-                ? 'Shared suspicion hit 100 — ARRESTED.'
-                : `All ${CONFIG.GAME_RULES.TOTAL_ROUNDS} rounds completed.`;
-            client?.sendToolResponse(call.id, call.name, { ok: true });
-            if (fallbackVerdictTimerRef.current !== null) {
-              window.clearTimeout(fallbackVerdictTimerRef.current);
+            if (
+              finalFollowUpPhaseRef.current === 'idle' &&
+              snapshot.suspicion < CONFIG.GAME_RULES.ARREST_THRESHOLD
+            ) {
+              client?.sendToolResponse(call.id, call.name, {
+                ok: false,
+                note: 'One final follow-up question is required before ending.',
+              });
+              void triggerFinalFollowUp();
+              break;
             }
-            fallbackVerdictTimerRef.current = window.setTimeout(() => {
-              finalizeVerdict(pendingVerdictAfterAudioRef.current ?? 'Interrogation concluded.');
-            }, CONFIG.GAME_RULES.END_INTERROGATION_WAIT_MS);
+
+            if (snapshot.isClosingForArrest) {
+              client?.sendToolResponse(call.id, call.name, { ok: true });
+              break;
+            }
+
+            client?.sendToolResponse(call.id, call.name, { ok: true });
+            void concludeWithAccusation(
+              snapshot.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD
+                ? `Final suspicion ${snapshot.suspicion}/100 — ARRESTED.`
+                : `All ${CONFIG.GAME_RULES.TOTAL_ROUNDS} rounds and final follow-up completed.`
+            );
             break;
           }
 
@@ -468,7 +700,7 @@ export function useInterrogationController(
         }
       }
     },
-    [applySuspicion, dispatch, finalizeVerdict]
+    [applySuspicion, concludeWithAccusation, dispatch, triggerFinalFollowUp]
   );
 
   /** Handles Push-to-Talk button/key press for the chosen suspect. */
@@ -561,9 +793,15 @@ export function useInterrogationController(
       liveClientRef.current?.endPushToTalk();
 
       suspectAnswersCountRef.current += 1;
+      const isSoloRoom02 = priorStatementsRef.current.length > 0;
+      const answersRequiredForRound5 = isSoloRoom02
+        ? CONFIG.GAME_RULES.TOTAL_ROUNDS
+        : CONFIG.GAME_RULES.TOTAL_ROUNDS * 2;
       const computedRound = Math.min(
         CONFIG.GAME_RULES.TOTAL_ROUNDS,
-        Math.floor(suspectAnswersCountRef.current / 2) + 1
+        isSoloRoom02
+          ? suspectAnswersCountRef.current
+          : Math.floor(suspectAnswersCountRef.current / 2) + 1
       );
       if (computedRound !== stateRef.current.round) {
         dispatch({ type: 'SET_ROUND', round: computedRound });
@@ -577,10 +815,28 @@ export function useInterrogationController(
           type: 'FINALIZE_TRANSCRIPT_TURN',
           speaker: stateRef.current.suspects[slot].toUpperCase(),
         });
-        void runAnalystCheck(slot);
+        void (async () => {
+          await runAnalystCheck(slot);
+          if (
+            stateRef.current.screen !== 'interrogation' ||
+            stateRef.current.isClosingForArrest
+          ) {
+            return;
+          }
+          if (finalFollowUpPhaseRef.current === 'awaiting_answer') {
+            finalFollowUpPhaseRef.current = 'completed';
+            dispatch({ type: 'SET_FINAL_FOLLOWUP', active: false });
+            void concludeWithAccusation('Final follow-up answered.');
+          } else if (
+            finalFollowUpPhaseRef.current === 'idle' &&
+            suspectAnswersCountRef.current >= answersRequiredForRound5
+          ) {
+            void triggerFinalFollowUp();
+          }
+        })();
       }, CONFIG.GAME_RULES.ANALYST_TRANSCRIPT_DEBOUNCE_MS);
     },
-    [dispatch, runAnalystCheck]
+    [concludeWithAccusation, dispatch, runAnalystCheck, triggerFinalFollowUp]
   );
 
   /** Retries connecting to the backend token endpoint and Live API. */
@@ -595,11 +851,11 @@ export function useInterrogationController(
     dispatch({ type: 'DISMISS_EVIDENCE_CARD' });
   }, [dispatch]);
 
-  /** Ends the session manually (e.g., if user wants to jump to Verdict after testing). */
+  /** Ends the session manually and fetches Gemini's outcome-matched closing line. */
   const triggerEmergencyExit = useCallback(() => {
     logCall('useInterrogationController.triggerEmergencyExit', {});
-    finalizeVerdict('Interrogation ended early by player.');
-  }, [finalizeVerdict]);
+    void concludeWithAccusation('Interrogation concluded early.', true);
+  }, [concludeWithAccusation]);
 
   // Connect microphone, audio player, and Gemini 4 Live when entering Interrogation screen.
   useEffect(() => {
@@ -617,9 +873,12 @@ export function useInterrogationController(
 
     suspectAnswersCountRef.current = 0;
     pendingVerdictAfterAudioRef.current = null;
+    pendingClosingLineRef.current = null;
     queuedAnalystNoteRef.current = null;
     hesitationPenalizedThisTurnRef.current = false;
     inspectorSpokeThisTurnRef.current = false;
+    finalFollowUpPhaseRef.current = 'idle';
+    concludingRef.current = false;
 
     dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connecting', error: null });
 

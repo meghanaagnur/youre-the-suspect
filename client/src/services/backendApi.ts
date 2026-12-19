@@ -3,18 +3,23 @@
  *
  * Feature:
  *   Typed fetch wrappers for communicating with the local Express backend
- *   (`/api/health`, `/api/live/token`, `/api/analyst/check`).
+ *   (`/api/health`, `/api/live/token`, `/api/analyst/check`, `/api/closing/*`).
  *
  * Use cases:
  *   - Check backend and `GEMINI_API_KEY` readiness on the Title screen.
  *   - Mint single-use `v1beta` ephemeral tokens for the Live API Inspector.
  *   - Submit full statement logs to the Gemini 4 Neon Analyst agent.
+ *   - Request the post-Round-5 final follow-up question and closing verdict line.
  */
 
 import { CONFIG } from '../../../shared/config.js';
 import type {
   AnalystCheckRequest,
   AnalystCheckResponse,
+  ClosingLineRequest,
+  ClosingLineResponse,
+  FinalFollowUpRequest,
+  FinalFollowUpResponse,
   HealthResponse,
   LiveTokenResponse,
 } from '../../../shared/types.js';
@@ -133,6 +138,87 @@ export async function requestAnalystCheck(
   } catch (error) {
     logError('Analyst check API call failed', error, {
       latestSpeaker: request.latestSpeaker,
+    });
+    throw error;
+  }
+}
+
+/**
+ * Requests ONE post-Round-5 final follow-up question targeting the weakest point
+ * in the player's transcript from Gemini 4 Neon.
+ *
+ * @param request - Suspects, public case summary, revealed evidence, and transcript.
+ * @returns Structured `{ question, weakPoint }` response.
+ */
+export async function requestFinalFollowUp(
+  request: FinalFollowUpRequest
+): Promise<FinalFollowUpResponse> {
+  logCall('backendApi.requestFinalFollowUp', {
+    suspect1: request.suspects.suspect1,
+    statementCount: request.statements.length,
+    revealedEvidenceCount: request.revealedEvidence.length,
+  });
+
+  try {
+    const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/closing/final-question`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const result = await parseJsonOrThrow<FinalFollowUpResponse>(response);
+    logGeminiCall({
+      scope: 'backend.finalFollowUp',
+      model: CONFIG.MODELS.ANALYST,
+      prompt: {
+        suspect1: request.suspects.suspect1,
+        statementCount: request.statements.length,
+      },
+      output: result,
+    });
+    return result;
+  } catch (error) {
+    logError('Final follow-up API call failed', error);
+    throw error;
+  }
+}
+
+/**
+ * Requests Inspector Deshmukh's closing accusation or release line matched to
+ * the binary outcome decided by game logic.
+ *
+ * @param request - Outcome (`ARRESTED` | `WALK FREE`), suspicion, transcript, and contradictions.
+ * @returns Structured `{ outcome, line, citedContradiction }` response.
+ */
+export async function requestClosingLine(
+  request: ClosingLineRequest
+): Promise<ClosingLineResponse> {
+  logCall('backendApi.requestClosingLine', {
+    outcome: request.outcome,
+    suspicion: request.suspicion,
+    contradictionCount: request.contradictions.length,
+  });
+
+  try {
+    const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/closing/verdict-line`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const result = await parseJsonOrThrow<ClosingLineResponse>(response);
+    logGeminiCall({
+      scope: 'backend.closingLine',
+      model: CONFIG.MODELS.ANALYST,
+      prompt: {
+        outcome: request.outcome,
+        suspicion: request.suspicion,
+        contradictionCount: request.contradictions.length,
+      },
+      output: result,
+    });
+    return result;
+  } catch (error) {
+    logError('Closing verdict-line API call failed', error, {
+      outcome: request.outcome,
     });
     throw error;
   }

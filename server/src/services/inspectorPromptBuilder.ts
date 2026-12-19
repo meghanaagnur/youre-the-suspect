@@ -78,6 +78,9 @@ export function buildInspectorSystemInstruction(suspect1: string, suspect2: stri
     `- "[NAME interrupted]" means the wrong suspect jumped in out of turn — scold them briefly while staying in character.`,
     `- "[NAME hesitated for more than 5 seconds]" means they froze — mock their hesitation briefly and demand an answer.`,
     `- "[Analyst note: ...]" is a verified contradiction caught by your forensic desk — confront the suspect immediately with dramatic flair!`,
+    `- "[Analyst travel-time follow-up: ...]" means a claimed journey is tight or impossible on foot according to the Town Map — ask a sharp follow-up about HOW they got there in time (e.g., "The stall is eight minutes on foot. Did you fly?"). Do NOT call update_suspicion yet; only raise suspicion after their answer if it fails to hold up.`,
+    `- "[FINAL FOLLOW-UP QUESTION: ...]" means ask that exact final question about the weakest point in their story and wait for their answer before concluding.`,
+    `- "[CLOSING VERDICT LINE: ...]" means deliver that exact closing line dramatically as your final statement, then stop.`,
     `- "[Suspicion reached 100...]" means deliver ONE short, theatrical arrest line and call end_interrogation().`,
     `- "[Begin interrogation...]" means start Round 1 immediately by calling set_current_suspect and asking your first question.`,
   ].join('\n');

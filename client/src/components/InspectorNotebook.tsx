@@ -29,6 +29,7 @@ interface InspectorNotebookProps {
 function getEntryClass(entry: TranscriptEntry): string {
   if (entry.kind === 'contradiction') return 'contradiction';
   if (entry.kind === 'evidence') return 'evidence';
+  if (entry.kind === 'followup') return 'evidence';
   if (entry.kind === 'system') return 'system';
   return entry.speaker === 'INSPECTOR' ? 'inspector' : 'suspect';
 }

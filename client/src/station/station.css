@@ -403,7 +403,7 @@
 
 .station-unlock-toast {
   position: fixed;
-  top: 3.9rem;
+  top: 4.5rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
@@ -615,11 +615,11 @@
 
 .agreed-story-hud.compact {
   top: auto;
-  bottom: 7.4rem;
+  bottom: 8.8rem;
   left: 50%;
   transform: translateX(-50%);
-  width: min(440px, 46vw);
-  background: rgba(12, 16, 24, 0.88);
+  width: min(390px, 44vw);
+  background: rgba(12, 16, 24, 0.9);
   z-index: 24;
 }
 

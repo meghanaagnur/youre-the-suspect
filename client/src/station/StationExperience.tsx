@@ -18,8 +18,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { GameState } from '../../../shared/types.js';
+import { EndingExperience } from '../endings/EndingExperience.js';
 import { InterrogationScreen } from '../screens/InterrogationScreen.js';
-import { VerdictScreen } from '../screens/VerdictScreen.js';
 import type { GameAction } from '../state/gameReducer.js';
 import { STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
@@ -250,34 +250,41 @@ export function StationExperience({
       />
 
       {machineState.mode === 'INTERROGATION' && (
-        <>
-          <CctvOverlay />
-          <div className="station-interrogation-overlay">
-            {gameState.screen === 'verdict' ? (
-              <VerdictScreen state={gameState} onPlayAgain={handleLeaveRoom} />
-            ) : (
+        gameState.screen === 'verdict' ? (
+          <EndingExperience
+            gameState={gameState}
+            knockUsed={eavesdrop.knockUsed}
+            knockSucceeded={eavesdrop.knockSucceeded}
+            onPlayAgain={handleRestart}
+          />
+        ) : (
+          <>
+            <CctvOverlay />
+            <div className="station-interrogation-overlay">
               <InterrogationScreen
                 state={gameState}
                 dispatch={gameDispatch}
                 priorStatements={eavesdrop.priorStatements}
               />
-            )}
-          </div>
-        </>
+            </div>
+          </>
+        )
       )}
 
       <TownMapOverlay open={machineState.isMapOpen} onClose={handleCloseMap} />
 
-      <StationHud
-        machineState={machineState}
-        nearbyPrompt={alibiPrep.isActive ? null : nearbyPrompt}
-        unlockNotice={eavesdrop.unlockNoticeVisible ? STORY_CASE.door02UnlockedNotice : null}
-        agreedStoryText={alibiPrep.agreedStoryText}
-        showAgreedStory={gameState.screen !== 'verdict'}
-        canLeaveRoom={canLeaveRoom}
-        showLeaveButton={gameState.screen !== 'verdict'}
-        onLeaveRoom={handleLeaveRoom}
-      />
+      {gameState.screen !== 'verdict' && (
+        <StationHud
+          machineState={machineState}
+          nearbyPrompt={alibiPrep.isActive ? null : nearbyPrompt}
+          unlockNotice={eavesdrop.unlockNoticeVisible ? STORY_CASE.door02UnlockedNotice : null}
+          agreedStoryText={alibiPrep.agreedStoryText}
+          showAgreedStory={true}
+          canLeaveRoom={canLeaveRoom}
+          showLeaveButton={true}
+          onLeaveRoom={handleLeaveRoom}
+        />
+      )}
     </div>
   );
 }

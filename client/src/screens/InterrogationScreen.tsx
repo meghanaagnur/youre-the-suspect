@@ -92,7 +92,9 @@ export function InterrogationScreen({
       <header className="room-topbar">
         <div className="topbar-left">
           <div className="round-badge">
-            ROUND {state.round} / {CONFIG.GAME_RULES.TOTAL_ROUNDS}
+            {state.isFinalFollowUp
+              ? 'FINAL QUESTION'
+              : `ROUND ${state.round} / ${CONFIG.GAME_RULES.TOTAL_ROUNDS}`}
           </div>
           <span className="case-code-chip">
             CASE {CONFIG.CASE_FILE.id} · {CONFIG.CASE_FILE.title.toUpperCase()}
