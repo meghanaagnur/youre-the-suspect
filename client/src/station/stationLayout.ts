@@ -79,7 +79,7 @@ export const WATER_COOLER_OBSTACLE: FloorBounds = {
 export const STATION_INTERACTABLES: readonly StationInteractable[] = [
   {
     id: 'town-map',
-    prompt: '[E] Study the map',
+    prompt: '[E] Study museum floor plan',
     x: -3.55,
     z: 3.05,
   },

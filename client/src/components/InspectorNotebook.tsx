@@ -69,7 +69,7 @@ export function InspectorNotebook({
       <div className="notebook-scroll" ref={scrollRef}>
         {entries.length === 0 ? (
           <p className="notebook-empty">
-            Waiting for Inspector Deshmukh to open the file...
+            Waiting for Inspector Moreau to open the file...
             <br />
             Every word you speak will be logged here.
           </p>

@@ -2,13 +2,14 @@
  * Cast Specifications (`client/src/characters/cast.ts`)
  *
  * Feature:
- *   Central data file defining Inspector Deshmukh, Rohan, and the three selectable
- *   player presets ("Amber dupatta", "Denim jacket", "Red kurta"), plus persistence
- *   helpers for saving the player's chosen preset in `localStorage`.
+ *   Central data file defining Inspector Moreau (Préfecture de Police, Paris),
+ *   Leo (Musée Lumière gala catering staff), and the three selectable player presets
+ *   ("Amber dupatta", "Denim jacket", "Red kurta"), plus persistence helpers for
+ *   saving the player's chosen preset in `localStorage`.
  *
  * Use cases:
  *   - Supply consistent character visuals across the Title screen preview cards,
- *     walkable 3D station, Room 01 frosted glass silhouette, and Room 02 CCTV view.
+ *     walkable 3D Hall, clear 6 m glass wall view, and Room CCTV interrogation.
  *   - Swap or tune any character's palette/accessories from one single file.
  */
 
@@ -16,49 +17,45 @@ import { CONFIG } from '../../../shared/config.js';
 import { logCall } from '../utils/logger.js';
 import type { CharacterSpec, PlayerPresetId } from './characterTypes.js';
 
-/** Inspector Deshmukh (50s, Pune Police, khaki uniform, moustache, cap, glasses). */
+/** Inspector Moreau (50s, Préfecture de Police Paris — charcoal suit/trench, grey temples, moustache, glasses). */
 export const INSPECTOR_SPEC: CharacterSpec = {
-  id: 'inspector-deshmukh',
-  displayName: 'Inspector Deshmukh',
-  outfitSummary: 'Khaki uniform, rolled sleeves, cap & moustache',
-  signatureColor: '#b7a069',
-  skinColor: '#b97c52',
-  hairColor: '#1e1c1a',
-  templeGreyColor: '#a3aab5',
+  id: 'inspector-moreau',
+  displayName: 'Inspector Moreau',
+  outfitSummary: 'Charcoal detective suit, grey temples, moustache & glasses',
+  signatureColor: '#3a4559',
+  skinColor: '#d9b293',
+  hairColor: '#25262c',
+  templeGreyColor: '#b4bcc8',
   hairStyle: 'inspector-grey-temples',
-  torsoColor: '#b7a069',
-  sleeveColor: '#b7a069',
-  trousersColor: '#988352',
-  shoeColor: '#26211d',
+  torsoColor: '#2d3442',
+  sleeveColor: '#2d3442',
+  trousersColor: '#1e232e',
+  shoeColor: '#181617',
   accessories: {
-    policeCap: true,
-    capColor: '#aa935c',
-    badgeColor: '#f2b33d',
+    outerLayerColor: '#2d3442',
+    innerShirtColor: '#ede9df',
     moustache: true,
     foreheadGlasses: true,
-    rolledSleeves: true,
-    beltColor: '#583721',
+    beltColor: '#241b16',
   },
 };
 
-/** Rohan (late 20s, messy black hair, grey hoodie over white kurta, jeans, phone). */
-export const ROHAN_SPEC: CharacterSpec = {
-  id: 'rohan',
-  displayName: 'Rohan',
-  outfitSummary: 'Grey hoodie over white kurta, jeans & phone',
-  signatureColor: '#6a717f',
-  skinColor: '#c1875c',
-  hairColor: '#18181c',
+/** Leo (late 20s, Musée Lumière gala catering staff — black waistcoat over white shirt, dark trousers, phone). */
+export const LEO_SPEC: CharacterSpec = {
+  id: 'leo',
+  displayName: 'Leo',
+  outfitSummary: 'Black gala waistcoat over white shirt, dark trousers & phone',
+  signatureColor: '#5c667a',
+  skinColor: '#d4a684',
+  hairColor: '#1c1816',
   hairStyle: 'messy-blocks',
-  torsoColor: '#6a717f',
-  sleeveColor: '#6a717f',
-  trousersColor: '#2d4363',
-  shoeColor: '#252932',
+  torsoColor: '#232833',
+  sleeveColor: '#eeeae0',
+  trousersColor: '#1a1e28',
+  shoeColor: '#181a20',
   accessories: {
-    outerLayerColor: '#6a717f',
-    innerShirtColor: '#ece7db',
-    longKurtaHem: true,
-    backpackStrapColor: '#2e2924',
+    outerLayerColor: '#232833',
+    innerShirtColor: '#eeeae0',
     holdsPhone: true,
   },
 };

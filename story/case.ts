@@ -2,55 +2,68 @@
  * Single Authoritative Case File (`story/case.ts`)
  *
  * Feature:
- *   Holds ALL mystery story facts in one shared, pure-TypeScript data file consumed
- *   by both the React client (Waiting Room Alibi Prep, Town Map, Room 01 eavesdrop
- *   + knock) and the Express backend (Inspector Deshmukh's public case brief).
+ *   Holds ALL mystery story facts for "The Mona Lisa Switch" in one shared,
+ *   pure-TypeScript data file consumed by both the React client (Hall Alibi Prep,
+ *   Museum Floor Plan, Leo's eavesdrop + glass knock, and Endings) and the Express
+ *   backend (Inspector Moreau's public case brief and the Analyst agent).
  *
  * Use cases:
- *   - Keep the crime, walking-time map, evidence, Rohan's scripted lines, and fixed
- *     truth roles strictly consistent everywhere in the app.
- *   - Expose `getInspectorPublicCaseBrief()` which strips roles, truth timeline,
- *     player secret, and key clue so the Inspector AI NEVER learns who did it.
+ *   - Keep the Musée Lumière crime, 5-room museum walking times, 5 evidence items,
+ *     Leo's scripted lines, and fixed heist truth strictly consistent everywhere.
+ *   - Expose `getInspectorPublicCaseBrief()` which strips hidden roles, truth timeline,
+ *     and secret plan so Inspector Moreau NEVER sees who actually swapped the painting.
  */
 
 import type { AnalystStatementItem, EvidenceItem } from '../shared/types.js';
 
-/** Valid map location identifiers. */
-export type LocationId = 'pandal' | 'chai-stall' | 'your-place' | 'shaniwar-wada';
+/** Valid Musée Lumière floor plan room identifiers. */
+export type LocationId =
+  | 'kitchen'
+  | 'grand-gallery'
+  | 'terrace'
+  | 'wine-cellar'
+  | 'loading-dock';
 
-/** Branch filter for lines in Rohan's scripted Room 01 interrogation. */
+/** Branch filter for lines in Leo's scripted interrogation. */
 export type StoryBranch = 'shared' | 'no-knock' | 'knock';
 
 /** Speaker label appearing inside eavesdrop subtitles and prior statements. */
-export type StorySpeaker = 'INSPECTOR' | 'ROHAN';
+export type StorySpeaker = 'INSPECTOR' | 'LEO';
 
-/** Single location dot on the noir paper Town Map (`800×420` viewBox). */
+/** Player's chosen alibi station from Hall Alibi Prep. */
+export type AlibiStation = 'terrace' | 'kitchen';
+
+/** Single room node on the noir paper Museum Floor Plan (`800×420` viewBox). */
 export interface MapLocation {
   id: LocationId;
   name: string;
   subtitle: string;
   x: number;
   y: number;
+  /** Architectural room footprint width/height for the museum floor plan. */
+  roomW: number;
+  roomH: number;
 }
 
-/** Walking route connecting two map locations with time in minutes. */
+/** Walking route connecting two museum rooms with walking time in minutes. */
 export interface MapRoute {
   id: string;
   from: LocationId;
   to: LocationId;
   minutes: number;
+  note?: string;
 }
 
-/** Single reply choice in the Waiting Room Alibi Prep conversation. */
+/** Single reply choice in the Hall Alibi Prep conversation with Leo. */
 export interface AlibiChoice {
   key: '1' | '2' | '3';
   label: string;
-  rohanReply: string;
-  setDepartureTime?: '9:00' | '9:10';
+  partnerReply: string;
+  setStation?: AlibiStation;
   addDetail?: string;
 }
 
-/** Single timed line in Rohan's scripted Room 01 interrogation. */
+/** Single timed line in Leo's scripted interrogation. */
 export interface StoryTimelineLine {
   id: string;
   startSec: number;
@@ -58,11 +71,11 @@ export interface StoryTimelineLine {
   speaker: StorySpeaker;
   text: string;
   branch: StoryBranch;
-  /** True during the key question where a knock steers Rohan onto the safe branch. */
+  /** True during the key question where knocking on the glass steers Leo onto the safe branch. */
   isKnockWindow?: boolean;
 }
 
-/** Public case brief safe to send to Inspector Deshmukh (NO roles or truth). */
+/** Public case brief safe to send to Inspector Moreau (NO roles or truth). */
 export interface InspectorPublicCaseBrief {
   crime: {
     id: string;
@@ -76,126 +89,200 @@ export interface InspectorPublicCaseBrief {
 }
 
 /**
- * Unified, single-source-of-truth mystery case file for Checkpoint 3A.
+ * Unified, single-source-of-truth mystery case file: "The Mona Lisa Switch".
  */
 export const STORY_CASE = {
-  coSuspectName: 'Rohan',
-  agreedStoryTitle: 'YOUR AGREED STORY',
-  door02LockedToast: 'Locked: wait for your turn',
-  door02UnlockedNotice: 'Your turn. Press [E] to enter.',
+  inspectorName: 'Inspector Moreau',
+  inspectorShortName: 'Moreau',
+  policeDepartment: 'PRÉFECTURE DE POLICE · PARIS',
+  coSuspectName: 'Leo',
+  agreedStoryTitle: 'YOUR COVER PLAN',
+  doorLockedToast: 'Wait for your turn — Leo is inside.',
+  doorUnlockedNotice: 'Your turn. Press [E] at the door to enter.',
   knockLine: '*knock*',
   knockReactionLine: {
     speaker: 'INSPECTOR' as StorySpeaker,
-    text: '...Was that someone at the door?',
+    text: '...Was that someone at the glass?',
   },
 
-  /** Public crime facts known to players and Inspector. */
+  /** Public crime facts known to players and Inspector Moreau. */
   crime: {
-    id: 'KP-409',
-    title: 'The Missing Silver Modak',
-    location: 'Kasba Peth Ganpati Pandal, Pune',
-    timeWindow: 'Offering case found open at 9:05 PM',
+    id: 'ML-1503',
+    title: 'The Mona Lisa Switch',
+    location: 'Musée Lumière, Paris',
+    timeWindow: '21:30 – 23:10, Black-Tie Gala',
     summary:
-      'The silver modak offering vanished from the Kasba Peth Ganpati pandal. The offering case was found open at 9:05 PM.',
+      'During a one-night black-tie gala at the Musée Lumière in Paris, where the Mona Lisa is on special loan, a restorer notices at 23:10 that the varnish is wrong: the painting on the wall is a forgery. The real Mona Lisa is gone.',
   },
 
-  /** Four key locations rendered on the noir Town Map. */
+  /** Five key museum rooms rendered on the noir Museum Floor Plan. */
   locations: [
-    { id: 'pandal', name: 'Pandal', subtitle: 'Kasba Peth Ganpati', x: 210, y: 125 },
-    { id: 'chai-stall', name: 'Chai stall', subtitle: 'Corner Tea Tapri', x: 560, y: 100 },
-    { id: 'your-place', name: 'Your place', subtitle: "Player's Flat", x: 185, y: 315 },
-    { id: 'shaniwar-wada', name: 'Shaniwar Wada', subtitle: 'Old Fort Gate', x: 605, y: 310 },
+    {
+      id: 'kitchen',
+      name: 'Kitchen',
+      subtitle: 'Catering Prep',
+      x: 155,
+      y: 118,
+      roomW: 150,
+      roomH: 88,
+    },
+    {
+      id: 'grand-gallery',
+      name: 'Grand Gallery',
+      subtitle: 'Mona Lisa Loan',
+      x: 405,
+      y: 118,
+      roomW: 186,
+      roomH: 96,
+    },
+    {
+      id: 'loading-dock',
+      name: 'Loading Dock',
+      subtitle: 'Service Exit',
+      x: 655,
+      y: 124,
+      roomW: 156,
+      roomH: 88,
+    },
+    {
+      id: 'terrace',
+      name: 'Terrace',
+      subtitle: 'Gala Courtyard',
+      x: 175,
+      y: 316,
+      roomW: 168,
+      roomH: 88,
+    },
+    {
+      id: 'wine-cellar',
+      name: 'Wine Cellar',
+      subtitle: 'Vaulted Cellar',
+      x: 635,
+      y: 316,
+      roomW: 168,
+      roomH: 88,
+    },
   ] satisfies readonly MapLocation[],
 
-  /** Walking times (in minutes) between locations. */
+  /** Walking times (in minutes) between museum spaces. */
   routes: [
-    { id: 'pandal-chai', from: 'pandal', to: 'chai-stall', minutes: 8 },
-    { id: 'pandal-flat', from: 'pandal', to: 'your-place', minutes: 12 },
-    { id: 'chai-wada', from: 'chai-stall', to: 'shaniwar-wada', minutes: 10 },
-    { id: 'flat-wada', from: 'your-place', to: 'shaniwar-wada', minutes: 15 },
-    { id: 'pandal-wada', from: 'pandal', to: 'shaniwar-wada', minutes: 9 },
+    {
+      id: 'kitchen-gallery',
+      from: 'kitchen',
+      to: 'grand-gallery',
+      minutes: 3,
+      note: 'Service Corridor',
+    },
+    { id: 'kitchen-terrace', from: 'kitchen', to: 'terrace', minutes: 2 },
+    { id: 'terrace-gallery', from: 'terrace', to: 'grand-gallery', minutes: 4 },
+    { id: 'cellar-dock', from: 'wine-cellar', to: 'loading-dock', minutes: 2 },
+    { id: 'cellar-gallery', from: 'wine-cellar', to: 'grand-gallery', minutes: 6 },
+    { id: 'dock-gallery', from: 'loading-dock', to: 'grand-gallery', minutes: 5 },
   ] satisfies readonly MapRoute[],
 
   /**
-   * Fixed canonical roles and truth timeline.
-   * NEVER sent to the Inspector AI prompt.
+   * Fixed canonical heist roles and real timeline.
+   * NEVER sent to Inspector Moreau's AI prompt.
    */
   roles: {
-    culprit: 'ROHAN' as const,
-    playerStatus: 'INNOCENT_COVERING' as const,
+    culprit: 'BOTH' as const,
+    playerStatus: 'ACCOMPLICE' as const,
+    truthSummary: 'You and Leo pulled the switch together.',
     truthTimeline: [
-      { time: '8:40 PM', event: 'Rohan buys chai at the stall.' },
-      { time: '8:52 PM', event: 'A volunteer sees Rohan slip behind the pandal.' },
-      { time: '9:05 PM', event: 'The offering case is found open.' },
+      {
+        time: '21:38',
+        event: 'You and Leo wheel a catering cart (forgery hidden inside) out of the kitchen.',
+      },
+      { time: '21:40', event: 'Leo loops the Grand Gallery camera for 6 minutes.' },
+      { time: '21:41', event: 'Your staff keycard opens the service corridor.' },
+      { time: '21:42–21:47', event: 'You and Leo swap the paintings.' },
+      {
+        time: '21:55',
+        event: 'The real painting leaves the loading dock in a wine crate; Leo signs the delivery note.',
+      },
     ],
     playerSecret:
-      "Your secret: you told your boss you were sick today. You're innocent of the theft, but you're covering for Rohan.",
-    keyClue:
-      "The stall is 8 minutes from the pandal, so Rohan couldn't be at the stall until 9:00 AND be seen behind the pandal at 8:52.",
+      'THE PLAN: You and Leo swapped the Mona Lisa together. Claim you were APART all night — defend only yourself, and NEVER vouch for where Leo was.',
+    defaultKeyClue:
+      "Your staff keycard opened the service corridor at 21:41 — one minute after the Grand Gallery camera looped and three minutes after the catering cart left the kitchen.",
+    leoFateArrested:
+      'With you in custody and Leo’s initials on the 21:55 loading-dock delivery note, Préfecture detectives pick Leo up before dawn.',
+    leoFateWalkFree:
+      'Leo walks out into the Paris night beside you — for now. The loading-dock delivery note with his initials still sits on Moreau’s desk.',
   },
 
-  /** Evidence cards the Inspector can reveal during interrogation. */
+  /** Five evidence cards Inspector Moreau can reveal during interrogation. */
   evidence: [
     {
       id: 'E1',
-      label: 'Swiggy Delivery Receipt',
-      text: "A Swiggy receipt shows an order for two people delivered to Suspect 1's address at 9:20 PM.",
+      label: 'Keycard Log',
+      text: "Keycard log: Suspect 1's staff card opened the service corridor at 21:41.",
     },
     {
       id: 'E2',
-      label: 'Auto-Rickshaw Driver Statement',
-      text: 'An auto-rickshaw driver says he dropped two people at Shaniwar Wada at 9:40 PM.',
+      label: 'Kitchen Camera',
+      text: 'Kitchen camera: a catering cart left at 21:38, pushed by two people in waiter uniforms (faces not visible).',
     },
     {
       id: 'E3',
-      label: 'Pandal Volunteer Report',
-      text: 'A pandal volunteer says they saw someone near the back of the pandal around 8:50 PM.',
+      label: 'Wine Cellar Log',
+      text: 'Wine cellar log: no bottles were signed out between 21:30 and 22:10.',
+    },
+    {
+      id: 'E4',
+      label: 'Guest Terrace Photo',
+      text: "A guest's terrace photo taken at 21:45 shows the catering station — Suspect 1 is NOT in it.",
+    },
+    {
+      id: 'E5',
+      label: 'Loading Dock Note',
+      text: "Loading dock: a wine crate left at 21:55; the delivery note carries Leo's initials.",
     },
   ] satisfies readonly EvidenceItem[],
 
-  /** Waiting-room Alibi Prep conversation between Rohan and the player. */
+  /** Hall Alibi Prep conversation between Leo and the player. */
   alibiPrep: {
     title: 'ALIBI PREP',
-    rohanOpeningLine:
-      'Okay, listen. Pandal till 9:00. Swiggy at your place. Auto at 9:40. Got it?',
+    partnerOpeningLine:
+      'Listen closely. We were APART all night — I stayed in the wine cellar, you worked the terrace. Defend only yourself. Never vouch for me, okay?',
     choices: [
       {
         key: '1',
-        label: 'Got it. 9:00, Swiggy, auto.',
-        rohanReply: 'Good. Stick to 9:00 — no matter how hard Deshmukh pushes.',
-        setDepartureTime: '9:00',
+        label: 'Got it. Terrace for me, cellar for you. We barely crossed paths.',
+        partnerReply: 'Parfait. Stick to your own station — if Moreau asks about me, say you have no idea.',
+        setStation: 'terrace',
       },
       {
         key: '2',
-        label: '9:00 is too early. The chai guy saw us at 9:10.',
-        rohanReply: 'Fine, 9:10 it is. Pandal till 9:10, Swiggy at 9:20, auto at 9:40.',
-        setDepartureTime: '9:10',
+        label: 'Too many cameras on the terrace. I will say I stayed in the kitchen.',
+        partnerReply: 'Smart. Kitchen prep all night for you, cellar inventory for me. Stay separate.',
+        setStation: 'kitchen',
       },
       {
         key: '3',
-        label: 'What if they ask who paid for the auto?',
-        rohanReply: 'Say I did.',
-        addDetail: 'Rohan paid for the auto.',
+        label: 'What if Moreau brings up my staff keycard?',
+        partnerReply: 'Say you left it clipped to a tray in the kitchen. Never tie it to me.',
+        addDetail: 'If asked about your keycard, say you misplaced it in the kitchen.',
       },
     ] satisfies readonly AlibiChoice[],
   },
 
-  /** Checkpoint 2 scripted Room 01 interrogation timeline (including the chai stall claim). */
+  /** Scripted interrogation timeline for Leo (watched through the 6 m clear glass). */
   timeline: [
     {
       id: 'l1',
       startSec: 0,
       endSec: 6,
       speaker: 'INSPECTOR',
-      text: 'Sit straight, Rohan. The silver modak vanished from Kasba Peth pandal. The case was found open at 9:05 PM.',
+      text: 'Take a seat, Leo. At 23:10 our restorer noticed the varnish on the Mona Lisa was wrong. A forgery hangs in the Grand Gallery.',
       branch: 'shared',
     },
     {
       id: 'l2',
       startSec: 6,
       endSec: 12,
-      speaker: 'ROHAN',
-      text: 'Arre Inspector, I swear we did not touch the modak. We were just passing by for darshan.',
+      speaker: 'LEO',
+      text: 'Inspector, I am just gala catering staff. I poured champagne and checked crates — I never went near the gallery.',
       branch: 'shared',
     },
     {
@@ -203,15 +290,15 @@ export const STORY_CASE = {
       startSec: 12,
       endSec: 19,
       speaker: 'INSPECTOR',
-      text: 'A volunteer saw someone near the back of the pandal around 8:50 PM.',
+      text: 'Tiens. And where exactly were you between 21:30 and 22:00?',
       branch: 'shared',
     },
     {
       id: 'l4',
       startSec: 19,
       endSec: 26,
-      speaker: 'ROHAN',
-      text: 'I was at the chai stall until 9:00, then walked to the pandal to meet [player].',
+      speaker: 'LEO',
+      text: 'Down in the wine cellar taking stock, completely alone. I did not even see [player] after the gala started.',
       branch: 'shared',
     },
     {
@@ -219,15 +306,15 @@ export const STORY_CASE = {
       startSec: 26,
       endSec: 33,
       speaker: 'INSPECTOR',
-      text: 'Barobar. Walk me through where you two went right after the pandal.',
+      text: 'C’est curieux — the cellar log shows not a single bottle signed out between 21:30 and 22:10.',
       branch: 'shared',
     },
     {
       id: 'l6',
       startSec: 33,
       endSec: 40,
-      speaker: 'ROHAN',
-      text: 'We went back to the flat, ate the Swiggy order at 9:20, then took an auto to Shaniwar Wada.',
+      speaker: 'LEO',
+      text: 'I was counting unopened cases for the midnight toast, not opening them. Nobody needed to sign anything.',
       branch: 'shared',
     },
     {
@@ -235,17 +322,17 @@ export const STORY_CASE = {
       startSec: 40,
       endSec: 46,
       speaker: 'INSPECTOR',
-      text: 'What time did you two leave the pandal?',
+      text: 'And your colleague [player] — do you know where they were around 21:45?',
       branch: 'shared',
       isKnockWindow: true,
     },
-    // NO KNOCK branch: Rohan locks in 9:30, conflicting with agreed story & 9:20 Swiggy receipt.
+    // NO KNOCK branch: Leo slips and vouches for the player being on the terrace at 21:45 (clashes with E4 & kitchen choice).
     {
       id: 'nk1',
       startSec: 46,
       endSec: 53,
-      speaker: 'ROHAN',
-      text: 'Around 9:30, I think.',
+      speaker: 'LEO',
+      text: 'Oh, [player] was definitely out on the terrace serving champagne at 21:45 — nowhere near the gallery.',
       branch: 'no-knock',
     },
     {
@@ -253,15 +340,15 @@ export const STORY_CASE = {
       startSec: 53,
       endSec: 60,
       speaker: 'INSPECTOR',
-      text: "9:30? Achha, I'm writing that down in ink, Rohan. Let's see if your partner remembers the same clock.",
+      text: 'For someone locked in the wine cellar, Leo, you know a remarkable amount about the terrace. I am writing that down.',
       branch: 'no-knock',
     },
     {
       id: 'nk3',
       startSec: 60,
       endSec: 65,
-      speaker: 'ROHAN',
-      text: 'Wait—maybe a bit earlier? I was not really watching the time.',
+      speaker: 'LEO',
+      text: 'Wait — I only meant that was their assigned station, Inspector.',
       branch: 'no-knock',
     },
     {
@@ -269,24 +356,24 @@ export const STORY_CASE = {
       startSec: 65,
       endSec: 70,
       speaker: 'INSPECTOR',
-      text: 'Too late, beta. Wait outside. Send your friend into Room 02.',
+      text: 'Très bien. Wait outside on the bench, Leo. Send your colleague in.',
       branch: 'no-knock',
     },
-    // KNOCK branch: knock breaks Rohan's train of thought so no departure time is locked in.
+    // KNOCK branch: knocking on the glass jolts Leo so he remembers NOT to vouch for the player.
     {
       id: 'k1',
       startSec: 46,
       endSec: 52,
       speaker: 'INSPECTOR',
-      text: '...Was that someone at the door?',
+      text: '...Was that someone at the glass?',
       branch: 'knock',
     },
     {
       id: 'k2',
       startSec: 52,
       endSec: 60,
-      speaker: 'ROHAN',
-      text: 'Sorry Inspector, left from where exactly? The pandal or the chai stall? I want to get it right.',
+      speaker: 'LEO',
+      text: 'Forgive me, Inspector — I honestly could not say where [player] was. We worked completely separate stations all evening.',
       branch: 'knock',
     },
     {
@@ -294,7 +381,7 @@ export const STORY_CASE = {
       startSec: 60,
       endSec: 68,
       speaker: 'INSPECTOR',
-      text: "Hmm. We'll come back to that. Step outside, Rohan. Send your friend into Room 02.",
+      text: 'Hmm. We shall come back to that. Step outside, Leo. Send your colleague in.',
       branch: 'knock',
     },
   ] satisfies readonly StoryTimelineLine[],
@@ -308,31 +395,37 @@ export const STORY_CASE = {
  * @returns Personalized dialogue text.
  */
 export function formatLineForPlayer(text: string, playerName: string): string {
-  const safeName = playerName.trim() || 'your friend';
+  const safeName = playerName.trim() || 'your colleague';
   return text.replace(/\[player\]/g, safeName);
 }
 
 /**
- * Formats the player's current agreed alibi summary based on Waiting Room choices.
+ * Formats the player's current agreed cover plan summary based on Hall Alibi Prep choices.
  *
- * @param departureTime - Agreed pandal departure time (`'9:00'` or `'9:10'`).
- * @param autoPayerAdded - True if choice 3 was picked to add auto payment detail.
- * @returns Human-readable agreed story sentence for the persistent HUD card.
+ * @param station - Agreed player station (`'terrace'` or `'kitchen'`).
+ * @param keycardCoverAdded - True if choice 3 was picked to add the misplaced-keycard cover.
+ * @returns Human-readable cover plan sentence for the persistent HUD card.
  */
 export function formatAgreedStory(
-  departureTime: '9:00' | '9:10',
-  autoPayerAdded: boolean
+  station: AlibiStation,
+  keycardCoverAdded: boolean
 ): string {
-  const base = `We left the pandal at ${departureTime}, ate at your place (the Swiggy order at 9:20), then took an auto to Shaniwar Wada at 9:40.`;
-  return autoPayerAdded ? `${base} Rohan paid for the auto.` : base;
+  const stationCopy =
+    station === 'kitchen'
+      ? 'You stayed plating in the Kitchen all night.'
+      : 'You stayed serving on the Terrace all night.';
+  const base = `Claim you and Leo were APART. ${stationCopy} Never vouch for where Leo was.`;
+  return keycardCoverAdded
+    ? `${base} If asked about your keycard, say you misplaced it in the kitchen.`
+    : base;
 }
 
 /**
- * Returns the public case brief SAFE to pass into Inspector Deshmukh's system prompt.
- * Strictly excludes `roles`, `truthTimeline`, `playerSecret`, and `keyClue`.
+ * Returns the public case brief SAFE to pass into Inspector Moreau's system prompt.
+ * Strictly excludes `roles`, `truthTimeline`, `playerSecret`, and hidden heist details.
  *
  * @param playerName - Active Suspect 1 display name for evidence placeholder substitution.
- * @returns Public crime facts, revealable evidence, and walking-time map summary.
+ * @returns Public crime facts, revealable evidence (E1–E5), and museum walking-time summary.
  */
 export function getInspectorPublicCaseBrief(playerName: string): InspectorPublicCaseBrief {
   const locationById = new Map(STORY_CASE.locations.map((loc) => [loc.id, loc.name]));
@@ -340,7 +433,8 @@ export function getInspectorPublicCaseBrief(playerName: string): InspectorPublic
     .map((route) => {
       const fromName = locationById.get(route.from) ?? route.from;
       const toName = locationById.get(route.to) ?? route.to;
-      return `- ${fromName} to ${toName}: ${route.minutes} min walk`;
+      const via = 'note' in route && route.note ? ` (via the ${route.note})` : '';
+      return `- ${fromName} to ${toName}: ${route.minutes} min walk${via}`;
     })
     .join('\n');
 
@@ -357,9 +451,9 @@ export function getInspectorPublicCaseBrief(playerName: string): InspectorPublic
 }
 
 /**
- * Computes the total duration (in seconds) of the active Room 01 story branch.
+ * Computes the total duration (in seconds) of the active scripted story branch.
  *
- * @param knockSucceeded - True if the player knocked during the key question window.
+ * @param knockSucceeded - True if the player knocked on the glass during the key question window.
  * @returns End timestamp in seconds.
  */
 export function getBranchDurationSec(knockSucceeded: boolean): number {
@@ -379,14 +473,14 @@ export function getBranchDurationSec(knockSucceeded: boolean): number {
  * Finds the active scripted line at elapsed time `elapsedSec` for the current branch.
  *
  * @param elapsedSec - Elapsed scene time in seconds.
- * @param knockSucceeded - Whether the player landed a valid knock during the window.
+ * @param knockSucceeded - Whether the player landed a valid glass knock during the window.
  * @param playerName - Active Suspect 1 name for `[player]` substitution.
  * @returns Active `StoryTimelineLine` or `null` if past the end.
  */
 export function getActiveStoryLine(
   elapsedSec: number,
   knockSucceeded: boolean,
-  playerName = 'Meghana'
+  playerName = 'Claire'
 ): StoryTimelineLine | null {
   const branch: StoryBranch = knockSucceeded ? 'knock' : 'no-knock';
   for (const line of STORY_CASE.timeline) {
@@ -404,16 +498,16 @@ export function getActiveStoryLine(
 }
 
 /**
- * Builds the chronological `priorStatements` array handed into Room 02 for the
- * Analyst and Inspector Deshmukh based on which branch actually occurred.
+ * Builds the chronological `priorStatements` array handed into the player's interrogation
+ * for the Analyst and Inspector Moreau based on which branch actually occurred.
  *
- * @param knockSucceeded - True if the player knocked during the key question window.
+ * @param knockSucceeded - True if the player knocked on the glass during the key question window.
  * @param playerName - Active Suspect 1 name for `[player]` substitution.
- * @returns Array of `{ speaker, text }` statements from Rohan's completed interrogation.
+ * @returns Array of `{ speaker, text }` statements from Leo's completed interrogation.
  */
 export function buildPriorStatements(
   knockSucceeded: boolean,
-  playerName = 'Meghana'
+  playerName = 'Claire'
 ): AnalystStatementItem[] {
   const branch: StoryBranch = knockSucceeded ? 'knock' : 'no-knock';
 

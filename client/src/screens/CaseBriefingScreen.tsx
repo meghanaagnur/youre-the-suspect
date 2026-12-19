@@ -2,8 +2,8 @@
  * Case Briefing Screen (`client/src/screens/CaseBriefingScreen.tsx`)
  *
  * Feature:
- *   Shows the Kasba Peth Ganpati pandal silver modak case file, a 60-second
- *   countdown for both suspects to agree on their alibi, and a Skip button.
+ *   Shows the Musée Lumière Mona Lisa Switch case file, a 60-second
+ *   countdown for both suspects to review their cover plan, and a Skip button.
  *
  * Use cases:
  *   - Give two players sharing a laptop time to coordinate their story privately.
@@ -91,7 +91,7 @@ export function CaseBriefingScreen({ suspects, onContinue }: CaseBriefingScreenP
           >
             {STORY_CASE.agreedStoryTitle}
           </div>
-          {formatAgreedStory('9:00', false)}
+          {formatAgreedStory('terrace', false)}
         </div>
 
         <div className="briefing-players">

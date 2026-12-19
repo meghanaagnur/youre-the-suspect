@@ -28,7 +28,7 @@ import { getHandcuffTableX } from '../../../shared/escalation.js';
 import type { EscalationTierId } from '../../../shared/types.js';
 import { updateCharacterAnimation } from '../characters/animateCharacter.js';
 import { buildCharacter } from '../characters/buildCharacter.js';
-import { INSPECTOR_SPEC, ROHAN_SPEC } from '../characters/cast.js';
+import { INSPECTOR_SPEC, LEO_SPEC } from '../characters/cast.js';
 import { CharacterFigure, type LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { logCall } from '../utils/logger.js';
 import { OneWayMirror } from './OneWayMirror.js';
@@ -332,7 +332,7 @@ function InterrogationInspector({
   inInterrogationMode: boolean;
   escalationTierId: EscalationTierId;
   eavesdropPhase: EavesdropPhase;
-  eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
+  eavesdropSpeaker: 'INSPECTOR' | 'LEO' | null;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
 }) {
   const built = useMemo(() => buildCharacter(INSPECTOR_SPEC), []);
@@ -623,7 +623,7 @@ function DoorStatusLight({
 
 interface StationArchitectureProps {
   eavesdropPhase: EavesdropPhase;
-  eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
+  eavesdropSpeaker: 'INSPECTOR' | 'LEO' | null;
   isKnockWindowOpen: boolean;
   nearbyInteractableId: StationInteractableId | null;
   rohanEnterProgress: number;
@@ -677,7 +677,7 @@ export function StationArchitecture({
     []
   );
   const exitSignTexture = useMemo(
-    () => createSignTexture('EXIT', 'KASBA PETH CHOWKI', '#6B7B8C'),
+    () => createSignTexture('EXIT', 'PRÉFECTURE DE POLICE', '#6B7B8C'),
     []
   );
 
@@ -724,14 +724,14 @@ export function StationArchitecture({
     rohanSpeed = 2.9;
     rohanFidget = false;
   } else if (eavesdropPhase === 'running') {
-    // Seated inside the brightly lit Interrogation Room facing Inspector Deshmukh (-X)
+    // Seated inside the brightly lit Interrogation Room facing Inspector Moreau (-X)
     rohanX = CONFIG.STATION.SEATED_POSITION.x;
     rohanY = CONFIG.STATION.SUSPECT_CHAIR_SEAT_TOP_Y;
     rohanZ = CONFIG.STATION.SEATED_POSITION.z;
     rohanRotY = CONFIG.STATION.SEATED_ROTATION_Y;
-    rohanMode = eavesdropSpeaker === 'ROHAN' ? 'talk' : 'sit';
-    rohanFidget = eavesdropSpeaker !== 'ROHAN';
-    rohanAudioLevel = eavesdropSpeaker === 'ROHAN' ? 0.72 : 0;
+    rohanMode = eavesdropSpeaker === 'LEO' ? 'talk' : 'sit';
+    rohanFidget = eavesdropSpeaker !== 'LEO';
+    rohanAudioLevel = eavesdropSpeaker === 'LEO' ? 0.72 : 0;
   } else if (eavesdropPhase === 'rohan-exiting') {
     const reversed = [...ROHAN_WALK_WAYPOINTS].reverse();
     const sample = sampleWaypointPath(reversed, rohanExitProgress);
@@ -1033,37 +1033,34 @@ export function StationArchitecture({
         {/* Metallic handcuffs that slide across the table toward the player by escalation tier */}
         <TableHandcuffs tierId={inInterrogationMode ? escalationTierId : 'tier1'} />
 
-        {/* Inspector's spare khaki cap on the table */}
-        <group position={[-0.18, 0.82, -0.58]} rotation={[0, 0.65, 0]}>
-          <mesh position={[0, 0.06, 0]} castShadow>
-            <boxGeometry args={[0.28, 0.11, 0.26]} />
-            <meshStandardMaterial color="#aa935c" flatShading roughness={0.86} />
+        {/* Inspector Moreau's leather pocket notebook on the table */}
+        <group position={[-0.2, 0.822, -0.58]} rotation={[0, 0.45, 0]}>
+          <mesh position={[0, 0.014, 0]} castShadow>
+            <boxGeometry args={[0.18, 0.026, 0.24]} />
+            <meshStandardMaterial color="#1f232c" flatShading roughness={0.78} />
           </mesh>
-          <mesh position={[0, 0.025, 0.16]} rotation={[0.12, 0, 0]} castShadow>
-            <boxGeometry args={[0.27, 0.025, 0.14]} />
-            <meshStandardMaterial color="#1d1e24" flatShading roughness={0.7} />
-          </mesh>
-          <mesh position={[0, 0.075, 0.135]}>
-            <boxGeometry args={[0.055, 0.055, 0.02]} />
-            <meshStandardMaterial color="#f2b33d" flatShading roughness={0.35} metalness={0.7} />
+          <mesh position={[0.095, 0.016, 0]}>
+            <boxGeometry args={[0.012, 0.022, 0.22]} />
+            <meshStandardMaterial color="#dcd5c3" flatShading roughness={0.85} />
           </mesh>
         </group>
 
-        {/* Cutting-chai glass on the table */}
+        {/* Parisian porcelain espresso cup & saucer on the table */}
         <group position={[-0.22, 0.82, 0.68]}>
-          <mesh position={[0, 0.075, 0]} castShadow>
-            <cylinderGeometry args={[0.048, 0.036, 0.15, 8]} />
-            <meshStandardMaterial
-              color="#d7e1ea"
-              transparent
-              opacity={0.48}
-              roughness={0.25}
-              metalness={0.1}
-            />
+          {/* Porcelain saucer */}
+          <mesh position={[0, 0.008, 0]} castShadow>
+            <cylinderGeometry args={[0.075, 0.058, 0.014, 12]} />
+            <meshStandardMaterial color="#ebe6da" flatShading roughness={0.35} />
           </mesh>
-          <mesh position={[0, 0.055, 0]}>
-            <cylinderGeometry args={[0.04, 0.032, 0.095, 8]} />
-            <meshStandardMaterial color="#9e622b" flatShading roughness={0.45} />
+          {/* Demitasse cup */}
+          <mesh position={[0, 0.052, 0]} castShadow>
+            <cylinderGeometry args={[0.044, 0.032, 0.082, 10]} />
+            <meshStandardMaterial color="#f2ede2" flatShading roughness={0.3} />
+          </mesh>
+          {/* Dark espresso inside */}
+          <mesh position={[0, 0.088, 0]}>
+            <cylinderGeometry args={[0.038, 0.038, 0.01, 10]} />
+            <meshStandardMaterial color="#2a1a12" flatShading roughness={0.35} />
           </mesh>
         </group>
       </group>
@@ -1120,10 +1117,10 @@ export function StationArchitecture({
         )}
       </group>
 
-      {/* Real 3D Blocky Rohan NPC (Hall bench -> walks through door -> interrogation chair -> bench) */}
+      {/* Real 3D Blocky Leo NPC (Hall bench -> walks through door -> interrogation chair -> bench) */}
       {!inInterrogationMode && (
         <CharacterFigure
-          spec={ROHAN_SPEC}
+          spec={LEO_SPEC}
           position={[rohanX, rohanY, rohanZ]}
           rotation={[0, rohanRotY, 0]}
           mode={rohanMode}

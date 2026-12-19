@@ -279,7 +279,7 @@ export function useInterrogationController(
       dispatch({ type: 'SET_FINAL_FOLLOWUP', active: true });
       dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
 
-      let question = `${snapshot.suspects.suspect1}, before I close this file, explain the biggest gap in your timeline between the chai stall, the pandal, and 9:20 PM.`;
+      let question = `${snapshot.suspects.suspect1}, before I close this file, explain the biggest gap in your movements between the kitchen, the terrace, and 21:45.`;
       let weakPoint = 'Timeline gap between locations';
 
       try {
@@ -612,17 +612,41 @@ export function useInterrogationController(
               speaker: 'TRAVEL TIME CHECK',
               text:
                 result.explanation ||
-                'That journey is tighter than the Town Map walking time — follow-up requested.',
+                'That museum route is tighter than the floor plan walking time — follow-up requested.',
               isFinal: true,
             },
           });
 
           if (!stateRef.current.isClosingForArrest) {
-            const followUpNote = `[Analyst travel-time follow-up: ${result.explanation}. Ask them directly how they got there in time (for example: "The stall is eight minutes on foot. Did you fly?").]`;
+            const followUpNote = `[Analyst travel-time follow-up: ${result.explanation}. Ask them directly how they got there in time according to the Museum Map.]`;
             if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
               queuedAnalystNoteRef.current = followUpNote;
             } else {
               liveClientRef.current?.sendContextText(followUpNote, true);
+            }
+          }
+          return;
+        }
+
+        if (result.type === 'vouching') {
+          const delta = CONFIG.GAME_RULES.SUSPICION_DELTAS.VOUCHING;
+          dispatch({
+            type: 'ADD_NOTEBOOK_ENTRY',
+            entry: {
+              kind: 'followup',
+              speaker: 'VOUCHING FLAG',
+              text: `${result.explanation || `${latestSpeaker} vouched for their partner despite claiming they were apart.`} (+${delta} suspicion)`,
+              isFinal: true,
+            },
+          });
+          applySuspicion(delta, 'vouched for partner');
+
+          if (!stateRef.current.isClosingForArrest) {
+            const vouchNote = `[Analyst vouching alert: ${result.explanation || `${latestSpeaker} claimed to know where their partner was despite claiming they were apart.`}. Pounce on this immediately with dry French wit: "For someone who was nowhere near him, you know a lot about where he was."]`;
+            if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
+              queuedAnalystNoteRef.current = vouchNote;
+            } else {
+              liveClientRef.current?.sendContextText(vouchNote, true);
             }
           }
           return;
@@ -744,7 +768,7 @@ export function useInterrogationController(
             if (!validEvidence) {
               client?.sendToolResponse(call.id, call.name, {
                 ok: false,
-                error: 'Unknown evidence_id. Use E1, E2, or E3.',
+                error: 'Unknown evidence_id. Use E1, E2, E3, E4, or E5.',
               });
               break;
             }

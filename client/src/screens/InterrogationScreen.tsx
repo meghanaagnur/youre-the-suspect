@@ -119,7 +119,7 @@ export function InterrogationScreen({
     : state.isEndingInterrogation
       ? 'Closing case file...'
       : state.connectionStatus === 'connecting'
-        ? 'Connecting to Pune Police station...'
+        ? 'Connecting to Préfecture de Police...'
         : state.connectionStatus === 'error'
           ? 'Desk line disconnected'
           : state.isInspectorSpeaking

@@ -91,9 +91,9 @@ export function StationHud({
           className={`agreed-story-hud ${
             machineState.mode === 'INTERROGATION' ? 'compact' : ''
           }`}
-          aria-label="Your Agreed Story"
+          aria-label="Your Cover Plan"
         >
-          <div className="agreed-story-label">YOUR AGREED STORY</div>
+          <div className="agreed-story-label">YOUR COVER PLAN</div>
           <div className="agreed-story-body">{agreedStoryText}</div>
         </aside>
       )}

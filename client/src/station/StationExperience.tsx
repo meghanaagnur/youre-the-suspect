@@ -222,7 +222,7 @@ export function StationExperience({
 
     if (target.id === 'interrogation-door') {
       if (ev.phase !== 'unlocked') {
-        showLockedToast('Wait for your turn — Rohan is inside.');
+        showLockedToast('Wait for your turn — Leo is inside.');
         return;
       }
       handleEnterInterrogation();
@@ -276,7 +276,7 @@ export function StationExperience({
         nearbyInteractableId={nearby?.id ?? null}
         eavesdropPhase={eavesdrop.phase}
         eavesdropSpeaker={
-          eavesdrop.currentLine?.speaker === 'INSPECTOR' || eavesdrop.currentLine?.speaker === 'ROHAN'
+          eavesdrop.currentLine?.speaker === 'INSPECTOR' || eavesdrop.currentLine?.speaker === 'LEO'
             ? eavesdrop.currentLine.speaker
             : null
         }

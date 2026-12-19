@@ -34,7 +34,7 @@ interface StationSceneProps {
   spawnRequest: { id: number; x: number; z: number } | null;
   nearbyInteractableId: StationInteractableId | null;
   eavesdropPhase: EavesdropPhase;
-  eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
+  eavesdropSpeaker: 'INSPECTOR' | 'LEO' | null;
   isKnockWindowOpen: boolean;
   rohanEnterProgress: number;
   rohanExitProgress: number;

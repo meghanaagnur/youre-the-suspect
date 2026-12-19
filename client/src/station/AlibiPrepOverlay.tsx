@@ -1,15 +1,14 @@
 /**
- * Waiting Room Alibi Prep Overlay (`client/src/station/AlibiPrepOverlay.tsx`)
+ * Hall Alibi Prep Overlay (`client/src/station/AlibiPrepOverlay.tsx`)
  *
  * Feature:
  *   Renders the 60-second `"ALIBI PREP"` timer bar at the top, the player's
- *   one-time Private Secret card, and Rohan's speech bubble with 3 clickable /
+ *   one-time Private Plan card, and Leo's speech bubble with 3 clickable /
  *   `1`–`3` keyboard reply choices.
  *
  * Use cases:
- *   - Let the player quickly lock in or alter their cover story before Rohan
- *     goes into Interrogation 01.
- *   - Reveal the player's unrelated secret (sick-day lie to boss) cleanly once.
+ *   - Let the player quickly lock in their separate-station cover plan before
+ *     Leo goes into the interrogation room.
  */
 
 import { STORY_CASE } from '../story/case.js';
@@ -34,9 +33,9 @@ function formatClock(totalSeconds: number): string {
 }
 
 /**
- * Renders the Waiting Room Alibi Prep timer, Private Secret card, and Rohan dialogue box.
+ * Renders the Hall Alibi Prep timer, Private Plan card, and Leo dialogue box.
  *
- * @param props - Active `AlibiPrepController` and flag hiding overlay while Town Map is open.
+ * @param props - Active `AlibiPrepController` and flag hiding overlay while Museum Map is open.
  * @returns Alibi Prep overlay JSX or null when prep is finished or map is open.
  */
 export function AlibiPrepOverlay({ prep, hidden }: AlibiPrepOverlayProps) {
@@ -53,23 +52,17 @@ export function AlibiPrepOverlay({ prep, hidden }: AlibiPrepOverlayProps) {
 
   return (
     <>
-      {/* Top-center 60s Alibi Prep timer */}
       <div className={`alibi-timer-bar ${urgent ? 'urgent' : ''}`} role="timer">
         <span className="alibi-timer-label">{STORY_CASE.alibiPrep.title}</span>
         <span className="alibi-timer-clock">{formatClock(prep.secondsLeft)}</span>
-        <button
-          type="button"
-          className="alibi-ready-btn"
-          onClick={prep.finishPrep}
-        >
+        <button type="button" className="alibi-ready-btn" onClick={prep.finishPrep}>
           Ready [ENTER]
         </button>
       </div>
 
-      {/* Private secret card shown once on arrival */}
       {prep.privateCardVisible && (
-        <aside className="private-secret-card" role="dialog" aria-label="Your Private Secret">
-          <div className="private-secret-stamp">PRIVATE · DO NOT TELL INSPECTOR</div>
+        <aside className="private-secret-card" role="dialog" aria-label="Your Private Plan">
+          <div className="private-secret-stamp">PRIVATE · DO NOT TELL MOREAU</div>
           <p className="private-secret-text">{STORY_CASE.roles.playerSecret}</p>
           <button
             type="button"
@@ -82,11 +75,12 @@ export function AlibiPrepOverlay({ prep, hidden }: AlibiPrepOverlayProps) {
         </aside>
       )}
 
-      {/* Rohan's speech bubble + 3 reply choices */}
-      <section className="rohan-dialog-panel" aria-label="Talk with Rohan">
+      <section className="rohan-dialog-panel" aria-label={`Talk with ${STORY_CASE.coSuspectName}`}>
         <div className="rohan-bubble">
-          <span className="rohan-speaker-tag">ROHAN (on the bench)</span>
-          <p className="rohan-bubble-text">&ldquo;{prep.rohanBubble}&rdquo;</p>
+          <span className="rohan-speaker-tag">
+            {STORY_CASE.coSuspectName.toUpperCase()} (on the bench)
+          </span>
+          <p className="rohan-bubble-text">&ldquo;{prep.partnerBubble}&rdquo;</p>
         </div>
 
         <div className="rohan-choices">

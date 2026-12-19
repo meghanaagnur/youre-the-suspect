@@ -18,8 +18,8 @@ export type ScreenId = 'title' | 'briefing' | 'interrogation' | 'verdict';
 /** Identifier for either suspect seat on the shared laptop. */
 export type SuspectSlot = 'suspect1' | 'suspect2';
 
-/** Valid hard-coded evidence card IDs. */
-export type EvidenceId = 'E1' | 'E2' | 'E3';
+/** Valid hard-coded evidence card IDs (E1–E5). */
+export type EvidenceId = 'E1' | 'E2' | 'E3' | 'E4' | 'E5';
 
 /** Contradiction severity returned by the Analyst agent. */
 export type ContradictionSeverity = 1 | 2 | 3;
@@ -29,6 +29,7 @@ export type AnalystFlagType =
   | 'contradiction'
   | 'travel_time'
   | 'weak_travel_followup'
+  | 'vouching'
   | 'evasive'
   | 'consistent'
   | 'none';

@@ -4,7 +4,7 @@
  * Feature:
  *   Styles the four Checkpoint 3B ending screens to match the uploaded design mockups:
  *   full-screen Mugshot Wall, white `* C L I C K *` camera flash, ARRESTED + THE TRUTH
- *   split screen, and THE PETH TIMES newspaper front page with sidebar.
+ *   split screen, and LE COURRIER DE PARIS newspaper front page with sidebar.
  *
  * Use cases:
  *   - Keep ending layouts crisp and unclipped at `1280x800` and smaller viewports.
@@ -544,7 +544,7 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/* WALK FREE: THE PETH TIMES Newspaper Front Page + Sidebar                   */
+/* WALK FREE: LE COURRIER DE PARIS Newspaper Front Page + Sidebar             */
 /* -------------------------------------------------------------------------- */
 .ending-newspaper-screen {
   position: fixed;

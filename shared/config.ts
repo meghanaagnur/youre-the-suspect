@@ -37,10 +37,10 @@ export const CONFIG = {
   LIVE_API: {
     /** Required API version for Live API and ephemeral auth tokens. */
     API_VERSION: 'v1beta' as const,
-    /** Prebuilt authoritative voice for Inspector Deshmukh. */
-    VOICE_NAME: 'Orus',
-    /** Regional accent/language hint for Indian English with Hindi/Marathi flair. */
-    LANGUAGE_CODE: 'en-IN',
+    /** Deep, calm prebuilt voice for Inspector Moreau. */
+    VOICE_NAME: 'Charon',
+    /** Regional English accent pairing smoothly with French noir phrasing. */
+    LANGUAGE_CODE: 'en-GB',
     /** Native microphone input PCM sample rate expected by Gemini Live API. */
     INPUT_SAMPLE_RATE: 16000,
     /** Native audio output PCM sample rate emitted by Gemini Live API. */
@@ -90,6 +90,7 @@ export const CONFIG = {
       INTERRUPTED: 5,
       HESITATED: 5,
       EVASIVE: 5,
+      VOUCHING: 10,
       WEAK_TRAVEL_ANSWER: 10,
       CONSISTENT: -3,
       CONTRADICTION_SEVERITY: {
@@ -98,11 +99,13 @@ export const CONFIG = {
         3: 35,
       } as Record<1 | 2 | 3, number>,
     },
-    /** Suggested round schedule for the Inspector to introduce evidence. */
+    /** Suggested round schedule for Inspector Moreau to introduce evidence. */
     EVIDENCE_SCHEDULE: {
       E1: 2,
-      E2: 4,
-      E3: 5,
+      E2: 3,
+      E3: 4,
+      E4: 4,
+      E5: 5,
     },
   },
 
@@ -141,7 +144,7 @@ export const CONFIG = {
         hesitationMs: 5000,
         cctvActive: true,
         inspectorCue:
-          '[ESCALATION TIER 1 — UNDER QUESTIONING (0-24): Stay calm, polite, and patient. Offer them coffee or cutting chai, keep your voice smooth, and ask open-ended questions to let them get comfortable.]',
+          '[ESCALATION TIER 1 — UNDER QUESTIONING (0-24): Stay calm, unhurried, and politely dry. Offer them an espresso or water, keep your voice velvety, and ask open-ended questions to let them speak freely.]',
       },
       {
         id: 'tier2' as const,
@@ -152,7 +155,7 @@ export const CONFIG = {
         hesitationMs: 5000,
         cctvActive: true,
         inspectorCue:
-          '[ESCALATION TIER 2 — PERSON OF INTEREST (25-49): Lean forward and sharpen your tone. Repeat the suspect\'s exact words back to them skeptically, quote what their partner told you earlier, and reveal the first piece of evidence ("E1") via reveal_evidence("E1") if you have not revealed it yet.]',
+          '[ESCALATION TIER 2 — PERSON OF INTEREST (25-49): Lean forward and sharpen your dry wit. Repeat the suspect\'s exact words back to them skeptically, quote what Leo told you earlier, and reveal the first piece of evidence ("E1") via reveal_evidence("E1") if you have not revealed it yet.]',
       },
       {
         id: 'tier3' as const,
@@ -163,7 +166,7 @@ export const CONFIG = {
         hesitationMs: 3000,
         cctvActive: true,
         inspectorCue:
-          '[ESCALATION TIER 3 — PRIME SUSPECT (50-74): You just stood up, slammed the case file onto the table, and started pacing. Bluff sharply that their partner already confessed ("Rohan already gave me the real story, don\'t waste my time"), and fire short, rapid, hard-hitting questions.]',
+          '[ESCALATION TIER 3 — PRIME SUSPECT (50-74): You just stood up, slammed the case file onto the table, and started pacing. Bluff smoothly that Leo already confessed ("Leo already signed his statement, mon ami — do not waste my evening"), and fire short, rapid, hard-hitting questions.]',
       },
       {
         id: 'tier4' as const,
@@ -235,35 +238,45 @@ export const CONFIG = {
    * Default placeholder suspect names before players enter their own.
    */
   DEFAULTS: {
-    SUSPECT_1_PLACEHOLDER: 'Meghana',
-    SUSPECT_2_PLACEHOLDER: 'Rohan',
+    SUSPECT_1_PLACEHOLDER: 'Claire',
+    SUSPECT_2_PLACEHOLDER: 'Leo',
   },
 
   /**
-   * Hard-coded mystery case file for the Pune pandal interrogation.
+   * Hard-coded mystery case file for the Paris Musée Lumière Mona Lisa heist.
    */
   CASE_FILE: {
-    id: 'KP-409',
-    title: 'The Missing Silver Modak',
-    location: 'Kasba Peth Ganpati Pandal, Pune',
-    timeWindow: '9:00 PM – 10:00 PM, Last Night',
+    id: 'ML-1503',
+    title: 'The Mona Lisa Switch',
+    location: 'Musée Lumière, Paris',
+    timeWindow: '21:30 – 23:10, Black-Tie Gala',
     summary:
-      'The silver modak offering vanished from the Kasba Peth Ganpati pandal. The offering case was found open at 9:05 PM.',
+      'During a one-night black-tie gala at the Musée Lumière in Paris, where the Mona Lisa is on special loan, a restorer notices at 23:10 that the varnish is wrong: the painting on the wall is a forgery. The real Mona Lisa is gone.',
     evidence: [
       {
         id: 'E1',
-        label: 'Swiggy Delivery Receipt',
-        text: "A Swiggy receipt shows an order for two people delivered to Suspect 1's address at 9:20 PM.",
+        label: 'Keycard Log',
+        text: "Keycard log: Suspect 1's staff card opened the service corridor at 21:41.",
       },
       {
         id: 'E2',
-        label: 'Auto-Rickshaw Driver Statement',
-        text: 'An auto-rickshaw driver says he dropped two people at Shaniwar Wada at 9:40 PM.',
+        label: 'Kitchen Camera',
+        text: 'Kitchen camera: a catering cart left at 21:38, pushed by two people in waiter uniforms (faces not visible).',
       },
       {
         id: 'E3',
-        label: 'Pandal Volunteer Report',
-        text: 'A pandal volunteer says they saw someone near the back of the pandal around 8:50 PM.',
+        label: 'Wine Cellar Log',
+        text: 'Wine cellar log: no bottles were signed out between 21:30 and 22:10.',
+      },
+      {
+        id: 'E4',
+        label: 'Guest Terrace Photo',
+        text: "A guest's terrace photo taken at 21:45 shows the catering station — Suspect 1 is NOT in it.",
+      },
+      {
+        id: 'E5',
+        label: 'Loading Dock Note',
+        text: "Loading dock: a wine crate left at 21:55; the delivery note carries Leo's initials.",
       },
     ],
   } satisfies CaseFileData,
@@ -367,7 +380,7 @@ export const CONFIG = {
   },
 
   /**
-   * Checkpoint 3B accusation threshold, ending sequence timings, and print/placard labels.
+   * Ending sequence timings, Parisian placard labels, and newspaper headlines.
    */
   ENDINGS: {
     /** Final suspicion >= 70 accuses & arrests the player; < 70 releases them. */
@@ -376,19 +389,23 @@ export const CONFIG = {
     MUGSHOT_HOLD_MS: 2000,
     /** Duration of the white `* C L I C K *` camera flash frame (ms). */
     FLASH_DURATION_MS: 650,
+    /** Department title printed at the top of the mugshot booking board. */
+    PLACARD_DEPARTMENT: 'PRÉFECTURE DE POLICE · PARIS',
     /** Placard case code displayed on the mugshot booking board. */
-    CASE_PLACARD_CODE: 'CASE 0419',
+    CASE_PLACARD_CODE: 'CASE 1503',
     /** Broadsheet masthead name for the Walk Free newspaper ending. */
-    NEWSPAPER_NAME: 'THE PETH TIMES',
+    NEWSPAPER_NAME: 'LE COURRIER DE PARIS',
     /** Front-page main headline for the Walk Free ending. */
-    NEWSPAPER_HEADLINE: 'PUNE PAIR WALKS FREE',
+    NEWSPAPER_HEADLINE: 'MONA LISA SWITCH: SUSPECTS WALK FREE',
+    /** Newspaper headline variant displayed on the ARRESTED truth screen. */
+    NEWSPAPER_ARREST_HEADLINE: 'SUSPECT ARRESTED IN MONA LISA SWITCH',
     /** Edition line price text for the newspaper front page. */
-    NEWSPAPER_EDITION: 'LATE CITY EDITION · ₹5',
+    NEWSPAPER_EDITION: 'LATE CITY EDITION · €2',
     /** Fallback closing lines if the server closing-line request fails. */
     FALLBACK_ARREST_LINE:
-      'Your timeline broke right under this lamp. Pack your things — you are under arrest.',
+      'Your timeline fractured under this lamp, mon ami. The Préfecture will keep you overnight.',
     FALLBACK_RELEASE_LINE:
-      "I can't hold you. Yet. Don't leave Pune without telling this desk.",
+      "I cannot hold you tonight. Yet. Do not leave Paris without informing my desk.",
   },
 
   /**

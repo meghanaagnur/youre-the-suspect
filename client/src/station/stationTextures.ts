@@ -52,23 +52,41 @@ export function createTownMapTexture(): THREE.CanvasTexture {
     ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
 
     ctx.fillStyle = '#F2EFE6';
-    ctx.font = 'bold 68px Oswald, sans-serif';
+    ctx.font = 'bold 58px Oswald, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('TOWN MAP', canvas.width / 2, 78);
+    ctx.fillText('MUSEUM FLOOR PLAN', canvas.width / 2, 74);
 
     ctx.fillStyle = '#F2B33D';
-    ctx.font = '22px "Special Elite", monospace';
-    ctx.fillText('WALKING TIMES (MINUTES) · CASE KP-409', canvas.width / 2, 126);
+    ctx.font = '21px "Special Elite", monospace';
+    ctx.fillText(
+      `MUSÉE LUMIÈRE · PARIS · CASE ${STORY_CASE.crime.id}`,
+      canvas.width / 2,
+      122
+    );
 
     const scaleX = (x: number) => 92 + (x / 800) * 840;
     const scaleY = (y: number) => 165 + (y / 420) * 410;
     const locMap = new Map(STORY_CASE.locations.map((l) => [l.id, l]));
 
+    // Architectural room footprints
+    for (const loc of STORY_CASE.locations) {
+      const lx = scaleX(loc.x);
+      const ly = scaleY(loc.y);
+      const rw = (loc.roomW / 800) * 840;
+      const rh = (loc.roomH / 420) * 410;
+      const isCrime = loc.id === 'grand-gallery';
+      ctx.fillStyle = isCrime ? 'rgba(229, 72, 77, 0.16)' : 'rgba(26, 32, 44, 0.85)';
+      ctx.strokeStyle = isCrime ? '#E5484D' : 'rgba(242, 179, 61, 0.65)';
+      ctx.lineWidth = isCrime ? 3.5 : 2.2;
+      ctx.fillRect(lx - rw / 2, ly - rh / 2, rw, rh);
+      ctx.strokeRect(lx - rw / 2, ly - rh / 2, rw, rh);
+    }
+
     // Dashed routes
     ctx.save();
     ctx.setLineDash([12, 9]);
-    ctx.strokeStyle = 'rgba(242, 179, 61, 0.65)';
+    ctx.strokeStyle = 'rgba(242, 179, 61, 0.68)';
     ctx.lineWidth = 4;
     for (const route of STORY_CASE.routes) {
       const from = locMap.get(route.from);
@@ -82,36 +100,38 @@ export function createTownMapTexture(): THREE.CanvasTexture {
     ctx.restore();
 
     // Route minute pills
-    ctx.font = 'bold 20px "Special Elite", monospace';
+    ctx.font = 'bold 19px "Special Elite", monospace';
     for (const route of STORY_CASE.routes) {
       const from = locMap.get(route.from);
       const to = locMap.get(route.to);
       if (!from || !to) continue;
       const mx = (scaleX(from.x) + scaleX(to.x)) / 2;
-      const my = (scaleY(from.y) + scaleY(to.y)) / 2 + (route.id === 'pandal-wada' ? -18 : 0);
+      const my =
+        (scaleY(from.y) + scaleY(to.y)) / 2 +
+        (route.id === 'kitchen-gallery' || route.id === 'dock-gallery' ? -18 : 0);
       ctx.fillStyle = '#121620';
-      ctx.fillRect(mx - 38, my - 15, 76, 30);
+      ctx.fillRect(mx - 36, my - 15, 72, 30);
       ctx.strokeStyle = '#F2B33D';
       ctx.lineWidth = 2;
-      ctx.strokeRect(mx - 38, my - 15, 76, 30);
+      ctx.strokeRect(mx - 36, my - 15, 72, 30);
       ctx.fillStyle = '#F2EFE6';
       ctx.fillText(`${route.minutes} min`, mx, my + 2);
     }
 
-    // Location dots
+    // Location markers
     for (const loc of STORY_CASE.locations) {
       const lx = scaleX(loc.x);
       const ly = scaleY(loc.y);
-      const color = loc.id === 'pandal' ? '#E5484D' : '#F2B33D';
+      const color = loc.id === 'grand-gallery' ? '#E5484D' : '#F2B33D';
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(lx, ly, 12, 0, Math.PI * 2);
+      ctx.arc(lx, ly, 9, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#F2EFE6';
-      ctx.font = 'bold 22px Oswald, sans-serif';
-      ctx.fillText(loc.name.toUpperCase(), lx, ly + (loc.y < 210 ? -28 : 34));
+      ctx.font = 'bold 21px Oswald, sans-serif';
+      ctx.fillText(loc.name.toUpperCase(), lx, ly - 22);
     }
   }
 
@@ -355,15 +375,15 @@ export function createCorkBoardTexture(): THREE.CanvasTexture {
       ctx.fillRect(x, y, 4, 3);
     }
 
-    // Pinned Polaroid photos & case cards
+    // Pinned Polaroid photos & Musée Lumière case cards
     const cards: { x: number; y: number; cw: number; ch: number; rot: number; label: string; dark?: boolean }[] = [
-      { x: 95, y: 78, cw: 170, ch: 185, rot: -0.05, label: 'KASBA PANDAL', dark: true },
-      { x: 355, y: 65, cw: 185, ch: 135, rot: 0.04, label: 'SWIGGY 9:20 PM' },
-      { x: 625, y: 80, cw: 165, ch: 185, rot: -0.03, label: 'SHANIWAR WADA', dark: true },
-      { x: 830, y: 120, cw: 145, ch: 150, rot: 0.07, label: '8:50 WITNESS' },
-      { x: 185, y: 315, cw: 195, ch: 145, rot: 0.03, label: 'TIMELINE 9:05' },
-      { x: 470, y: 295, cw: 180, ch: 195, rot: -0.04, label: 'SUSPECTS', dark: true },
-      { x: 745, y: 330, cw: 185, ch: 145, rot: 0.02, label: 'CHAI STALL 8 MIN' },
+      { x: 95, y: 78, cw: 170, ch: 185, rot: -0.05, label: 'GRAND GALLERY', dark: true },
+      { x: 355, y: 65, cw: 185, ch: 135, rot: 0.04, label: 'KEYCARD 21:41' },
+      { x: 625, y: 80, cw: 165, ch: 185, rot: -0.03, label: 'KITCHEN 21:38', dark: true },
+      { x: 830, y: 120, cw: 150, ch: 150, rot: 0.07, label: 'TERRACE 21:45' },
+      { x: 185, y: 315, cw: 195, ch: 145, rot: 0.03, label: 'CELLAR LOG' },
+      { x: 470, y: 295, cw: 180, ch: 195, rot: -0.04, label: 'MONA LISA', dark: true },
+      { x: 745, y: 330, cw: 190, ch: 145, rot: 0.02, label: 'DOCK CRATE 21:55' },
     ];
 
     const pins: [number, number][] = [];

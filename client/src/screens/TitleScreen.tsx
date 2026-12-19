@@ -84,7 +84,9 @@ export function TitleScreen({
     <main className="screen-frame title-screen">
       <div className="title-lamp-beam" aria-hidden="true" />
       <section className="title-card title-card-wide">
-        <div className="case-stamp">PUNE POLICE · CASE FILE {CONFIG.CASE_FILE.id}</div>
+        <div className="case-stamp">
+          PRÉFECTURE DE POLICE · PARIS · CASE FILE {CONFIG.CASE_FILE.id}
+        </div>
         <h1 className="title-main">YOU&apos;RE THE SUSPECT</h1>
         <p className="title-subtitle">
           A noir voice interrogation game. Two suspects, one laptop, one sharp-tongued

@@ -60,10 +60,10 @@ export function InspectorSilhouette({
             className="inspector-svg"
             viewBox="0 0 220 220"
             role="img"
-            aria-label="Inspector Deshmukh silhouette under interrogation lamp"
+            aria-label="Inspector Moreau silhouette under interrogation lamp"
           >
             <defs>
-              <linearGradient id="deshmukhRim" x1="0%" y1="0%" x2="0%" y2="100%">
+              <linearGradient id="moreauRim" x1="0%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" stopColor="#F2B33D" stopOpacity="0.85" />
                 <stop offset="55%" stopColor="#F2B33D" stopOpacity="0.2" />
                 <stop offset="100%" stopColor="#12141A" stopOpacity="0" />
@@ -75,24 +75,24 @@ export function InspectorSilhouette({
             </defs>
 
             {/* Subtle rim light halo behind shoulders */}
-            <ellipse cx="110" cy="186" rx="84" ry="52" fill="url(#deshmukhRim)" opacity="0.28" />
+            <ellipse cx="110" cy="186" rx="84" ry="52" fill="url(#moreauRim)" opacity="0.28" />
 
-            {/* Shoulders & uniform collar */}
+            {/* Shoulders & coat collar */}
             <path
               d="M32 214 C36 168 62 146 88 139 L110 156 L132 139 C158 146 184 168 188 214 Z"
               fill="#0A0C10"
-              stroke="url(#deshmukhRim)"
+              stroke="url(#moreauRim)"
               strokeWidth="2.2"
             />
 
             {/* Neck */}
             <rect x="94" y="114" width="32" height="34" rx="8" fill="#0B0D12" />
 
-            {/* Police cap & head silhouette */}
+            {/* Head silhouette */}
             <path
               d="M72 86 C72 52 148 52 148 86 C148 118 131 134 110 134 C89 134 72 118 72 86 Z"
               fill="#0A0C10"
-              stroke="url(#deshmukhRim)"
+              stroke="url(#moreauRim)"
               strokeWidth="1.8"
             />
 
@@ -127,7 +127,7 @@ export function InspectorSilhouette({
         </div>
 
         <div className="inspector-nameplate">
-          <h2 className="inspector-title">Inspector Deshmukh</h2>
+          <h2 className="inspector-title">Inspector Moreau</h2>
           <p className="inspector-status-line">{statusLabel}</p>
         </div>
 

@@ -3,7 +3,7 @@
  *
  * Feature:
  *   Pure client-side HTML5 Canvas generators that export downloadable PNG souvenirs
- *   matching the Mugshot Wall (ARRESTED ending) and THE PETH TIMES front page
+ *   matching the Mugshot Wall (ARRESTED ending) and LE COURRIER DE PARIS front page
  *   (WALK FREE ending).
  *
  * Use cases:
@@ -34,7 +34,7 @@ export interface NewspaperExportOptions {
 }
 
 /**
- * Formats a `Date` object as `DD.MM.YYYY` for the Pune City Police booking placard.
+ * Formats a `Date` object as `DD.MM.YYYY` for the Préfecture de Police booking placard.
  *
  * @param date - Date instance (defaults to today).
  * @returns Placard date string like `"19.12.2026"`.
@@ -47,17 +47,17 @@ export function formatPlacardDate(date = new Date()): string {
 }
 
 /**
- * Formats a `Date` object into an uppercase newspaper dateline.
+ * Formats a `Date` object into an uppercase Parisian newspaper dateline.
  *
  * @param date - Date instance (defaults to today).
- * @returns Uppercase dateline like `"PUNE · SATURDAY, 19 DECEMBER 2026"`.
+ * @returns Uppercase dateline like `"PARIS · SATURDAY, 19 DECEMBER 2026"`.
  */
 export function formatNewspaperDate(date = new Date()): string {
-  const weekday = date.toLocaleDateString('en-IN', { weekday: 'long' }).toUpperCase();
+  const weekday = date.toLocaleDateString('en-GB', { weekday: 'long' }).toUpperCase();
   const day = date.getDate();
-  const month = date.toLocaleDateString('en-IN', { month: 'long' }).toUpperCase();
+  const month = date.toLocaleDateString('en-GB', { month: 'long' }).toUpperCase();
   const year = date.getFullYear();
-  return `PUNE · ${weekday}, ${day} ${month} ${year}`;
+  return `PARIS · ${weekday}, ${day} ${month} ${year}`;
 }
 
 /**
@@ -123,7 +123,7 @@ function loadImageForCanvas(src: string): Promise<HTMLImageElement | null> {
 }
 
 /**
- * Renders and downloads the composed Pune City Police mugshot wall
+ * Renders and downloads the composed Préfecture de Police mugshot wall
  * (height chart + portrait + placard) as a crisp PNG.
  *
  * @param options - Player name, formatted date, case placard code, and optional portrait data URL.
@@ -231,9 +231,9 @@ export async function downloadMugshotPng(options: MugshotExportOptions): Promise
   ctx.strokeRect(placardX + 3, placardY + 3, placardW - 6, placardH - 6);
 
   ctx.fillStyle = '#c9ced8';
-  ctx.font = '400 30px "Special Elite", monospace';
+  ctx.font = '400 28px "Special Elite", monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('PUNE CITY POLICE', width / 2, placardY + 72);
+  ctx.fillText(CONFIG.ENDINGS.PLACARD_DEPARTMENT, width / 2, placardY + 72);
 
   ctx.fillStyle = '#f2efe6';
   ctx.font = '700 84px "Oswald", sans-serif';
@@ -248,7 +248,7 @@ export async function downloadMugshotPng(options: MugshotExportOptions): Promise
 }
 
 /**
- * Renders and downloads THE PETH TIMES front page as a crisp PNG.
+ * Renders and downloads LE COURRIER DE PARIS front page as a crisp PNG.
  *
  * @param options - Dateline, Inspector quote, suspicion score, contradictions, and knock summary.
  */
@@ -303,13 +303,13 @@ export function downloadNewspaperPng(options: NewspaperExportOptions): void {
 
   // Giant headline.
   ctx.fillStyle = '#101318';
-  ctx.font = '700 118px "Oswald", sans-serif';
-  ctx.fillText(CONFIG.ENDINGS.NEWSPAPER_HEADLINE, width / 2, 326);
+  ctx.font = '700 84px "Oswald", sans-serif';
+  ctx.fillText(CONFIG.ENDINGS.NEWSPAPER_HEADLINE, width / 2, 318);
 
   // Subhead quote.
   ctx.fillStyle = '#2f3136';
-  ctx.font = 'italic 30px "Inter", sans-serif';
-  const subhead = `Modak mystery deepens as Inspector Deshmukh admits: "${options.closingLine}"`;
+  ctx.font = 'italic 28px "Inter", sans-serif';
+  const subhead = `Musée Lumière heist mystery deepens as Inspector Moreau admits: "${options.closingLine}"`;
   const subLines = wrapCanvasText(ctx, subhead, width - padX * 2).slice(0, 2);
   subLines.forEach((line, idx) => {
     ctx.fillText(line, width / 2, 386 + idx * 38);
@@ -361,7 +361,11 @@ export function downloadNewspaperPng(options: NewspaperExportOptions): void {
   ctx.fillStyle = '#3a3833';
   ctx.font = '400 24px "Inter", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('The two suspects leave Kasba Peth chowki shortly after midnight.', padX, bodyTop + 432);
+  ctx.fillText(
+    'The two catering staff leave the Préfecture de Police shortly after midnight.',
+    padX,
+    bodyTop + 432
+  );
 
   // Right column: FROM THE CASE FILE box.
   const colX = padX + imgW + 54;
@@ -387,7 +391,7 @@ export function downloadNewspaperPng(options: NewspaperExportOptions): void {
   ctx.font = 'italic 25px "Inter", sans-serif';
   const quoteLines = wrapCanvasText(
     ctx,
-    `"${options.closingLine}" — Inspector Deshmukh`,
+    `"${options.closingLine}" — Inspector Moreau`,
     colW
   ).slice(0, 5);
   quoteLines.forEach((line) => {
@@ -406,9 +410,9 @@ export function downloadNewspaperPng(options: NewspaperExportOptions): void {
   ctx.fillStyle = '#14171d';
   ctx.font = '700 32px "Oswald", sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('INSIDE: WHO REALLY TOOK THE MODAK?', padX, height - 52);
+  ctx.fillText('INSIDE: WHO REALLY SWAPPED THE MONA LISA?', padX, height - 52);
   ctx.textAlign = 'right';
   ctx.fillText('THE TRUTH · PAGE 2 →', width - padX, height - 52);
 
-  triggerCanvasDownload(canvas, 'the-peth-times-front-page.png');
+  triggerCanvasDownload(canvas, 'le-courrier-de-paris-front-page.png');
 }

@@ -2,13 +2,14 @@
  * Unified Ending Router (`client/src/endings/EndingExperience.tsx`)
  *
  * Feature:
- *   Routes finished Checkpoint 3B interrogations to either the ARRESTED cinematic
- *   sequence (Mugshot Wall -> `* C L I C K *` Flash -> Truth Reveal) or the WALK FREE
- *   broadsheet ending (`THE PETH TIMES` -> Truth Reveal).
+ *   Routes finished interrogations to either the ARRESTED cinematic sequence
+ *   (Mugshot Wall -> `* C L I C K *` Flash -> Truth Reveal) or the WALK FREE
+ *   broadsheet ending (`LE COURRIER DE PARIS` -> Truth Reveal).
  *
  * Use cases:
  *   - Mounted full-screen by `StationExperience` when `gameState.screen === 'verdict'`.
- *   - Compute rounds survived and knock flags cleanly from `GameState` and eavesdrop state.
+ *   - Pass transcript contradictions and revealed evidence so `THE CLUE THAT CRACKED YOU`
+ *     dynamically highlights the strongest contradiction or closest piece of evidence.
  */
 
 import { CONFIG } from '../../../shared/config.js';
@@ -27,7 +28,7 @@ interface EndingExperienceProps {
 }
 
 /**
- * Selects and renders the matching Checkpoint 3B/5 ending sequence.
+ * Selects and renders the matching ARRESTED or WALK FREE ending sequence.
  * Never passes mugshot portrait data to the `WALK FREE` newspaper ending.
  *
  * @param props - Final `GameState`, eavesdrop knock flags, optional mugshot portrait, and replay handler.
@@ -67,7 +68,8 @@ export function EndingExperience({
         playerName={gameState.suspects.suspect1}
         closingLine={closingLine}
         roundsSurvived={roundsSurvived}
-        contradictionsCount={contradictionsCount}
+        contradictions={gameState.contradictions}
+        revealedEvidence={gameState.revealedEvidence}
         knockUsed={knockUsed}
         knockSucceeded={knockSucceeded}
         portraitDataUrl={mugshotPortraitUrl}
@@ -79,10 +81,12 @@ export function EndingExperience({
 
   return (
     <NewspaperEnding
+      playerName={gameState.suspects.suspect1}
       closingLine={closingLine}
       suspicion={gameState.suspicion}
       roundsSurvived={roundsSurvived}
-      contradictionsCount={contradictionsCount}
+      contradictions={gameState.contradictions}
+      revealedEvidence={gameState.revealedEvidence}
       knockUsed={knockUsed}
       knockSucceeded={knockSucceeded}
       onPlayAgain={onPlayAgain}

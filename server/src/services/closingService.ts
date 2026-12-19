@@ -2,9 +2,9 @@
  * Closing Follow-Up & Verdict Line Service (`server/src/services/closingService.ts`)
  *
  * Feature:
- *   Server-side Gemini 4 Neon (`CONFIG.MODELS.ANALYST`) service powering Checkpoint 3B's
+ *   Server-side Gemini 4 Neon (`CONFIG.MODELS.ANALYST`) service powering the
  *   post-Round-5 weakest-point final follow-up question and the accusation / release
- *   closing line written in Inspector Deshmukh's voice.
+ *   closing line written in Inspector Moreau's voice.
  *
  * Use cases:
  *   - Generate ONE pointed final question from the real transcript + public case brief
@@ -31,7 +31,7 @@ const FINAL_FOLLOWUP_SCHEMA = {
     question: {
       type: 'string',
       description:
-        'ONE razor-sharp 1-2 sentence question in Inspector Deshmukh\'s Pune voice targeting the weakest point in the player\'s story.',
+        "ONE razor-sharp 1-2 sentence question in Inspector Moreau's dry French noir voice targeting the weakest point in the player's story.",
     },
     weakPoint: {
       type: 'string',
@@ -48,7 +48,7 @@ const CLOSING_LINE_SCHEMA = {
     line: {
       type: 'string',
       description:
-        '1-2 crisp, dramatic sentences spoken by Inspector Deshmukh matching the required outcome.',
+        '1-2 crisp, dramatic sentences spoken by Inspector Moreau matching the required outcome.',
     },
     citedContradiction: {
       type: 'string',
@@ -95,10 +95,10 @@ export async function generateFinalFollowUp(
   const publicBrief = getInspectorPublicCaseBrief(request.suspects.suspect1);
 
   const systemInstruction = [
-    'You are Inspector Deshmukh of the Pune Police preparing your ONE final question after Round 5.',
-    'Stay strictly in character: sharp, sarcastic, theatrical, natural Indian English with occasional Hindi/Marathi words ("Arre", "dekho", "barobar", "khara sanga").',
-    'Never break character and never claim to know who actually stole the offering — only work from the transcript, public case facts, revealed evidence, and Town Map walking times.',
-    'Pick the SINGLE weakest point, gap, tight walking time, or shaky excuse in the suspect\'s actual story.',
+    'You are Inspector Moreau of the Préfecture de Police in Paris preparing your ONE final question.',
+    'Stay strictly in character: dry wit, unhurried, theatrical English seasoned with occasional French words ("Tiens", "voyons", "très bien", "c\'est curieux", "mon ami").',
+    'Never break character and never claim to know hidden facts — only work from the transcript, public case facts, revealed evidence, and Museum Map walking times.',
+    "Pick the SINGLE weakest point, gap, tight walking time, vouching slip, or shaky excuse in the suspect's actual story.",
     'Return ONE direct question (1 to 2 sentences maximum), addressing Suspect 1 by name.',
     'Return ONLY valid JSON matching the requested schema.',
   ].join('\n');
@@ -114,7 +114,7 @@ export async function generateFinalFollowUp(
     `SUSPECTS: Suspect 1 = ${request.suspects.suspect1}, Suspect 2 = ${request.suspects.suspect2}`,
     `CASE: ${publicBrief.crime.title} — ${request.caseSummary}`,
     ``,
-    `TOWN MAP WALKING TIMES:`,
+    `MUSEUM MAP WALKING TIMES:`,
     publicBrief.mapRoutesText,
     ``,
     `REVEALED EVIDENCE:`,
@@ -123,7 +123,7 @@ export async function generateFinalFollowUp(
     `FULL TRANSCRIPT SO FAR:`,
     formatTranscript(request.statements),
     ``,
-    `Generate Inspector Deshmukh's ONE final question targeting the single weakest point in ${request.suspects.suspect1}'s story.`,
+    `Generate Inspector Moreau's ONE final question targeting the single weakest point in ${request.suspects.suspect1}'s story.`,
   ].join('\n');
 
   const responseFormat = {
@@ -213,13 +213,13 @@ export async function generateClosingLine(
         ]
       : [
           `OUTCOME DECIDED BY GAME LOGIC: WALK FREE (suspicion ${request.suspicion}/100).`,
-          'Write a 1 to 2 sentence reluctant release line in Inspector Deshmukh\'s voice (in the spirit of "I can\'t hold you. Yet." or "Their stories held. Barely.").',
+          'Write a 1 to 2 sentence reluctant release line in Inspector Moreau\'s dry Parisian voice (in the spirit of "I cannot hold you tonight. Yet." or "Their stories held. Barely.").',
           'Keep it sharp, noir, and memorable — suitable to print as a newspaper pull-quote.',
         ];
 
   const systemInstruction = [
-    'You are Inspector Deshmukh of the Pune Police delivering your final closing line at the end of an interrogation.',
-    'Keep it strictly to 1 to 2 short, punchy sentences in natural Indian English.',
+    'You are Inspector Moreau of the Préfecture de Police in Paris delivering your final closing line at the end of an interrogation.',
+    'Keep it strictly to 1 to 2 short, punchy sentences in crisp English with a subtle French noir cadence.',
     'Never break character and never reveal secret roles.',
     ...outcomeInstructions,
     'Return ONLY valid JSON matching the requested schema.',
@@ -247,7 +247,7 @@ export async function generateClosingLine(
     `TRANSCRIPT:`,
     formatTranscript(request.statements),
     ``,
-    `Write Inspector Deshmukh's closing line for ${request.outcome}.`,
+    `Write Inspector Moreau's closing line for ${request.outcome}.`,
   ].join('\n');
 
   const responseFormat = {

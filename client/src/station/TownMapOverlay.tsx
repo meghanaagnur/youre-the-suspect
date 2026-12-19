@@ -1,14 +1,15 @@
 /**
- * Full-Screen Noir Paper Town Map Modal (`client/src/station/TownMapOverlay.tsx`)
+ * Full-Screen Noir Paper Museum Floor Plan Modal (`client/src/station/TownMapOverlay.tsx`)
  *
  * Feature:
- *   Full-screen aged dark noir paper map rendering all 4 mystery locations from
- *   `/story/case.ts`, dashed walking routes between them, and walking time badges
- *   in minutes. Opens via `[E] Study the map` at the wall OR `M` anywhere outside
- *   the interrogation.
+ *   Full-screen aged dark noir paper floor plan of the Musée Lumière in Paris,
+ *   rendering all 5 architectural rooms from `/story/case.ts`, dashed corridors/routes,
+ *   and walking time badges in minutes. Opens via `[E] Study the map` at the wall
+ *   OR `M` anywhere outside the interrogation.
  *
  * Use cases:
- *   - Let the player cross-check Rohan's chai-stall claim (8 min walk from pandal!).
+ *   - Let the player cross-check every gala walking time (Kitchen–Grand Gallery 3 min
+ *     via the Service Corridor, Wine Cellar–Grand Gallery 6 min, etc.).
  *   - Close cleanly with `M`, `E`, `Esc`, or the Close button.
  */
 
@@ -21,10 +22,10 @@ interface TownMapOverlayProps {
 }
 
 /**
- * Renders the full-screen noir paper Town Map modal populated from `STORY_CASE`.
+ * Renders the full-screen noir paper Musée Lumière Floor Plan modal populated from `STORY_CASE`.
  *
  * @param props - Open state flag and close handler.
- * @returns Full-screen map modal JSX or null when closed.
+ * @returns Full-screen museum floor plan modal JSX or null when closed.
  */
 export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
   if (!open) {
@@ -36,14 +37,19 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
   const locationMap = new Map(STORY_CASE.locations.map((loc) => [loc.id, loc]));
 
   return (
-    <div className="town-map-backdrop" role="dialog" aria-modal="true" aria-label="Town Map">
+    <div
+      className="town-map-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Musée Lumière Floor Plan"
+    >
       <div className="town-map-modal paper-map">
         <div className="town-map-header">
           <div>
             <div className="town-map-eyebrow">
               {STORY_CASE.crime.location.toUpperCase()} · CASE {STORY_CASE.crime.id}
             </div>
-            <h2 className="town-map-title">TOWN MAP</h2>
+            <h2 className="town-map-title">MUSEUM FLOOR PLAN</h2>
           </div>
           <button type="button" className="btn-secondary" onClick={onClose}>
             Close [M / E / ESC]
@@ -56,19 +62,18 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
             width="100%"
             height="100%"
             role="img"
-            aria-label="Town map showing 4 locations and walking times"
+            aria-label="Musée Lumière floor plan showing 5 rooms and walking times in minutes"
           >
-            {/* Dark aged paper background */}
             <defs>
-              <radialGradient id="paperVignette" cx="50%" cy="50%" r="65%">
-                <stop offset="0%" stopColor="#1e2430" />
-                <stop offset="100%" stopColor="#11151d" />
+              <radialGradient id="paperVignette" cx="50%" cy="50%" r="68%">
+                <stop offset="0%" stopColor="#202633" />
+                <stop offset="100%" stopColor="#10141c" />
               </radialGradient>
             </defs>
             <rect width="800" height="420" fill="url(#paperVignette)" />
 
-            {/* Subtle paper grid & crease lines */}
-            <g stroke="rgba(242,239,230,0.06)" strokeWidth="1">
+            {/* Subtle architectural drafting grid */}
+            <g stroke="rgba(242,239,230,0.055)" strokeWidth="1">
               {[80, 160, 240, 320, 400, 480, 560, 640, 720].map((x) => (
                 <line key={x} x1={x} y1="0" x2={x} y2="420" />
               ))}
@@ -76,17 +81,79 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
                 <line key={y} x1="0" y1={y} x2="800" y2={y} />
               ))}
             </g>
-            <line x1="400" y1="0" x2="400" y2="420" stroke="rgba(242,239,230,0.08)" strokeDasharray="4 6" />
-            <line x1="0" y1="210" x2="800" y2="210" stroke="rgba(242,239,230,0.08)" strokeDasharray="4 6" />
+
+            {/* Outer Musée Lumière wing perimeter blueprint frame */}
+            <rect
+              x="44"
+              y="38"
+              width="712"
+              height="344"
+              rx="3"
+              fill="rgba(242, 239, 230, 0.025)"
+              stroke="rgba(242, 179, 61, 0.28)"
+              strokeWidth="2"
+            />
+            <text
+              x="60"
+              y="58"
+              fill="rgba(242, 239, 230, 0.45)"
+              fontSize="10"
+              fontFamily="Special Elite, monospace"
+              letterSpacing="1.6"
+            >
+              MUSÉE LUMIÈRE · EAST &amp; GALA WING · SCALE 1:250
+            </text>
 
             {/* Compass rose */}
-            <g transform="translate(742, 62)" opacity="0.68">
-              <circle r="22" fill="none" stroke="#F2B33D" strokeWidth="1.2" />
-              <path d="M 0 -17 L 5 0 L 0 17 L -5 0 Z" fill="#F2B33D" />
-              <text x="0" y="-26" textAnchor="middle" fill="#F2B33D" fontSize="11" fontFamily="Special Elite, monospace">
+            <g transform="translate(724, 62)" opacity="0.7">
+              <circle r="18" fill="none" stroke="#F2B33D" strokeWidth="1.1" />
+              <path d="M 0 -13 L 4 0 L 0 13 L -4 0 Z" fill="#F2B33D" />
+              <text
+                x="0"
+                y="-22"
+                textAnchor="middle"
+                fill="#F2B33D"
+                fontSize="10"
+                fontFamily="Special Elite, monospace"
+              >
                 N
               </text>
             </g>
+
+            {/* Architectural room footprints */}
+            {STORY_CASE.locations.map((loc) => {
+              const isCrimeScene = loc.id === 'grand-gallery';
+              const stroke = isCrimeScene ? '#E5484D' : 'rgba(242, 179, 61, 0.62)';
+              const fill = isCrimeScene
+                ? 'rgba(229, 72, 77, 0.12)'
+                : 'rgba(26, 32, 44, 0.84)';
+              return (
+                <g key={`room-${loc.id}`}>
+                  <rect
+                    x={loc.x - loc.roomW / 2}
+                    y={loc.y - loc.roomH / 2}
+                    width={loc.roomW}
+                    height={loc.roomH}
+                    rx="3"
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={isCrimeScene ? 2.2 : 1.5}
+                  />
+                  {/* Inner architectural wall double-line */}
+                  <rect
+                    x={loc.x - loc.roomW / 2 + 5}
+                    y={loc.y - loc.roomH / 2 + 5}
+                    width={loc.roomW - 10}
+                    height={loc.roomH - 10}
+                    rx="1"
+                    fill="none"
+                    stroke={stroke}
+                    strokeOpacity="0.28"
+                    strokeWidth="1"
+                  />
+                </g>
+              );
+            })}
 
             {/* Dashed walking routes + midpoint minute badges */}
             {STORY_CASE.routes.map((route) => {
@@ -96,8 +163,22 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
 
               const midX = (from.x + to.x) / 2;
               const midY = (from.y + to.y) / 2;
-              // Slight perpendicular offset on crossing diagonals so badges never touch.
-              const badgeOffsetY = route.id === 'pandal-wada' ? -14 : 0;
+              const offsetX =
+                route.id === 'cellar-gallery'
+                  ? -12
+                  : route.id === 'terrace-gallery'
+                    ? 10
+                    : 0;
+              const offsetY =
+                route.id === 'kitchen-gallery'
+                  ? -18
+                  : route.id === 'dock-gallery'
+                    ? -18
+                    : route.id === 'cellar-gallery'
+                      ? 12
+                      : 0;
+              const hasNote = 'note' in route && Boolean(route.note);
+              const pillW = hasNote ? 124 : 58;
 
               return (
                 <g key={route.id}>
@@ -107,20 +188,20 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
                     x2={to.x}
                     y2={to.y}
                     stroke="#F2B33D"
-                    strokeOpacity="0.62"
-                    strokeWidth="2.5"
-                    strokeDasharray="8 7"
+                    strokeOpacity="0.68"
+                    strokeWidth="2.4"
+                    strokeDasharray="7 6"
                   />
-                  <g transform={`translate(${midX}, ${midY + badgeOffsetY})`}>
+                  <g transform={`translate(${midX + offsetX}, ${midY + offsetY})`}>
                     <rect
-                      x="-32"
+                      x={-pillW / 2}
                       y="-12"
-                      width="64"
+                      width={pillW}
                       height="24"
                       rx="4"
                       fill="#121620"
                       stroke="#F2B33D"
-                      strokeOpacity="0.7"
+                      strokeOpacity="0.78"
                       strokeWidth="1.2"
                     />
                     <text
@@ -128,33 +209,30 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
                       y="4"
                       textAnchor="middle"
                       fill="#F2EFE6"
-                      fontSize="12"
+                      fontSize="11"
                       fontFamily="Special Elite, monospace"
                     >
-                      {route.minutes} min
+                      {hasNote ? `${route.minutes} min · Corridor` : `${route.minutes} min`}
                     </text>
                   </g>
                 </g>
               );
             })}
 
-            {/* Four location dots */}
+            {/* Room labels & center markers */}
             {STORY_CASE.locations.map((loc) => {
-              const isCrimeScene = loc.id === 'pandal';
+              const isCrimeScene = loc.id === 'grand-gallery';
               const color = isCrimeScene ? '#E5484D' : '#F2B33D';
-              const labelY = loc.y < 210 ? -24 : 36;
-              const subY = loc.y < 210 ? -42 : 53;
 
               return (
                 <g key={loc.id} transform={`translate(${loc.x}, ${loc.y})`}>
-                  <circle r="19" fill="none" stroke={color} strokeOpacity="0.55" strokeWidth="1.6" />
-                  <circle r="8.5" fill={color} />
+                  <circle r="6" fill={color} />
                   <text
                     x="0"
-                    y={labelY}
+                    y="-14"
                     textAnchor="middle"
                     fill="#F2EFE6"
-                    fontSize="16"
+                    fontSize="15"
                     fontWeight="bold"
                     fontFamily="Oswald, sans-serif"
                     letterSpacing="1"
@@ -163,10 +241,10 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
                   </text>
                   <text
                     x="0"
-                    y={subY}
+                    y="24"
                     textAnchor="middle"
                     fill="#C9CED8"
-                    fontSize="11"
+                    fontSize="10.5"
                     fontFamily="Special Elite, monospace"
                   >
                     {loc.subtitle}
@@ -178,8 +256,8 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
         </div>
 
         <p className="town-map-footer">
-          Walking times shown in minutes — press <strong>M</strong>, <strong>E</strong>, or{' '}
-          <strong>ESC</strong> to close.
+          Musée Lumière walking times (minutes on foot) · Kitchen–Grand Gallery via Service Corridor
+          — press <strong>M</strong>, <strong>E</strong>, or <strong>ESC</strong> to close.
         </p>
       </div>
     </div>

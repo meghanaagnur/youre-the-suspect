@@ -1,31 +1,31 @@
 /**
- * Waiting Room Alibi Prep Hook (`client/src/station/useAlibiPrep.ts`)
+ * Hall Alibi Prep Hook (`client/src/station/useAlibiPrep.ts`)
  *
  * Feature:
- *   Drives the 60-second Waiting Room `"ALIBI PREP"` phase where the player
- *   receives their private secret card once, talks with Rohan on the bench using
- *   3 reply choices (keys `1`–`3`), and updates the persistent `"YOUR AGREED STORY"`
- *   HUD card before Rohan enters Room 01.
+ *   Drives the 60-second Hall `"ALIBI PREP"` phase where the player reviews the
+ *   cover plan with Leo on the bench using 3 reply choices (keys `1`–`3`) and
+ *   updates the persistent `"YOUR COVER PLAN"` HUD card before Leo enters the
+ *   interrogation room.
  *
  * Use cases:
- *   - Count down 60 seconds and transition cleanly to Room 01 when it hits 0 or on `Enter`.
- *   - Let Choice 2 update the agreed pandal departure time from `9:00` to `9:10`.
- *   - Let Choice 3 append `"Rohan paid for the auto."` and show Rohan's reply `"Say I did."`.
+ *   - Count down 60 seconds and transition cleanly when it hits 0 or on `Enter`.
+ *   - Let Choice 1/2 choose Terrace vs Kitchen as the player's separate gala station.
+ *   - Let Choice 3 add the misplaced-keycard cover detail.
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
-import { formatAgreedStory, STORY_CASE } from '../story/case.js';
+import { formatAgreedStory, STORY_CASE, type AlibiStation } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 
 /** Public state & actions returned by `useAlibiPrep`. */
 export interface AlibiPrepController {
   isActive: boolean;
   secondsLeft: number;
-  departureTime: '9:00' | '9:10';
-  autoPayerAdded: boolean;
+  station: AlibiStation;
+  keycardCoverAdded: boolean;
   agreedStoryText: string;
-  rohanBubble: string;
+  partnerBubble: string;
   selectedKeys: Array<'1' | '2' | '3'>;
   privateCardVisible: boolean;
   selectChoice: (key: '1' | '2' | '3') => void;
@@ -34,16 +34,18 @@ export interface AlibiPrepController {
 }
 
 /**
- * Manages the 60-second Waiting Room Alibi Prep phase and agreed story state.
+ * Manages the 60-second Hall Alibi Prep phase and cover plan state with Leo.
  *
- * @returns Live timer, Rohan dialogue bubble, agreed story summary, and controls.
+ * @returns Live timer, Leo dialogue bubble, cover plan summary, and controls.
  */
 export function useAlibiPrep(): AlibiPrepController {
   const [isActive, setIsActive] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState<number>(CONFIG.ALIBI_PREP.DURATION_SECONDS);
-  const [departureTime, setDepartureTime] = useState<'9:00' | '9:10'>('9:00');
-  const [autoPayerAdded, setAutoPayerAdded] = useState(false);
-  const [rohanBubble, setRohanBubble] = useState<string>(STORY_CASE.alibiPrep.rohanOpeningLine);
+  const [station, setStation] = useState<AlibiStation>('terrace');
+  const [keycardCoverAdded, setKeycardCoverAdded] = useState(false);
+  const [partnerBubble, setPartnerBubble] = useState<string>(
+    STORY_CASE.alibiPrep.partnerOpeningLine
+  );
   const [selectedKeys, setSelectedKeys] = useState<Array<'1' | '2' | '3'>>([]);
   const [privateCardVisible, setPrivateCardVisible] = useState(true);
 
@@ -78,14 +80,14 @@ export function useAlibiPrep(): AlibiPrepController {
     if (!choice) return;
     logCall('useAlibiPrep.selectChoice', { key, label: choice.label });
 
-    setRohanBubble(choice.rohanReply);
+    setPartnerBubble(choice.partnerReply);
     setSelectedKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
 
-    if ('setDepartureTime' in choice && choice.setDepartureTime) {
-      setDepartureTime(choice.setDepartureTime);
+    if ('setStation' in choice && choice.setStation) {
+      setStation(choice.setStation);
     }
     if ('addDetail' in choice && choice.addDetail) {
-      setAutoPayerAdded(true);
+      setKeycardCoverAdded(true);
     }
   }, []);
 
@@ -94,15 +96,15 @@ export function useAlibiPrep(): AlibiPrepController {
     setPrivateCardVisible(false);
   }, []);
 
-  const agreedStoryText = formatAgreedStory(departureTime, autoPayerAdded);
+  const agreedStoryText = formatAgreedStory(station, keycardCoverAdded);
 
   return {
     isActive,
     secondsLeft,
-    departureTime,
-    autoPayerAdded,
+    station,
+    keycardCoverAdded,
     agreedStoryText,
-    rohanBubble,
+    partnerBubble,
     selectedKeys,
     privateCardVisible,
     selectChoice,

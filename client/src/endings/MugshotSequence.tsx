@@ -14,6 +14,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
+import type { ContradictionRecord, EvidenceId } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
 import { downloadMugshotPng, formatPlacardDate } from './endingExport.js';
 import { playShutterSound } from './shutterAudio.js';
@@ -23,7 +24,8 @@ interface MugshotSequenceProps {
   playerName: string;
   closingLine: string;
   roundsSurvived: number;
-  contradictionsCount: number;
+  contradictions: ContradictionRecord[];
+  revealedEvidence: EvidenceId[];
   knockUsed: boolean;
   knockSucceeded: boolean;
   portraitDataUrl?: string | null;
@@ -95,7 +97,8 @@ export function MugshotSequence({
   playerName,
   closingLine,
   roundsSurvived,
-  contradictionsCount,
+  contradictions,
+  revealedEvidence,
   knockUsed,
   knockSucceeded,
   portraitDataUrl = null,
@@ -156,7 +159,7 @@ export function MugshotSequence({
             isWaiting={isWaitingForPortrait}
           />
           <div className="mugshot-placard">
-            <div className="mugshot-placard-dept">PUNE CITY POLICE</div>
+            <div className="mugshot-placard-dept">{CONFIG.ENDINGS.PLACARD_DEPARTMENT}</div>
             <div className="mugshot-placard-name">{playerName.toUpperCase()}</div>
             <div className="mugshot-placard-meta">
               {caseCode} · {dateStr}
@@ -203,7 +206,7 @@ export function MugshotSequence({
               isWaiting={isWaitingForPortrait}
             />
             <div className="mugshot-card-placard">
-              <div className="mugshot-placard-dept">PUNE CITY POLICE</div>
+              <div className="mugshot-placard-dept">{CONFIG.ENDINGS.PLACARD_DEPARTMENT}</div>
               <div className="mugshot-card-name">{playerName.toUpperCase()}</div>
               <div className="mugshot-placard-meta">
                 {caseCode} · {dateStr}
@@ -214,10 +217,12 @@ export function MugshotSequence({
 
         <TruthPanelContent
           variant="arrested"
+          playerName={playerName}
           closingLine={closingLine}
           roundsSurvived={roundsSurvived}
           totalRounds={CONFIG.GAME_RULES.TOTAL_ROUNDS}
-          contradictionsCount={contradictionsCount}
+          contradictions={contradictions}
+          revealedEvidence={revealedEvidence}
           knockSucceeded={knockSucceeded}
           knockUsed={knockUsed}
           downloadLabel="DOWNLOAD MUGSHOT"
