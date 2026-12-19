@@ -13,6 +13,10 @@
  *   - Audio-level-driven head nods and hand gestures during `talk`.
  */
 
+import {
+  CHARACTER_SEATED_HIP_Y,
+  CHARACTER_STANDING_HIP_Y,
+} from './buildCharacter.js';
 import type { BuiltCharacter, CharacterAnimationState } from './characterTypes.js';
 
 /** Linearly interpolates angle/scalar toward `target` with frame-rate-independent smoothing. */
@@ -22,9 +26,11 @@ function damp(current: number, target: number, alpha: number): number {
 
 /**
  * Advances one frame of procedural animation on a blocky character rig.
+ * Keeps feet flush on local `y = 0` when standing and thigh undersides flush on
+ * local `y = 0` (exact chair/bench top surface) when seated.
  *
  * @param character - Rig handle built by `buildCharacter(spec)`.
- * @param state - Desired animation mode, movement speed, audio level, and fidget flag.
+ * @param state - Desired animation mode, movement speed, audio level, fidget, and snap flags.
  * @param elapsedTime - Continuous clock time in seconds.
  * @param dt - Clamped frame delta in seconds.
  */
@@ -35,10 +41,11 @@ export function updateCharacterAnimation(
   dt: number
 ): void {
   const { head, torso, armL, armR, legL, legR } = character.parts;
-  const alpha = Math.min(1, Math.max(0.08, dt * 11));
+  const alpha = state.snap ? 1 : Math.min(1, Math.max(0.08, dt * 11));
 
-  // Default targets (standing relaxed neutral).
-  let torsoPosY = 0.5;
+  // Default targets (standing relaxed neutral, feet at exact y = 0.000).
+  let hipY = CHARACTER_STANDING_HIP_Y;
+  let torsoPosY = CHARACTER_STANDING_HIP_Y;
   let torsoScaleY = 1 + Math.sin(elapsedTime * 2.1) * 0.022;
   let torsoRotX = 0;
 
@@ -63,8 +70,8 @@ export function updateCharacterAnimation(
       armRRotX = -Math.sin(elapsedTime * 1.4) * 0.05;
 
       if (state.fidget) {
-        // Right-foot tap.
-        legRRotX = -Math.max(0, Math.sin(elapsedTime * 6.5)) * 0.14;
+        // Subtle right-foot tap without dropping sole below floor y = 0.
+        legRRotX = -Math.max(0, Math.sin(elapsedTime * 6.5)) * 0.1;
         // Periodic phone check gesture.
         const phoneCycle = Math.sin(elapsedTime * 0.85);
         if (phoneCycle > 0.25) {
@@ -86,7 +93,10 @@ export function updateCharacterAnimation(
       armLRotX = -Math.sin(phase) * swing * 0.82;
       armRRotX = Math.sin(phase) * swing * 0.82;
 
-      torsoPosY = 0.5 + Math.abs(Math.sin(phase)) * 0.045;
+      // Subtle upward bounce so shoes lift slightly on stride and never sink below y = 0.
+      const bounce = Math.abs(Math.sin(phase)) * 0.03;
+      hipY = CHARACTER_STANDING_HIP_Y + bounce;
+      torsoPosY = CHARACTER_STANDING_HIP_Y + bounce;
       torsoScaleY = 1 + Math.sin(phase * 2) * 0.015;
       torsoRotX = 0.06;
       headRotX = -0.04;
@@ -94,9 +104,11 @@ export function updateCharacterAnimation(
     }
 
     case 'sit': {
-      torsoPosY = 0.43;
-      legLRotX = -1.32;
-      legRRotX = -1.32;
+      // Hips & torso drop together so thigh undersides rest flush at local y = 0.000 (seat top).
+      hipY = CHARACTER_SEATED_HIP_Y;
+      torsoPosY = CHARACTER_SEATED_HIP_Y;
+      legLRotX = -1.5;
+      legRRotX = -1.5;
       armLRotX = -0.48;
       armRRotX = -0.48;
       armLRotZ = 0.08;
@@ -107,8 +119,8 @@ export function updateCharacterAnimation(
       headRotY = glance > 0.55 ? (glance - 0.55) * 0.5 : glance < -0.55 ? (glance + 0.55) * 0.5 : 0;
 
       if (state.fidget) {
-        // Rohan fidgets while waiting on bench or sitting in Room 01.
-        legRRotX = -1.32 - Math.max(0, Math.sin(elapsedTime * 6.8)) * 0.16;
+        // Gentle leg tap pitched slightly upward so thighs never clip downward into the seat plank.
+        legRRotX = -1.5 - Math.max(0, Math.sin(elapsedTime * 6.8)) * 0.12;
         const phoneCycle = Math.sin(elapsedTime * 0.9);
         if (phoneCycle > 0.1) {
           armRRotX = -1.05;
@@ -125,9 +137,10 @@ export function updateCharacterAnimation(
       const amp = 0.25 + level * 0.75;
 
       if (state.seated) {
-        torsoPosY = 0.43;
-        legLRotX = -1.32;
-        legRRotX = -1.32;
+        hipY = CHARACTER_SEATED_HIP_Y;
+        torsoPosY = CHARACTER_SEATED_HIP_Y;
+        legLRotX = -1.5;
+        legRRotX = -1.5;
       }
 
       // Expressive head nods scaled directly by output audio intensity.
@@ -159,6 +172,8 @@ export function updateCharacterAnimation(
   armR.rotation.x = damp(armR.rotation.x, armRRotX, alpha);
   armR.rotation.z = damp(armR.rotation.z, armRRotZ, alpha);
 
+  legL.position.y = damp(legL.position.y, hipY, alpha);
+  legR.position.y = damp(legR.position.y, hipY, alpha);
   legL.rotation.x = damp(legL.rotation.x, legLRotX, alpha);
   legR.rotation.x = damp(legR.rotation.x, legRRotX, alpha);
 }

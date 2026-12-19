@@ -11,7 +11,7 @@
  *     head and hands animate smoothly with Live API speech at zero React re-render cost.
  */
 
-import { useEffect, useMemo, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CONFIG } from '../../../shared/config.js';
 import { updateCharacterAnimation } from './animateCharacter.js';
@@ -60,8 +60,10 @@ export function CharacterFigure({
   audioRef,
 }: CharacterFigureProps) {
   const built = useMemo(() => buildCharacter(spec), [spec]);
+  const lastSeatedRef = useRef<boolean | null>(null);
 
   useEffect(() => {
+    lastSeatedRef.current = null;
     return () => {
       built.dispose();
     };
@@ -73,6 +75,10 @@ export function CharacterFigure({
     const isLiveTalking = Boolean(live && (live.isSpeaking || live.level > 0.02));
 
     const effectiveMode: CharacterAnimMode = isLiveTalking ? 'talk' : mode;
+    const effectiveSeated = seated || mode === 'sit';
+    const shouldSnap = lastSeatedRef.current !== effectiveSeated;
+    lastSeatedRef.current = effectiveSeated;
+
     const effectiveAudioLevel = isLiveTalking
       ? Math.min(1, (live?.level ?? 0) * CONFIG.CHARACTERS.TALK_AUDIO_GAIN)
       : audioLevel;
@@ -84,7 +90,8 @@ export function CharacterFigure({
         speed,
         audioLevel: effectiveAudioLevel,
         fidget,
-        seated: seated || mode === 'sit',
+        seated: effectiveSeated,
+        snap: shouldSnap,
       },
       state.clock.elapsedTime,
       dt

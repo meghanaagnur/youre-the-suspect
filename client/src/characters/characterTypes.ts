@@ -106,4 +106,6 @@ export interface CharacterAnimationState {
   fidget?: boolean;
   /** If true while `talk`, keeps legs in a seated pose instead of standing. */
   seated?: boolean;
+  /** If true, snaps rig transforms immediately without smoothing (initial mount / seat transition). */
+  snap?: boolean;
 }

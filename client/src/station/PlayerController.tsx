@@ -80,6 +80,7 @@ export function PlayerController({
   const lastNearbyIdRef = useRef<string | null>(null);
   const lastDoor01DistRef = useRef<number>(-1);
   const initializedCamRef = useRef(false);
+  const lastInterrogationModeRef = useRef<boolean | null>(null);
 
   const built = useMemo(
     () => buildCharacter(getPlayerPresetSpec(playerPreset)),
@@ -107,15 +108,24 @@ export function PlayerController({
     const group = groupRef.current;
     if (!group) return;
 
-    if (isInterrogationMode(machineState)) {
-      // Seat blocky character at the interrogation table facing Inspector Deshmukh (-Z).
+    const inInterrogation = isInterrogationMode(machineState);
+    const modeChanged = lastInterrogationModeRef.current !== inInterrogation;
+    lastInterrogationModeRef.current = inInterrogation;
+
+    if (inInterrogation) {
+      // Seat blocky character flush on the Room 02 suspect chair top surface (y = 0.475).
       group.position.set(
         CONFIG.STATION.SEATED_POSITION.x,
-        0.12,
+        CONFIG.STATION.SUSPECT_CHAIR_SEAT_TOP_Y,
         CONFIG.STATION.SEATED_POSITION.z
       );
       group.rotation.y = Math.PI;
-      updateCharacterAnimation(built, { mode: 'sit' }, state.clock.elapsedTime, dt);
+      updateCharacterAnimation(
+        built,
+        { mode: 'sit', snap: modeChanged },
+        state.clock.elapsedTime,
+        dt
+      );
 
       camera.position.copy(_cctvPos);
       camera.lookAt(_cctvTarget);
@@ -174,6 +184,7 @@ export function PlayerController({
       {
         mode: actualSpeed > 0.25 ? 'walk' : 'idle',
         speed: actualSpeed,
+        snap: modeChanged,
       },
       state.clock.elapsedTime,
       dt

@@ -208,7 +208,13 @@ export const CONFIG = {
     /** Hallway position where the player stands after leaving the interrogation room. */
     HALLWAY_RETURN_POSITION: { x: 0, z: -2.0 },
     /** Seated capsule coordinates inside the interrogation room. */
-    SEATED_POSITION: { x: -0.45, z: -6.15 },
+    SEATED_POSITION: { x: -0.45, z: -6.12 },
+    /** Exact top Y surface of the Waiting Area bench seat (center 0.45 + thickness/2 0.06). */
+    BENCH_SEAT_TOP_Y: 0.51,
+    /** Exact top Y surface of the Room 01/02 suspect chairs (center 0.44 + thickness/2 0.035). */
+    SUSPECT_CHAIR_SEAT_TOP_Y: 0.475,
+    /** Exact top Y surface of Inspector Deshmukh's chair (center 0.44 + thickness/2 0.04). */
+    INSPECTOR_CHAIR_SEAT_TOP_Y: 0.48,
     /** Fixed upper-corner CCTV camera coordinates inside the interrogation room. */
     CCTV_CAMERA_POSITION: { x: 2.25, y: 2.15, z: -4.95 },
     /** Fixed CCTV camera look-at target centering the interrogation table & seated suspects. */
@@ -257,8 +263,8 @@ export const CONFIG = {
     DURATION_SECONDS: 60,
     /** Time for Rohan NPC capsule to walk from the bench to Door 01 (ms). */
     ROHAN_WALK_IN_DURATION_MS: 2200,
-    /** Seated Rohan NPC coordinates on the Waiting Area bench. */
-    BENCH_SIT_POSITION: { x: -2.3, y: 0.56, z: 6.15 },
+    /** Seated Rohan NPC coordinates on the Waiting Area bench (top Y = 0.51). */
+    BENCH_SIT_POSITION: { x: -2.3, y: 0.51, z: 6.18 },
   },
 
   /**

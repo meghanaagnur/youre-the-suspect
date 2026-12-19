@@ -15,6 +15,27 @@ import * as THREE from 'three';
 import { logCall } from '../utils/logger.js';
 import type { BuiltCharacter, CharacterSpec } from './characterTypes.js';
 
+/** Hip/waist Y offset when standing so shoe soles rest at exact local `y = 0.000`. */
+export const CHARACTER_STANDING_HIP_Y = 0.5;
+
+/** Hip/waist Y offset when seated so horizontal thigh undersides rest at exact local `y = 0.000`. */
+export const CHARACTER_SEATED_HIP_Y = 0.1;
+
+/**
+ * Measures a standing character's lowest local Y bound so accessories never sink feet below `y = 0`.
+ *
+ * @param group - Character root `THREE.Group`.
+ * @returns Vertical correction offset to bring `min.y` flush to `0`.
+ */
+export function computeCharacterFootOffset(group: THREE.Group): number {
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  if (!Number.isFinite(box.min.y)) {
+    return 0;
+  }
+  return -box.min.y;
+}
+
 /**
  * Builds a flat-shaded low-poly blocky 3D character from a `CharacterSpec`.
  * Feet rest at `y = 0` in the returned group's local coordinate space, facing `+Z`.
@@ -97,11 +118,11 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   const accessories = new THREE.Group();
   accessories.name = 'accessories';
 
-  // ---------------- LEGS (short chunky toy proportions, hip pivot at y = 0.50) ----------------
+  // ---------------- LEGS (short chunky toy proportions, hip pivot at y = 0.50 -> shoe bottom = 0.000) ----------------
   const buildLeg = (side: -1 | 1, name: string): THREE.Group => {
     const leg = new THREE.Group();
     leg.name = name;
-    leg.position.set(side * 0.135, 0.5, 0);
+    leg.position.set(side * 0.135, CHARACTER_STANDING_HIP_Y, 0);
     leg.add(makeBox(0.18, 0.42, 0.2, spec.trousersColor, [0, -0.21, 0]));
     leg.add(makeBox(0.2, 0.1, 0.27, spec.shoeColor, [0, -0.45, 0.035]));
     return leg;
@@ -110,10 +131,10 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   const legR = buildLeg(1, 'legR');
   group.add(legL, legR);
 
-  // ---------------- TORSO (waist pivot at y = 0.50) ----------------
+  // ---------------- TORSO (waist pivot matched to hip Y) ----------------
   const torso = new THREE.Group();
   torso.name = 'torso';
-  torso.position.set(0, 0.5, 0);
+  torso.position.set(0, CHARACTER_STANDING_HIP_Y, 0);
 
   // Main chunky torso block
   torso.add(makeBox(0.46, 0.52, 0.28, spec.torsoColor, [0, 0.26, 0]));
@@ -129,10 +150,10 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     torso.add(makeBox(0.08, 0.5, 0.035, spec.accessories.outerLayerColor, [0.15, 0.26, 0.138]));
   }
 
-  // Optional longer kurta hem falling past the waist
+  // Optional longer kurta hem falling slightly past waist without clipping chair seats when seated
   if (spec.accessories.longKurtaHem) {
     const hemColor = spec.accessories.innerShirtColor ?? spec.torsoColor;
-    torso.add(makeBox(0.48, 0.16, 0.29, hemColor, [0, -0.05, 0]));
+    torso.add(makeBox(0.48, 0.12, 0.29, hemColor, [0, -0.03, 0]));
   }
 
   // Optional leather belt & brass buckle (Inspector Deshmukh)
@@ -327,6 +348,14 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   head.add(accessories);
   torso.add(head);
   group.add(torso);
+
+  // Sanity guard so standing shoe bottoms always sit dead-flush at local y = 0.000.
+  const footOffset = computeCharacterFootOffset(group);
+  if (Math.abs(footOffset) > 0.001) {
+    legL.position.y += footOffset;
+    legR.position.y += footOffset;
+    torso.position.y += footOffset;
+  }
 
   return {
     group,

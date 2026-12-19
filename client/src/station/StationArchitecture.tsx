@@ -262,9 +262,9 @@ export function StationArchitecture({
   const showRohanHallwayNpc = eavesdropPhase !== 'running' && !inInterrogationMode;
 
   // Compute Rohan blocky character position & animation mode across station phases.
-  let rohanX = -2.3;
-  let rohanY = 0.12;
-  let rohanZ = 6.1;
+  let rohanX: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.x;
+  let rohanY: number = CONFIG.STATION.BENCH_SEAT_TOP_Y;
+  let rohanZ: number = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.z;
   let rohanRotY = Math.PI;
   let rohanMode: 'sit' | 'walk' | 'idle' = 'sit';
   let rohanSpeed = 0;
@@ -273,7 +273,7 @@ export function StationArchitecture({
   if (eavesdropPhase === 'rohan-entering') {
     rohanX = -2.3 + rohanEnterProgress * 1.0;
     rohanY = 0;
-    rohanZ = 6.1 + rohanEnterProgress * -9.45;
+    rohanZ = 6.18 + rohanEnterProgress * -9.53;
     rohanRotY = Math.PI;
     rohanMode = 'walk';
     rohanSpeed = 3.1;
@@ -281,15 +281,15 @@ export function StationArchitecture({
   } else if (eavesdropPhase === 'rohan-exiting') {
     rohanX = -1.3 + rohanExitProgress * -1.0;
     rohanY = 0;
-    rohanZ = -3.35 + rohanExitProgress * 9.05;
+    rohanZ = -3.35 + rohanExitProgress * 9.15;
     rohanRotY = 0;
     rohanMode = 'walk';
     rohanSpeed = 2.8;
     rohanFidget = false;
   } else if (eavesdropPhase === 'unlocked') {
-    rohanX = -2.3;
-    rohanY = 0.12;
-    rohanZ = 6.1;
+    rohanX = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.x;
+    rohanY = CONFIG.STATION.BENCH_SEAT_TOP_Y;
+    rohanZ = CONFIG.ALIBI_PREP.BENCH_SIT_POSITION.z;
     rohanRotY = Math.PI;
     rohanMode = 'sit';
     rohanFidget = true;
@@ -468,26 +468,57 @@ export function StationArchitecture({
             <boxGeometry args={[1.5, 0.08, 0.85]} />
             <meshStandardMaterial color="#252932" roughness={0.75} />
           </mesh>
-          {/* Real 3D Inspector Deshmukh visible behind frosted glass */}
+          {/* Grounded Room 01 Inspector Chair */}
+          <group position={[0, 0, -0.58]}>
+            <mesh position={[0, 0.44, 0]}>
+              <boxGeometry args={[0.58, 0.08, 0.54]} />
+              <meshStandardMaterial color="#1d222c" roughness={0.8} flatShading />
+            </mesh>
+            {[-0.23, 0.23].map((lx) =>
+              [-0.21, 0.21].map((lz) => (
+                <mesh key={`r1i-${lx}-${lz}`} position={[lx, 0.2, lz]}>
+                  <boxGeometry args={[0.055, 0.4, 0.055]} />
+                  <meshStandardMaterial color="#141820" roughness={0.7} />
+                </mesh>
+              ))
+            )}
+          </group>
+          {/* Real 3D Inspector Deshmukh seated flush on Room 01 chair top */}
           <CharacterFigure
             spec={INSPECTOR_SPEC}
-            position={[0, 0.12, -0.58]}
+            position={[0, CONFIG.STATION.INSPECTOR_CHAIR_SEAT_TOP_Y, -0.58]}
             rotation={[0, 0, 0]}
             mode={eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR' ? 'talk' : 'sit'}
             seated
             audioLevel={eavesdropSpeaker === 'INSPECTOR' ? 0.75 : 0}
           />
-          {/* Real 3D Rohan seated across from Inspector during eavesdrop */}
+          {/* Real 3D Rohan seated flush on Room 01 chair during eavesdrop */}
           {eavesdropPhase === 'running' && (
-            <CharacterFigure
-              spec={ROHAN_SPEC}
-              position={[0.12, 0.12, 0.56]}
-              rotation={[0, Math.PI, 0]}
-              mode={eavesdropSpeaker === 'ROHAN' ? 'talk' : 'sit'}
-              seated
-              fidget={eavesdropSpeaker !== 'ROHAN'}
-              audioLevel={eavesdropSpeaker === 'ROHAN' ? 0.7 : 0}
-            />
+            <>
+              <group position={[0.12, 0, 0.56]}>
+                <mesh position={[0, 0.44, 0]}>
+                  <boxGeometry args={[0.52, 0.07, 0.5]} />
+                  <meshStandardMaterial color="#242934" roughness={0.8} flatShading />
+                </mesh>
+                {[-0.21, 0.21].map((lx) =>
+                  [-0.2, 0.2].map((lz) => (
+                    <mesh key={`r1r-${lx}-${lz}`} position={[lx, 0.2025, lz]}>
+                      <boxGeometry args={[0.05, 0.405, 0.05]} />
+                      <meshStandardMaterial color="#141820" roughness={0.7} />
+                    </mesh>
+                  ))
+                )}
+              </group>
+              <CharacterFigure
+                spec={ROHAN_SPEC}
+                position={[0.12, CONFIG.STATION.SUSPECT_CHAIR_SEAT_TOP_Y, 0.56]}
+                rotation={[0, Math.PI, 0]}
+                mode={eavesdropSpeaker === 'ROHAN' ? 'talk' : 'sit'}
+                seated
+                fidget={eavesdropSpeaker !== 'ROHAN'}
+                audioLevel={eavesdropSpeaker === 'ROHAN' ? 0.7 : 0}
+              />
+            </>
           )}
         </group>
       )}
@@ -605,23 +636,31 @@ export function StationArchitecture({
         </group>
       </group>
 
-      {/* Two Suspect Chairs (facing Inspector at -Z) */}
+      {/* Two Grounded Suspect Chairs (seat top y = 0.475, legs grounded at y = 0) */}
       {[-0.45, 0.55].map((cx) => (
         <group key={cx} position={[cx, 0, -6.1]}>
-          <mesh position={[0, 0.44, 0]} castShadow>
+          <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.52, 0.07, 0.5]} />
-            <meshStandardMaterial color="#242934" roughness={0.8} />
+            <meshStandardMaterial color="#242934" roughness={0.8} flatShading />
           </mesh>
           <mesh position={[0, 0.74, 0.21]} castShadow>
             <boxGeometry args={[0.52, 0.54, 0.07]} />
-            <meshStandardMaterial color="#202530" roughness={0.8} />
+            <meshStandardMaterial color="#202530" roughness={0.8} flatShading />
           </mesh>
+          {[-0.21, 0.21].map((lx) =>
+            [-0.2, 0.2].map((lz) => (
+              <mesh key={`sc-${cx}-${lx}-${lz}`} position={[lx, 0.2025, lz]} castShadow>
+                <boxGeometry args={[0.05, 0.405, 0.05]} />
+                <meshStandardMaterial color="#161a23" roughness={0.72} metalness={0.35} />
+              </mesh>
+            ))
+          )}
         </group>
       ))}
 
-      {/* Inspector Deshmukh real 3D blocky character seated across the table */}
+      {/* Inspector Deshmukh real 3D blocky character seated flush on grounded chair (top y = 0.48) */}
       <group position={[0, 0, -7.85]}>
-        <mesh position={[0, 0.44, 0]} castShadow>
+        <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.62, 0.08, 0.58]} />
           <meshStandardMaterial color="#1d222c" roughness={0.8} flatShading />
         </mesh>
@@ -629,10 +668,18 @@ export function StationArchitecture({
           <boxGeometry args={[0.62, 0.64, 0.08]} />
           <meshStandardMaterial color="#181c26" roughness={0.82} flatShading />
         </mesh>
+        {[-0.24, 0.24].map((lx) =>
+          [-0.22, 0.22].map((lz) => (
+            <mesh key={`ic-${lx}-${lz}`} position={[lx, 0.2, lz]} castShadow>
+              <boxGeometry args={[0.06, 0.4, 0.06]} />
+              <meshStandardMaterial color="#141820" roughness={0.72} metalness={0.35} />
+            </mesh>
+          ))
+        )}
         {inInterrogationMode && (
           <CharacterFigure
             spec={INSPECTOR_SPEC}
-            position={[0, 0.12, 0]}
+            position={[0, CONFIG.STATION.INSPECTOR_CHAIR_SEAT_TOP_Y, 0]}
             rotation={[0, 0, 0]}
             mode="sit"
             seated
