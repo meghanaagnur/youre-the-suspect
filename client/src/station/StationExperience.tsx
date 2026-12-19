@@ -17,7 +17,8 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import { CONFIG } from '../../../shared/config.js';
-import type { GameState, MugshotConsent } from '../../../shared/types.js';
+import { getEscalationTier } from '../../../shared/escalation.js';
+import type { EscalationTierId, GameState, MugshotConsent } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { EndingExperience } from '../endings/EndingExperience.js';
@@ -29,6 +30,7 @@ import { logCall } from '../utils/logger.js';
 import { AlibiPrepOverlay } from './AlibiPrepOverlay.js';
 import { CctvOverlay } from './CctvOverlay.js';
 import { EavesdropSubtitles } from './EavesdropSubtitles.js';
+import { playFileSlamSound } from './fileSlamAudio.js';
 import { StationHud } from './StationHud.js';
 import { logStationLayoutReady, type StationInteractable } from './stationLayout.js';
 import { StationScene } from './StationScene.js';
@@ -73,6 +75,25 @@ export function StationExperience({
   const [spawnRequest, setSpawnRequest] = useState<{ id: number; x: number; z: number } | null>(
     null
   );
+  const [fileSlamTrigger, setFileSlamTrigger] = useState(0);
+
+  const escalationTier = getEscalationTier(gameState.suspicion);
+  const lastTierIdRef = useRef<EscalationTierId>(escalationTier.id);
+
+  // Trigger file slam sound + 3D folder slam + CCTV shake upon entering Tier 3 ("Prime suspect").
+  useEffect(() => {
+    const prevTier = lastTierIdRef.current;
+    lastTierIdRef.current = escalationTier.id;
+    if (
+      machineState.mode === 'INTERROGATION' &&
+      gameState.screen === 'interrogation' &&
+      escalationTier.id === 'tier3' &&
+      prevTier !== 'tier3'
+    ) {
+      playFileSlamSound();
+      setFileSlamTrigger((n) => n + 1);
+    }
+  }, [escalationTier.id, machineState.mode, gameState.screen]);
 
   const alibiPrep = useAlibiPrep();
   const eavesdrop = useEavesdropScene(!alibiPrep.isActive, gameState.suspects.suspect1);
@@ -268,8 +289,12 @@ export function StationExperience({
         rohanEnterProgress={eavesdrop.rohanEnterProgress}
         rohanExitProgress={eavesdrop.rohanExitProgress}
         cctvBlackAndWhite={
-          machineState.mode === 'INTERROGATION' && gameState.screen !== 'verdict'
+          machineState.mode === 'INTERROGATION' &&
+          gameState.screen !== 'verdict' &&
+          escalationTier.cctvActive
         }
+        escalationTierId={escalationTier.id}
+        fileSlamTrigger={fileSlamTrigger}
         inspectorAudioRef={inspectorAudioRef}
         onNearbyChange={setNearby}
         onDoorDistanceChange={setDoorDistance}
@@ -299,7 +324,7 @@ export function StationExperience({
           />
         ) : (
           <>
-            <CctvOverlay />
+            {escalationTier.cctvActive && <CctvOverlay />}
             <CameraCaptureOverlay
               isCameraOn={mugshot.isCameraOn}
               countdown={mugshot.countdownSeconds}

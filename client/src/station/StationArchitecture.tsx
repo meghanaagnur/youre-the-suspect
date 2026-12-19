@@ -20,9 +20,14 @@
  *     with the huge dark one-way mirror wall visible behind Inspector Deshmukh.
  */
 
-import { useEffect, useMemo, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
+import { getHandcuffTableX } from '../../../shared/escalation.js';
+import type { EscalationTierId } from '../../../shared/types.js';
+import { updateCharacterAnimation } from '../characters/animateCharacter.js';
+import { buildCharacter } from '../characters/buildCharacter.js';
 import { INSPECTOR_SPEC, ROHAN_SPEC } from '../characters/cast.js';
 import { CharacterFigure, type LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { logCall } from '../utils/logger.js';
@@ -124,6 +129,7 @@ function OverheadLamp({
   angle = 0.62,
   poolOpacity = 0.14,
   cordLength = 0.7,
+  flicker = false,
 }: {
   x: number;
   z: number;
@@ -132,12 +138,34 @@ function OverheadLamp({
   angle?: number;
   poolOpacity?: number;
   cordLength?: number;
+  flicker?: boolean;
 }) {
   const target = useMemo(() => {
     const obj = new THREE.Object3D();
     obj.position.set(0, -WALL_HEIGHT, 0);
     return obj;
   }, []);
+  const spotRef = useRef<THREE.SpotLight | null>(null);
+  const bulbMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+
+  useFrame((state) => {
+    const spot = spotRef.current;
+    if (!spot) return;
+    if (!flicker) {
+      spot.intensity = intensity;
+      if (bulbMatRef.current) {
+        bulbMatRef.current.color.set(CONFIG.STATION.LIGHT_COLOR);
+      }
+      return;
+    }
+    const t = state.clock.elapsedTime;
+    const wave = Math.sin(t * 17.3) * Math.sin(t * 6.7);
+    const dip = wave > 0.72 ? 0.62 : 0.92 + Math.sin(t * 29) * 0.08;
+    spot.intensity = intensity * dip;
+    if (bulbMatRef.current) {
+      bulbMatRef.current.color.set(dip < 0.75 ? '#b38028' : CONFIG.STATION.LIGHT_COLOR);
+    }
+  });
 
   const shadeY = -(cordLength + 0.04);
   const bulbY = shadeY - 0.09;
@@ -157,10 +185,11 @@ function OverheadLamp({
       {/* Glowing amber bulb */}
       <mesh position={[0, bulbY, 0]}>
         <sphereGeometry args={[0.095, 12, 12]} />
-        <meshBasicMaterial color={CONFIG.STATION.LIGHT_COLOR} />
+        <meshBasicMaterial ref={bulbMatRef} color={CONFIG.STATION.LIGHT_COLOR} />
       </mesh>
       <primitive object={target} />
       <spotLight
+        ref={spotRef}
         position={[0, bulbY - 0.04, 0]}
         target={target}
         color={CONFIG.STATION.LIGHT_COLOR}
@@ -181,6 +210,249 @@ function OverheadLamp({
           depthWrite={false}
         />
       </mesh>
+    </group>
+  );
+}
+
+/**
+ * Low-poly metallic handcuffs resting on the interrogation table that smoothly
+ * slide closer to the player as the escalation tier climbs (ending right in front
+ * of the player in Tier 4 "Final warning").
+ *
+ * @param props - Active escalation tier identifier.
+ * @returns Animated 3D handcuffs group.
+ */
+function TableHandcuffs({ tierId }: { tierId: EscalationTierId }) {
+  const groupRef = useRef<THREE.Group | null>(null);
+  const currentXRef = useRef(getHandcuffTableX(tierId));
+
+  useFrame((_, delta) => {
+    const grp = groupRef.current;
+    if (!grp) return;
+    const targetX = getHandcuffTableX(tierId);
+    const alpha = 1 - Math.exp(-5.5 * Math.min(delta, 0.05));
+    currentXRef.current += (targetX - currentXRef.current) * alpha;
+    grp.position.x = currentXRef.current;
+  });
+
+  return (
+    <group ref={groupRef} position={[getHandcuffTableX(tierId), 0.832, 0.02]} rotation={[0, 0.32, 0]}>
+      {/* Left steel cuff ring */}
+      <mesh position={[-0.085, 0, -0.02]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[0.052, 0.011, 6, 14]} />
+        <meshStandardMaterial color="#cfd7e3" metalness={0.85} roughness={0.22} flatShading />
+      </mesh>
+      {/* Right steel cuff ring */}
+      <mesh position={[0.085, 0, 0.02]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <torusGeometry args={[0.052, 0.011, 6, 14]} />
+        <meshStandardMaterial color="#cfd7e3" metalness={0.85} roughness={0.22} flatShading />
+      </mesh>
+      {/* Center chain links */}
+      <mesh position={[0, 0.002, 0]} rotation={[0, -0.22, 0]}>
+        <boxGeometry args={[0.07, 0.012, 0.018]} />
+        <meshStandardMaterial color="#b4bfce" metalness={0.82} roughness={0.28} flatShading />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Amber police case folder on the interrogation table that slams sharply down
+ * whenever `slamTrigger` increments (entering Tier 3 "Prime suspect").
+ *
+ * @param props - Monotonic slam trigger counter.
+ * @returns Animated case file mesh.
+ */
+function SlammableCaseFile({ slamTrigger }: { slamTrigger: number }) {
+  const meshRef = useRef<THREE.Mesh | null>(null);
+  const animRef = useRef(0);
+  const lastTriggerRef = useRef(slamTrigger);
+
+  useEffect(() => {
+    if (slamTrigger !== lastTriggerRef.current) {
+      lastTriggerRef.current = slamTrigger;
+      animRef.current = 0.36;
+    }
+  }, [slamTrigger]);
+
+  useFrame((_, delta) => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    if (animRef.current > 0) {
+      animRef.current = Math.max(0, animRef.current - Math.min(delta, 0.05));
+      const p = 1 - animRef.current / 0.36; // 0 -> 1
+      if (p < 0.35) {
+        // Quick wind-up lift
+        const up = p / 0.35;
+        mesh.position.y = 0.835 + up * 0.24;
+        mesh.rotation.z = up * 0.16;
+      } else if (p < 0.58) {
+        // Hard slam down onto the table
+        const down = (p - 0.35) / 0.23;
+        mesh.position.y = 0.835 + (1 - down * down) * 0.24;
+        mesh.rotation.z = (1 - down) * 0.16;
+      } else {
+        // Micro-bounce settle
+        const bounce = (p - 0.58) / 0.42;
+        mesh.position.y = 0.835 + Math.sin(bounce * Math.PI) * 0.025;
+        mesh.rotation.z = 0;
+      }
+      mesh.rotation.y = 0.28 - p * 0.18;
+    } else {
+      mesh.position.y = 0.835;
+      mesh.rotation.z = 0;
+    }
+  });
+
+  return (
+    <mesh ref={meshRef} position={[-0.12, 0.835, 0.28]} rotation={[0, 0.28, 0]} castShadow>
+      <boxGeometry args={[0.52, 0.028, 0.42]} />
+      <meshStandardMaterial color="#8f6b29" roughness={0.85} flatShading />
+    </mesh>
+  );
+}
+
+/**
+ * Escalation-aware 3D Inspector Deshmukh inside the Interrogation Room:
+ * - Tier 1: seated calmly
+ * - Tier 2: seated leaning forward across the table
+ * - Tier 3 ("Prime suspect"): stands up and paces behind his side of the table
+ * - Tier 4 ("Final warning") / arrest: stands close right at the table edge leaning in
+ *
+ * @param props - Escalation tier, interrogation active flag, eavesdrop speaker, and live audio bridge.
+ * @returns Animated Inspector Deshmukh Three.js group.
+ */
+function InterrogationInspector({
+  inInterrogationMode,
+  escalationTierId,
+  eavesdropPhase,
+  eavesdropSpeaker,
+  inspectorAudioRef,
+}: {
+  inInterrogationMode: boolean;
+  escalationTierId: EscalationTierId;
+  eavesdropPhase: EavesdropPhase;
+  eavesdropSpeaker: 'INSPECTOR' | 'ROHAN' | null;
+  inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
+}) {
+  const built = useMemo(() => buildCharacter(INSPECTOR_SPEC), []);
+  const groupRef = useRef<THREE.Group | null>(null);
+  const lastSeatedRef = useRef<boolean | null>(null);
+  const paceZRef = useRef(-2.65);
+
+  useEffect(() => {
+    return () => {
+      built.dispose();
+    };
+  }, [built]);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const group = groupRef.current;
+    if (!group) return;
+
+    const live = inInterrogationMode ? inspectorAudioRef?.current : undefined;
+    const isLiveTalking = Boolean(live && (live.isSpeaking || live.level > 0.02));
+    const isRohanSceneTalking =
+      !inInterrogationMode && eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR';
+
+    const effectiveTier: EscalationTierId = inInterrogationMode ? escalationTierId : 'tier1';
+    const isPacing = effectiveTier === 'tier3';
+    const isFinalStance = effectiveTier === 'tier4' || effectiveTier === 'arrest';
+    const isSeated = !isPacing && !isFinalStance;
+    const snap = lastSeatedRef.current !== isSeated;
+    lastSeatedRef.current = isSeated;
+
+    let posX = -1.52;
+    let posY: number = CONFIG.STATION.INSPECTOR_CHAIR_SEAT_TOP_Y;
+    let posZ = -2.65;
+    let rotY = Math.PI / 2;
+    let mode: 'sit' | 'talk' | 'walk' | 'idle' = isSeated ? 'sit' : 'idle';
+    let speed = 0;
+    let leanIn = effectiveTier === 'tier2' || isFinalStance || isRohanSceneTalking;
+
+    if (isPacing) {
+      // Stand up and pace back & forth behind the West side of the table
+      posX = -1.78;
+      posY = 0;
+      const paceCycle = Math.sin(state.clock.elapsedTime * 1.05);
+      const paceVel = Math.cos(state.clock.elapsedTime * 1.05);
+      const targetZ = -2.65 + paceCycle * 0.92;
+      paceZRef.current += (targetZ - paceZRef.current) * Math.min(1, dt * 8);
+      posZ = paceZRef.current;
+
+      if (isLiveTalking) {
+        rotY = Math.PI / 2;
+        mode = 'talk';
+        leanIn = true;
+      } else if (Math.abs(paceVel) > 0.22) {
+        rotY = paceVel > 0 ? 0.25 : Math.PI - 0.25;
+        mode = 'walk';
+        speed = 2.1;
+      } else {
+        rotY = Math.PI / 2;
+        mode = 'idle';
+      }
+    } else if (isFinalStance) {
+      // Stand close at the table edge over the handcuffs, staring straight at the player
+      posX = -1.32;
+      posY = 0;
+      posZ = -2.75;
+      rotY = Math.PI / 2;
+      mode = isLiveTalking ? 'talk' : 'idle';
+      leanIn = true;
+    } else {
+      // Seated in chair (Tier 1 calm, Tier 2 leaning forward)
+      if (isLiveTalking || isRohanSceneTalking) {
+        mode = 'talk';
+      } else {
+        mode = 'sit';
+      }
+    }
+
+    if (snap) {
+      group.position.set(posX, posY, posZ);
+      group.rotation.y = rotY;
+    } else {
+      const pAlpha = 1 - Math.exp(-7.5 * dt);
+      group.position.x += (posX - group.position.x) * pAlpha;
+      group.position.y += (posY - group.position.y) * pAlpha;
+      group.position.z += (posZ - group.position.z) * pAlpha;
+      let yawDiff = rotY - group.rotation.y;
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      group.rotation.y += yawDiff * Math.min(1, dt * 9);
+    }
+
+    const audioLevel = isLiveTalking
+      ? Math.min(1, (live?.level ?? 0) * CONFIG.CHARACTERS.TALK_AUDIO_GAIN)
+      : isRohanSceneTalking
+        ? 0.75
+        : 0;
+
+    updateCharacterAnimation(
+      built,
+      {
+        mode,
+        speed,
+        audioLevel,
+        seated: isSeated,
+        leanIn,
+        glanceAtMirror: !inInterrogationMode && eavesdropPhase === 'running',
+        snap,
+      },
+      state.clock.elapsedTime,
+      dt
+    );
+  });
+
+  return (
+    <group
+      ref={groupRef}
+      position={[-1.52, CONFIG.STATION.INSPECTOR_CHAIR_SEAT_TOP_Y, -2.65]}
+      rotation={[0, Math.PI / 2, 0]}
+    >
+      <primitive object={built.group} />
     </group>
   );
 }
@@ -357,6 +629,8 @@ interface StationArchitectureProps {
   rohanEnterProgress: number;
   rohanExitProgress: number;
   inInterrogationMode: boolean;
+  escalationTierId: EscalationTierId;
+  fileSlamTrigger: number;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
 }
 
@@ -364,7 +638,7 @@ interface StationArchitectureProps {
  * Renders the Station V2 two-space noir precinct: dim Hall + bright Interrogation Room
  * separated by ONE huge 6 m glass/one-way-mirror wall and connected by a single door.
  *
- * @param props - Eavesdrop phase/speaker, knock window flag, nearby interactable, Rohan walk progress, interrogation flag, and audio bridge.
+ * @param props - Eavesdrop phase/speaker, knock window flag, nearby interactable, Rohan walk progress, interrogation flag, escalation tier, slam trigger, and audio bridge.
  * @returns Complete Station V2 Three.js scene group.
  */
 export function StationArchitecture({
@@ -375,13 +649,21 @@ export function StationArchitecture({
   rohanEnterProgress,
   rohanExitProgress,
   inInterrogationMode,
+  escalationTierId,
+  fileSlamTrigger,
   inspectorAudioRef,
 }: StationArchitectureProps) {
   logCall('StationArchitecture.render', {
     eavesdropPhase,
     nearbyInteractableId,
     inInterrogationMode,
+    escalationTierId,
   });
+
+  const isLampOnlyMode =
+    inInterrogationMode && (escalationTierId === 'tier4' || escalationTierId === 'arrest');
+  const shouldLampFlicker =
+    inInterrogationMode && (escalationTierId === 'tier2' || escalationTierId === 'tier3');
 
   const mapTexture = useMemo(() => createTownMapTexture(), []);
   const corkBoardTexture = useMemo(() => createCorkBoardTexture(), []);
@@ -548,9 +830,23 @@ export function StationArchitecture({
       </group>
 
       {/* ================= THE HALL (DIM WAITING + WATCHING SPACE, Z: 0..6.4) ================= */}
-      {/* Two dim Hall lamps so the Hall feels moody while the Interrogation Room pops brightly */}
-      <OverheadLamp x={-1.4} z={3.4} intensity={30} distance={10} angle={0.72} poolOpacity={0.09} />
-      <OverheadLamp x={2.4} z={3.9} intensity={24} distance={9.5} angle={0.72} poolOpacity={0.07} />
+      {/* Two dim Hall lamps (switched off in Tier 4 lamp-only mode) */}
+      <OverheadLamp
+        x={-1.4}
+        z={3.4}
+        intensity={isLampOnlyMode ? 0 : 30}
+        distance={10}
+        angle={0.72}
+        poolOpacity={isLampOnlyMode ? 0 : 0.09}
+      />
+      <OverheadLamp
+        x={2.4}
+        z={3.9}
+        intensity={isLampOnlyMode ? 0 : 24}
+        distance={9.5}
+        angle={0.72}
+        poolOpacity={isLampOnlyMode ? 0 : 0.07}
+      />
 
       {/* Long Wooden Bench facing the 6 m glass wall (seat top = 0.51, grounded at y = 0) */}
       <group position={[-0.6, 0, 3.55]}>
@@ -694,18 +990,27 @@ export function StationArchitecture({
       </group>
 
       {/* ================= THE INTERROGATION ROOM (BRIGHTLY LIT, Z: -5.6..0) ================= */}
-      {/* Bright hanging overhead lamp centered directly over the table */}
+      {/* Bright hanging overhead lamp centered directly over the table (flickers in Tier 2/3, sole light in Tier 4) */}
       <OverheadLamp
         x={-0.6}
         z={-2.8}
-        intensity={125}
-        distance={13}
-        angle={0.76}
-        poolOpacity={0.22}
+        intensity={isLampOnlyMode ? 96 : 125}
+        distance={isLampOnlyMode ? 9.5 : 13}
+        angle={isLampOnlyMode ? 0.56 : 0.76}
+        poolOpacity={isLampOnlyMode ? 0.28 : 0.22}
         cordLength={1.05}
+        flicker={shouldLampFlicker}
       />
-      {/* Warm stage fill so Inspector & Suspect read super clearly through the 6 m glass */}
-      <pointLight position={[-0.6, 2.55, -2.1]} color="#ffe1a8" intensity={34} distance={9.5} decay={1.2} />
+      {/* Warm stage fill (switched off in Tier 4 so ONLY the hanging lamp lights the room) */}
+      {!isLampOnlyMode && (
+        <pointLight
+          position={[-0.6, 2.55, -2.1]}
+          color="#ffe1a8"
+          intensity={34}
+          distance={9.5}
+          decay={1.2}
+        />
+      )}
 
       {/* Interrogation Table (oriented perpendicular to glass so both faces are visible!) */}
       <group position={[-0.6, 0, -2.8]}>
@@ -722,11 +1027,11 @@ export function StationArchitecture({
           ))
         )}
 
-        {/* Amber case folder on the table */}
-        <mesh position={[-0.12, 0.835, 0.28]} rotation={[0, 0.28, 0]}>
-          <boxGeometry args={[0.52, 0.025, 0.42]} />
-          <meshStandardMaterial color="#8f6b29" roughness={0.85} flatShading />
-        </mesh>
+        {/* Slammable amber case folder on the table (slams down on Tier 3 "Prime suspect") */}
+        <SlammableCaseFile slamTrigger={fileSlamTrigger} />
+
+        {/* Metallic handcuffs that slide across the table toward the player by escalation tier */}
+        <TableHandcuffs tierId={inInterrogationMode ? escalationTierId : 'tier1'} />
 
         {/* Inspector's spare khaki cap on the table */}
         <group position={[-0.18, 0.82, -0.58]} rotation={[0, 0.65, 0]}>
@@ -783,25 +1088,13 @@ export function StationArchitecture({
         )}
       </group>
 
-      {/* Real 3D Inspector Deshmukh seated flush on chair (visible from Hall & CCTV!) */}
-      <CharacterFigure
-        spec={INSPECTOR_SPEC}
-        position={[-1.52, CONFIG.STATION.INSPECTOR_CHAIR_SEAT_TOP_Y, -2.65]}
-        rotation={[0, Math.PI / 2, 0]}
-        mode={
-          !inInterrogationMode && eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR'
-            ? 'talk'
-            : 'sit'
-        }
-        seated
-        leanIn={!inInterrogationMode && eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR'}
-        glanceAtMirror={!inInterrogationMode && eavesdropPhase === 'running'}
-        audioLevel={
-          !inInterrogationMode && eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR'
-            ? 0.75
-            : 0
-        }
-        audioRef={inInterrogationMode ? inspectorAudioRef : undefined}
+      {/* Real 3D Inspector Deshmukh driven by escalation tier (calm -> lean forward -> stand & pace -> intense close) */}
+      <InterrogationInspector
+        inInterrogationMode={inInterrogationMode}
+        escalationTierId={escalationTierId}
+        eavesdropPhase={eavesdropPhase}
+        eavesdropSpeaker={eavesdropSpeaker}
+        inspectorAudioRef={inspectorAudioRef}
       />
 
       {/* Suspect's Grounded Chair (East side of table, facing -X toward Inspector) */}

@@ -37,6 +37,7 @@ export type GameAction =
   | { type: 'SET_INSPECTOR_SPEAKING'; speaking: boolean }
   | { type: 'SET_INSPECTOR_THINKING'; thinking: boolean }
   | { type: 'ADD_SUSPICION'; amount: number; reason: string }
+  | { type: 'SET_SUSPICION'; value: number; reason: string }
   | { type: 'CLEAR_SUSPICION_EVENT' }
   | { type: 'APPEND_TRANSCRIPT_DELTA'; speaker: string; text: string; kind?: TranscriptEntry['kind'] }
   | { type: 'FINALIZE_TRANSCRIPT_TURN'; speaker?: string }
@@ -101,6 +102,7 @@ export function createInitialGameState(suspects?: SuspectsPair): GameState {
     isInspectorThinking: false,
     suspicion: CONFIG.GAME_RULES.INITIAL_SUSPICION,
     lastSuspicionEvent: null,
+    lastRecordedSuspicionEvent: null,
     transcript: [],
     contradictions: [],
     contradictionFlashId: null,
@@ -167,15 +169,37 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         0,
         Math.min(CONFIG.GAME_RULES.MAX_SUSPICION, state.suspicion + roundedAmount)
       );
+      const event = {
+        id: makeId('sp'),
+        amount: roundedAmount,
+        reason: action.reason,
+        timestamp: Date.now(),
+      };
       return {
         ...state,
         suspicion: nextSuspicion,
-        lastSuspicionEvent: {
-          id: makeId('sp'),
-          amount: roundedAmount,
-          reason: action.reason,
-          timestamp: Date.now(),
-        },
+        lastSuspicionEvent: event,
+        lastRecordedSuspicionEvent: event,
+      };
+    }
+
+    case 'SET_SUSPICION': {
+      const nextSuspicion = Math.max(
+        0,
+        Math.min(CONFIG.GAME_RULES.MAX_SUSPICION, Math.round(action.value))
+      );
+      const delta = nextSuspicion - state.suspicion;
+      const event = {
+        id: makeId('sp'),
+        amount: delta,
+        reason: action.reason,
+        timestamp: Date.now(),
+      };
+      return {
+        ...state,
+        suspicion: nextSuspicion,
+        lastSuspicionEvent: event,
+        lastRecordedSuspicionEvent: event,
       };
     }
 

@@ -11,6 +11,7 @@
  */
 
 import { CONFIG } from '../../../shared/config.js';
+import { getEscalationTier } from '../../../shared/escalation.js';
 import type { SuspicionDeltaEvent } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
 
@@ -31,6 +32,7 @@ export function SuspicionMeter({ suspicion, lastEvent }: SuspicionMeterProps) {
     hasDeltaEvent: Boolean(lastEvent),
   });
 
+  const tier = getEscalationTier(suspicion);
   const isHigh = suspicion >= CONFIG.GAME_RULES.BARELY_WALK_FREE_MIN;
   const formattedDelta =
     lastEvent && lastEvent.amount >= 0
@@ -42,7 +44,11 @@ export function SuspicionMeter({ suspicion, lastEvent }: SuspicionMeterProps) {
   return (
     <aside className="meter-panel" aria-label="Shared Suspicion Meter">
       {formattedDelta && lastEvent && (
-        <div key={lastEvent.id} className="delta-toast" role="status">
+        <div
+          key={lastEvent.id}
+          className={`delta-toast ${lastEvent.amount < 0 ? 'cool' : ''}`}
+          role="status"
+        >
           {formattedDelta}
         </div>
       )}
@@ -54,6 +60,7 @@ export function SuspicionMeter({ suspicion, lastEvent }: SuspicionMeterProps) {
       >
         {suspicion}
       </div>
+      <div className={`meter-tier-tag tier-${tier.id}`}>{tier.label}</div>
 
       <div
         className="meter-track"

@@ -36,8 +36,9 @@ const ANALYST_RESPONSE_SCHEMA = {
     },
     type: {
       type: 'string',
-      enum: ['contradiction', 'travel_time', 'none'],
-      description: '"travel_time" for impossible or too-tight journeys between map locations (always severity 1), "contradiction" for factual clashes, or "none" when contradiction is false.',
+      enum: ['contradiction', 'travel_time', 'weak_travel_followup', 'evasive', 'consistent', 'none'],
+      description:
+        '"travel_time" for impossible/tight map journeys (severity 1), "weak_travel_followup" if a suspect gives a weak/unconvincing answer to a travel-time follow-up, "contradiction" for factual clashes (severity 1-3), "evasive" for dodging/deflecting without contradicting, "consistent" for a clear fully consistent answer, or "none" for non-substantive fragments.',
     },
     speaker: {
       type: 'string',
@@ -89,16 +90,20 @@ function buildAnalystSystemInstruction(): string {
     '   - In explanation, cite the EXACT walking time in minutes from the map and frame it as a follow-up question prompt (e.g., "Chai stall to pandal is an 8-minute walk, so 8:55 to 9:00 is too tight on foot — ask how they got there.").',
     '   - Put the relevant map route fact (e.g., "Chai stall to Pandal: 8 min walk") in earlier_quote, and the suspect\'s travel claim in new_quote.',
     '   - Do NOT mark a pure travel-time squeeze as severity 2 or 3 — it MUST be type "travel_time" with severity 1 so the Inspector follows up first instead of presuming guilt.',
-    '2. FACTUAL CONTRADICTIONS (type: "contradiction"):',
+    '2. WEAK TRAVEL-TIME FOLLOW-UP ANSWER (when PENDING TRAVEL-TIME FOLLOW-UP is YES):',
+    '   - If the suspect is answering a travel-time follow-up and their explanation for how they covered the distance in time is weak, vague, implausible, or dodges the math (without contradicting an earlier quote), set contradiction: false, type: "weak_travel_followup", severity: 1, with a short explanation.',
+    '   - If their explanation is concrete and plausible (e.g., took an auto/bike clearly), evaluate normally.',
+    '3. FACTUAL CONTRADICTIONS (type: "contradiction", contradiction: true):',
     '   - Contradicting what the other suspect previously claimed (time, place, who ordered/paid, route, clothing, people present).',
     '   - Contradicting something the same suspect previously claimed.',
     '   - Directly contradicting a known case fact or a revealed piece of evidence.',
-    '3. UNRELATED PERSONAL SECRET (NOT PROOF OF THEFT):',
-    '   - Evasive, cagey, or nervous answers about unrelated personal matters — such as work, skipping the office, calling in sick, or lying to their boss — MUST NOT be treated as proof of the modak theft.',
-    '   - Unless an office/work claim directly contradicts a sworn alibi time or place in the transcript, return contradiction: false, type: "none".',
-    '4. Ignore vague answers, nervousness, minor phrasing differences, jokes, or pure denials without a factual clash.',
-    '5. Never invent quotes that are not present in the transcript, case facts, map routes, or revealed evidence.',
-    '6. If there is NO contradiction and NO travel-time issue, set contradiction: false, type: "none", severity: 1, and empty strings for quotes/explanation.',
+    '4. UNRELATED PERSONAL SECRET (NOT PROOF OF THEFT) & EVASIVE ANSWERS (type: "evasive", contradiction: false):',
+    '   - Evasive, cagey, or nervous answers about unrelated personal matters (work, skipping the office, calling in sick, lying to their boss) MUST NOT be treated as proof of the modak theft (never type: "contradiction" unless contradicting a sworn alibi time/place).',
+    '   - However, if the suspect clearly dodges the Inspector\'s question, stalls, deflects, or gives an evasive/cagey non-answer (including over work/personal secrets), set contradiction: false, type: "evasive", severity: 1, and a concise explanation.',
+    '5. FULLY CONSISTENT ANSWER (type: "consistent", contradiction: false):',
+    '   - If the latest answer is direct, specific, non-evasive, and fully consistent with earlier statements, the Town Map, case facts, and revealed evidence, set contradiction: false, type: "consistent", severity: 1.',
+    '6. Never invent quotes that are not present in the transcript, case facts, map routes, or revealed evidence.',
+    '7. Use type: "none" only for very short/unclear fragments that cannot be scored as consistent or evasive.',
     'Severity guide (for type "contradiction" only):',
     '- 1: Small detail mismatch (e.g., dish ordered, slight minute drift).',
     '- 2: Clear location, timeline, or companion mismatch.',
@@ -147,7 +152,8 @@ function buildAnalystPrompt(request: AnalystCheckRequest): string {
     statementBlock,
     ``,
     `LATEST SPEAKER TO EVALUATE: ${request.latestSpeaker}`,
-    `Did ${request.latestSpeaker}'s latest statement imply an impossible/tight travel-time journey on the Town Map OR contradict any earlier statement, case fact, or revealed evidence?`,
+    `PENDING TRAVEL-TIME FOLLOW-UP: ${request.pendingTravelFollowUp ? 'YES (evaluate whether their travel explanation holds up or is weak_travel_followup)' : 'NO'}`,
+    `Evaluate ${request.latestSpeaker}'s latest statement against the Town Map, earlier statements, case facts, and revealed evidence.`,
   ].join('\n');
 }
 
@@ -168,12 +174,23 @@ function normalizeAnalystResponse(
     severity: raw.severity,
   });
 
-  const contradiction = Boolean(raw.contradiction);
   const rawType = typeof raw.type === 'string' ? raw.type.trim().toLowerCase() : '';
   let type: AnalystFlagType = 'none';
-  if (contradiction) {
-    type = rawType === 'travel_time' ? 'travel_time' : 'contradiction';
+  if (rawType === 'travel_time') {
+    type = 'travel_time';
+  } else if (rawType === 'contradiction') {
+    type = 'contradiction';
+  } else if (rawType === 'weak_travel_followup') {
+    type = 'weak_travel_followup';
+  } else if (rawType === 'evasive') {
+    type = 'evasive';
+  } else if (rawType === 'consistent') {
+    type = 'consistent';
+  } else if (Boolean(raw.contradiction)) {
+    type = 'contradiction';
   }
+
+  const contradiction = type === 'contradiction' || type === 'travel_time';
 
   const severityNum = Number(raw.severity);
   const severity: ContradictionSeverity =

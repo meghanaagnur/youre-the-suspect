@@ -41,6 +41,7 @@ interface PlayerControllerProps {
   playerPreset: PlayerPresetId;
   machineState: StationMachineState;
   isKnockWindowOpen: boolean;
+  fileSlamTrigger: number;
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
   onNearbyChange: (interactable: StationInteractable | null) => void;
@@ -80,6 +81,7 @@ export function PlayerController({
   playerPreset,
   machineState,
   isKnockWindowOpen,
+  fileSlamTrigger,
   keysRef,
   spawnRequest,
   onNearbyChange,
@@ -96,6 +98,15 @@ export function PlayerController({
   const lastDoorDistRef = useRef<number>(-1);
   const initializedCamRef = useRef(false);
   const lastPoseKeyRef = useRef<string | null>(null);
+  const shakeRemainingRef = useRef(0);
+  const lastSlamTriggerRef = useRef(fileSlamTrigger);
+
+  useEffect(() => {
+    if (fileSlamTrigger !== lastSlamTriggerRef.current) {
+      lastSlamTriggerRef.current = fileSlamTrigger;
+      shakeRemainingRef.current = CONFIG.ESCALATION.FILE_SLAM_SHAKE_SECONDS;
+    }
+  }, [fileSlamTrigger]);
 
   const built = useMemo(
     () => buildCharacter(getPlayerPresetSpec(playerPreset)),
@@ -148,6 +159,15 @@ export function PlayerController({
       );
 
       camera.position.copy(_cctvPos);
+      if (shakeRemainingRef.current > 0) {
+        shakeRemainingRef.current = Math.max(0, shakeRemainingRef.current - dt);
+        const ratio = shakeRemainingRef.current / CONFIG.ESCALATION.FILE_SLAM_SHAKE_SECONDS;
+        const amp = CONFIG.ESCALATION.FILE_SLAM_SHAKE_INTENSITY * ratio * ratio;
+        const t = state.clock.elapsedTime * 54;
+        camera.position.x += Math.sin(t) * amp;
+        camera.position.y += Math.cos(t * 1.37) * amp * 1.15;
+        camera.position.z += Math.sin(t * 0.85) * amp * 0.5;
+      }
       camera.lookAt(_cctvTarget);
 
       if (lastNearbyIdRef.current !== null) {

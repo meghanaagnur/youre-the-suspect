@@ -118,6 +118,13 @@ export function updateCharacterAnimation(
       const glance = Math.sin(elapsedTime * 0.6);
       headRotY = glance > 0.55 ? (glance - 0.55) * 0.5 : glance < -0.55 ? (glance + 0.55) * 0.5 : 0;
 
+      if (state.leanIn) {
+        torsoRotX = 0.17;
+        headRotX = -0.1;
+        armLRotX = -0.72;
+        armRRotX = -0.72;
+      }
+
       if (state.fidget) {
         // Gentle leg tap pitched slightly upward so thighs never clip downward into the seat plank.
         legRRotX = -1.5 - Math.max(0, Math.sin(elapsedTime * 6.8)) * 0.12;
@@ -155,7 +162,7 @@ export function updateCharacterAnimation(
       armRRotZ = -0.16 - Math.cos(elapsedTime * 5.1) * 0.12 * amp;
 
       if (state.leanIn) {
-        torsoRotX = 0.11;
+        torsoRotX = state.seated ? 0.17 : 0.13;
       }
 
       torsoScaleY = 1 + Math.sin(elapsedTime * 3.8) * (0.02 + level * 0.02);

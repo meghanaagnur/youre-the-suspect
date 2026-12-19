@@ -11,10 +11,12 @@
  *   - Surface connection errors (e.g., missing `GEMINI_API_KEY` or denied mic) gracefully.
  */
 
-import type { Dispatch, MutableRefObject } from 'react';
+import { useEffect, type Dispatch, type MutableRefObject } from 'react';
 import { CONFIG } from '../../../shared/config.js';
+import { getEscalationTier } from '../../../shared/escalation.js';
 import type { AnalystStatementItem, GameState } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
+import { EscalationDebugPanel } from '../components/EscalationDebugPanel.js';
 import { EvidenceCardOverlay } from '../components/EvidenceCardOverlay.js';
 import { InspectorNotebook } from '../components/InspectorNotebook.js';
 import { InspectorSilhouette } from '../components/InspectorSilhouette.js';
@@ -24,6 +26,7 @@ import { useInterrogationController } from '../hooks/useInterrogationController.
 import { useKeyboardPushToTalk } from '../hooks/useKeyboardPushToTalk.js';
 import type { GameAction } from '../state/gameReducer.js';
 import { logCall } from '../utils/logger.js';
+import { isTestModeEnabled } from '../utils/testMode.js';
 
 interface InterrogationScreenProps {
   state: GameState;
@@ -71,6 +74,46 @@ export function InterrogationScreen({
     onRelease: controller.stopTalking,
   });
 
+  const testMode = isTestModeEnabled();
+  const escalationTier = getEscalationTier(state.suspicion);
+
+  // `?test=1` keyboard shortcuts: 1-4 jump suspicion to 10/30/60/90; T skips to final question.
+  useEffect(() => {
+    if (!testMode || state.screen !== 'interrogation') {
+      return;
+    }
+
+    const handleTestKeyDown = (event: KeyboardEvent): void => {
+      if (event.repeat) return;
+      if (event.target instanceof HTMLElement) {
+        const tag = event.target.tagName.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || event.target.isContentEditable) {
+          return;
+        }
+      }
+
+      if (
+        event.code === 'Digit1' ||
+        event.code === 'Digit2' ||
+        event.code === 'Digit3' ||
+        event.code === 'Digit4'
+      ) {
+        event.preventDefault();
+        const key = event.code.replace('Digit', '') as '1' | '2' | '3' | '4';
+        controller.jumpSuspicionForTest(CONFIG.ESCALATION.TEST_MODE_JUMPS[key]);
+        return;
+      }
+
+      if (event.code === 'KeyT') {
+        event.preventDefault();
+        controller.skipToFinalQuestionForTest();
+      }
+    };
+
+    window.addEventListener('keydown', handleTestKeyDown);
+    return () => window.removeEventListener('keydown', handleTestKeyDown);
+  }, [testMode, state.screen, controller.jumpSuspicionForTest, controller.skipToFinalQuestionForTest]);
+
   const statusLabel = state.isClosingForArrest
     ? 'Delivering arrest order...'
     : state.isEndingInterrogation
@@ -107,6 +150,13 @@ export function InterrogationScreen({
           </div>
           <span className="case-code-chip">
             CASE {CONFIG.CASE_FILE.id} · {CONFIG.CASE_FILE.title.toUpperCase()}
+          </span>
+          <span
+            className={`case-status-tag tier-${escalationTier.id}`}
+            role="status"
+            aria-label={`Case status: ${escalationTier.label}`}
+          >
+            STATUS: {escalationTier.label.toUpperCase()}
           </span>
         </div>
 
@@ -181,6 +231,15 @@ export function InterrogationScreen({
         suspects={state.suspects}
         onDismiss={controller.dismissEvidenceCard}
       />
+
+      {testMode && (
+        <EscalationDebugPanel
+          suspicion={state.suspicion}
+          lastEvent={state.lastRecordedSuspicionEvent}
+          onJumpSuspicion={controller.jumpSuspicionForTest}
+          onSkipToFinalQuestion={controller.skipToFinalQuestionForTest}
+        />
+      )}
     </main>
   );
 }

@@ -16,6 +16,7 @@
 import type { MutableRefObject } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { CONFIG } from '../../../shared/config.js';
+import type { EscalationTierId } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
@@ -38,6 +39,8 @@ interface StationSceneProps {
   rohanEnterProgress: number;
   rohanExitProgress: number;
   cctvBlackAndWhite: boolean;
+  escalationTierId: EscalationTierId;
+  fileSlamTrigger: number;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
   onNearbyChange: (interactable: StationInteractable | null) => void;
   onDoorDistanceChange?: (distance: number) => void;
@@ -61,11 +64,23 @@ export function StationScene({
   rohanEnterProgress,
   rohanExitProgress,
   cctvBlackAndWhite,
+  escalationTierId,
+  fileSlamTrigger,
   inspectorAudioRef,
   onNearbyChange,
   onDoorDistanceChange,
 }: StationSceneProps) {
-  logCall('StationScene.render', { mode: machineState.mode, cctvBlackAndWhite, playerPreset });
+  logCall('StationScene.render', {
+    mode: machineState.mode,
+    cctvBlackAndWhite,
+    escalationTierId,
+    playerPreset,
+  });
+
+  // In Tier 4 ("Final warning") / arrest inside the room, dim room lights to ONLY the hanging lamp.
+  const isLampOnlyMode =
+    machineState.mode === 'INTERROGATION' &&
+    (escalationTierId === 'tier4' || escalationTierId === 'arrest');
 
   return (
     <div
@@ -90,10 +105,10 @@ export function StationScene({
           attach="fog"
           args={[CONFIG.STATION.FOG_COLOR, CONFIG.STATION.FOG_NEAR, CONFIG.STATION.FOG_FAR]}
         />
-        {/* Restrained cool blue-grey ambient fill keeps the Hall moody & legible while the bright Interrogation Room pops */}
-        <hemisphereLight args={['#8ba6d1', '#252f42', 1.25]} />
-        <ambientLight intensity={0.56} color="#7f96be" />
-        <directionalLight position={[2.5, 9, 5]} intensity={0.44} color="#a0b8e0" />
+        {/* Restrained cool blue-grey ambient fill; drops to near-zero in Tier 4 so only the hanging lamp lights the room */}
+        <hemisphereLight args={['#8ba6d1', '#252f42', isLampOnlyMode ? 0.14 : 1.25]} />
+        <ambientLight intensity={isLampOnlyMode ? 0.08 : 0.56} color="#7f96be" />
+        <directionalLight position={[2.5, 9, 5]} intensity={isLampOnlyMode ? 0 : 0.44} color="#a0b8e0" />
 
         <StationArchitecture
           eavesdropPhase={eavesdropPhase}
@@ -103,12 +118,15 @@ export function StationScene({
           rohanEnterProgress={rohanEnterProgress}
           rohanExitProgress={rohanExitProgress}
           inInterrogationMode={machineState.mode === 'INTERROGATION'}
+          escalationTierId={escalationTierId}
+          fileSlamTrigger={fileSlamTrigger}
           inspectorAudioRef={inspectorAudioRef}
         />
         <PlayerController
           playerPreset={playerPreset}
           machineState={machineState}
           isKnockWindowOpen={isKnockWindowOpen}
+          fileSlamTrigger={fileSlamTrigger}
           keysRef={keysRef}
           spawnRequest={spawnRequest}
           onNearbyChange={onNearbyChange}

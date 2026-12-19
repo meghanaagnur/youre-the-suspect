@@ -14,9 +14,11 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject } from 'react';
 import type { FunctionCall } from '@google/genai';
 import { CONFIG } from '../../../shared/config.js';
+import { getEscalationTier } from '../../../shared/escalation.js';
 import type {
   AnalystStatementItem,
   ClosingOutcome,
+  EscalationTierId,
   EvidenceId,
   GameState,
   SuspectSlot,
@@ -43,6 +45,8 @@ export interface InterrogationController {
   retryConnection: () => void;
   dismissEvidenceCard: () => void;
   triggerEmergencyExit: () => void;
+  jumpSuspicionForTest: (value: number) => void;
+  skipToFinalQuestionForTest: () => void;
 }
 
 /**
@@ -121,6 +125,8 @@ export function useInterrogationController(
   const inspectorSpokeThisTurnRef = useRef(false);
   const finalFollowUpPhaseRef = useRef<'idle' | 'generating' | 'awaiting_answer' | 'completed'>('idle');
   const concludingRef = useRef(false);
+  const pendingTravelFollowUpRef = useRef(false);
+  const lastEscalationTierIdRef = useRef<EscalationTierId>(getEscalationTier(state.suspicion).id);
 
   /** Clears the active 5-second hesitation countdown timer. */
   const clearHesitationTimer = useCallback(() => {
@@ -249,72 +255,80 @@ export function useInterrogationController(
     [clearHesitationTimer, collectAllStatements, dispatch, finalizeVerdict]
   );
 
-  /** Generates and delivers the ONE post-Round-5 final follow-up question. */
-  const triggerFinalFollowUp = useCallback(async () => {
-    if (
-      finalFollowUpPhaseRef.current !== 'idle' ||
-      stateRef.current.isClosingForArrest ||
-      stateRef.current.isEndingInterrogation ||
-      stateRef.current.screen !== 'interrogation'
-    ) {
-      return;
-    }
+  /** Generates and delivers the ONE final follow-up question (Round 5 end, Tier 4, or `?test=1` `T`). */
+  const triggerFinalFollowUp = useCallback(
+    async (offTheRecord = false) => {
+      if (
+        finalFollowUpPhaseRef.current !== 'idle' ||
+        stateRef.current.isClosingForArrest ||
+        stateRef.current.isEndingInterrogation ||
+        stateRef.current.screen !== 'interrogation'
+      ) {
+        return;
+      }
 
-    finalFollowUpPhaseRef.current = 'generating';
-    const snapshot = stateRef.current;
-    logCall('useInterrogationController.triggerFinalFollowUp', {
-      suspect1: snapshot.suspects.suspect1,
-      suspicion: snapshot.suspicion,
-    });
-
-    dispatch({ type: 'SET_FINAL_FOLLOWUP', active: true });
-    dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
-
-    let question = `${snapshot.suspects.suspect1}, before I close this file, explain the biggest gap in your timeline between the chai stall, the pandal, and 9:20 PM.`;
-    let weakPoint = 'Timeline gap between locations';
-
-    try {
-      const followUp = await requestFinalFollowUp({
-        suspects: snapshot.suspects,
-        caseSummary: CONFIG.CASE_FILE.summary,
-        revealedEvidence: collectRevealedEvidence(),
-        statements: collectAllStatements(),
+      finalFollowUpPhaseRef.current = 'generating';
+      const snapshot = stateRef.current;
+      const isOffTheRecord = offTheRecord || getEscalationTier(snapshot.suspicion).id === 'tier4';
+      logCall('useInterrogationController.triggerFinalFollowUp', {
+        suspect1: snapshot.suspects.suspect1,
+        suspicion: snapshot.suspicion,
+        isOffTheRecord,
       });
-      if (followUp.question.trim()) {
-        question = followUp.question.trim();
+
+      dispatch({ type: 'SET_FINAL_FOLLOWUP', active: true });
+      dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+
+      let question = `${snapshot.suspects.suspect1}, before I close this file, explain the biggest gap in your timeline between the chai stall, the pandal, and 9:20 PM.`;
+      let weakPoint = 'Timeline gap between locations';
+
+      try {
+        const followUp = await requestFinalFollowUp({
+          suspects: snapshot.suspects,
+          caseSummary: CONFIG.CASE_FILE.summary,
+          revealedEvidence: collectRevealedEvidence(),
+          statements: collectAllStatements(),
+        });
+        if (followUp.question.trim()) {
+          question = followUp.question.trim();
+        }
+        if (followUp.weakPoint.trim()) {
+          weakPoint = followUp.weakPoint.trim();
+        }
+      } catch (error) {
+        logError('Final follow-up generation failed; using fallback question', error);
       }
-      if (followUp.weakPoint.trim()) {
-        weakPoint = followUp.weakPoint.trim();
+
+      if (
+        stateRef.current.screen !== 'interrogation' ||
+        stateRef.current.isClosingForArrest
+      ) {
+        return;
       }
-    } catch (error) {
-      logError('Final follow-up generation failed; using fallback question', error);
-    }
 
-    if (
-      stateRef.current.screen !== 'interrogation' ||
-      stateRef.current.isClosingForArrest
-    ) {
-      return;
-    }
+      finalFollowUpPhaseRef.current = 'awaiting_answer';
+      dispatch({
+        type: 'ADD_NOTEBOOK_ENTRY',
+        entry: {
+          kind: 'followup',
+          speaker: isOffTheRecord ? 'OFF THE RECORD · FINAL Q' : 'FINAL QUESTION',
+          text: `Focusing on: ${weakPoint}`,
+          isFinal: true,
+        },
+      });
 
-    finalFollowUpPhaseRef.current = 'awaiting_answer';
-    dispatch({
-      type: 'ADD_NOTEBOOK_ENTRY',
-      entry: {
-        kind: 'followup',
-        speaker: 'FINAL QUESTION',
-        text: `Focusing on: ${weakPoint}`,
-        isFinal: true,
-      },
-    });
-
-    const promptCue = `[FINAL FOLLOW-UP QUESTION: Call set_current_suspect("${snapshot.suspects.suspect1}") and ask ${snapshot.suspects.suspect1} this one final question about the weakest point in their story: "${question}" Do NOT call end_interrogation() yet; wait for their answer.]`;
-    if (stateRef.current.isInspectorSpeaking) {
-      queuedAnalystNoteRef.current = promptCue;
-    } else {
-      liveClientRef.current?.sendContextText(promptCue, true);
-    }
-  }, [collectAllStatements, collectRevealedEvidence, dispatch]);
+      const leadIn = isOffTheRecord
+        ? 'Start by saying "Let\'s talk off the record." The CCTV is off and the handcuffs are on the table in front of them. Then ask '
+        : 'Ask ';
+      const promptCue = `[FINAL FOLLOW-UP QUESTION: Call set_current_suspect("${snapshot.suspects.suspect1}"). ${leadIn}${snapshot.suspects.suspect1} this one final question about the weakest point in their story: "${question}" Do NOT call end_interrogation() yet; wait for their answer.]`;
+      if (stateRef.current.isInspectorSpeaking) {
+        queuedAnalystNoteRef.current = promptCue;
+      } else {
+        liveClientRef.current?.sendContextText(promptCue, true);
+      }
+    },
+    [collectAllStatements, collectRevealedEvidence, dispatch]
+  );
 
   /** Triggers immediate arrest sequence when shared suspicion reaches 100. */
   const triggerArrestSequence = useCallback(
@@ -380,7 +394,57 @@ export function useInterrogationController(
     [clearHesitationTimer, collectAllStatements, dispatch, finalizeVerdict]
   );
 
-  /** Applies suspicion delta and automatically starts the arrest sequence at 100. */
+  /** Sends a behaviour context note to Inspector Deshmukh whenever suspicion crosses a tier boundary. */
+  const handleEscalationTransition = useCallback(
+    (nextSuspicion: number, fromTestJump = false) => {
+      const nextTier = getEscalationTier(nextSuspicion);
+      if (nextTier.id === lastEscalationTierIdRef.current) {
+        return;
+      }
+      const previousId = lastEscalationTierIdRef.current;
+      lastEscalationTierIdRef.current = nextTier.id;
+
+      logCall('useInterrogationController.escalationTierChange', {
+        from: previousId,
+        to: nextTier.id,
+        label: nextTier.label,
+        suspicion: nextSuspicion,
+        fromTestJump,
+      });
+
+      if (nextTier.id === 'arrest') {
+        return;
+      }
+
+      dispatch({
+        type: 'ADD_NOTEBOOK_ENTRY',
+        entry: {
+          kind: 'system',
+          speaker: 'CASE STATUS',
+          text: `${nextTier.label.toUpperCase()} (${nextSuspicion}/100)${
+            nextTier.id === 'tier4' ? ' — CCTV OFF · OFF THE RECORD' : ''
+          }`,
+          isFinal: true,
+        },
+      });
+
+      if (nextTier.id === 'tier4' && !fromTestJump && finalFollowUpPhaseRef.current === 'idle') {
+        void triggerFinalFollowUp(true);
+        return;
+      }
+
+      if (!stateRef.current.isClosingForArrest && liveClientRef.current) {
+        if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
+          queuedAnalystNoteRef.current = nextTier.inspectorCue;
+        } else {
+          liveClientRef.current.sendContextText(nextTier.inspectorCue, fromTestJump);
+        }
+      }
+    },
+    [dispatch, triggerFinalFollowUp]
+  );
+
+  /** Applies suspicion delta, handles escalation tier shifts, and triggers arrest at 100. */
   const applySuspicion = useCallback(
     (amount: number, reason: string) => {
       logCall('useInterrogationController.applySuspicion', { amount, reason });
@@ -399,12 +463,14 @@ export function useInterrogationController(
 
       if (projected >= CONFIG.GAME_RULES.ARREST_THRESHOLD) {
         triggerArrestSequence(reason);
+      } else {
+        handleEscalationTransition(projected, false);
       }
     },
-    [dispatch, triggerArrestSequence]
+    [dispatch, handleEscalationTransition, triggerArrestSequence]
   );
 
-  /** Starts the 5-second hesitation timer once Inspector Deshmukh stops talking. */
+  /** Starts the tier-aware hesitation timer (5 s in Tiers 1-2, 3 s in Prime Suspect / Final Warning). */
   const startHesitationTimer = useCallback(() => {
     const current = stateRef.current;
     if (
@@ -418,10 +484,12 @@ export function useInterrogationController(
     }
 
     clearHesitationTimer();
-    const deadline = Date.now() + CONFIG.GAME_RULES.HESITATION_TIMEOUT_MS;
+    const timeoutMs = getEscalationTier(current.suspicion).hesitationMs;
+    const timeoutSec = Math.ceil(timeoutMs / 1000);
+    const deadline = Date.now() + timeoutMs;
     dispatch({
       type: 'SET_HESITATION_SECONDS',
-      seconds: Math.ceil(CONFIG.GAME_RULES.HESITATION_TIMEOUT_MS / 1000),
+      seconds: timeoutSec,
     });
 
     hesitationIntervalRef.current = window.setInterval(() => {
@@ -443,7 +511,7 @@ export function useInterrogationController(
         hesitationPenalizedThisTurnRef.current = true;
         const targetSlot = latest.currentSuspect ?? 'suspect1';
         const targetName = latest.suspects[targetSlot];
-        logInfo('Hesitation timeout triggered', { targetName });
+        logInfo('Hesitation timeout triggered', { targetName, timeoutSec });
         dispatch({
           type: 'ADD_NOTEBOOK_ENTRY',
           entry: {
@@ -455,7 +523,7 @@ export function useInterrogationController(
         });
         applySuspicion(CONFIG.GAME_RULES.SUSPICION_DELTAS.HESITATED, 'hesitated');
         liveClientRef.current?.sendContextText(
-          `[${targetName} hesitated for more than 5 seconds before answering.]`,
+          `[${targetName} hesitated for more than ${timeoutSec} seconds before answering.]`,
           true
         );
         return;
@@ -516,6 +584,8 @@ export function useInterrogationController(
       });
 
       const revealedEvidence = collectRevealedEvidence();
+      const wasTravelFollowUp = pendingTravelFollowUpRef.current;
+      pendingTravelFollowUpRef.current = false;
 
       dispatch({ type: 'SET_ANALYST_CHECKING', checking: true });
       try {
@@ -525,36 +595,42 @@ export function useInterrogationController(
           revealedEvidence,
           statements,
           latestSpeaker,
+          pendingTravelFollowUp: wasTravelFollowUp,
         });
 
-        if (result.contradiction && stateRef.current.screen === 'interrogation') {
-          if (result.type === 'travel_time') {
-            // Checkpoint 3B: travel-time squeeze triggers a FOLLOW-UP, NOT an instant theft penalty!
-            dispatch({
-              type: 'ADD_NOTEBOOK_ENTRY',
-              entry: {
-                kind: 'followup',
-                speaker: 'TRAVEL TIME CHECK',
-                text:
-                  result.explanation ||
-                  'That journey is tighter than the Town Map walking time — follow-up requested.',
-                isFinal: true,
-              },
-            });
+        if (stateRef.current.screen !== 'interrogation') {
+          return;
+        }
 
-            if (!stateRef.current.isClosingForArrest) {
-              const followUpNote = `[Analyst travel-time follow-up: ${result.explanation}. Ask them directly how they got there in time (for example: "The stall is eight minutes on foot. Did you fly?"). Do NOT add suspicion yet; only raise suspicion on their next turn if their explanation does not hold up.]`;
-              if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
-                queuedAnalystNoteRef.current = followUpNote;
-              } else {
-                liveClientRef.current?.sendContextText(followUpNote, true);
-              }
+        if (result.type === 'travel_time') {
+          // Travel-time squeeze triggers a FOLLOW-UP first; next answer is graded if weak (+10).
+          pendingTravelFollowUpRef.current = true;
+          dispatch({
+            type: 'ADD_NOTEBOOK_ENTRY',
+            entry: {
+              kind: 'followup',
+              speaker: 'TRAVEL TIME CHECK',
+              text:
+                result.explanation ||
+                'That journey is tighter than the Town Map walking time — follow-up requested.',
+              isFinal: true,
+            },
+          });
+
+          if (!stateRef.current.isClosingForArrest) {
+            const followUpNote = `[Analyst travel-time follow-up: ${result.explanation}. Ask them directly how they got there in time (for example: "The stall is eight minutes on foot. Did you fly?").]`;
+            if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
+              queuedAnalystNoteRef.current = followUpNote;
+            } else {
+              liveClientRef.current?.sendContextText(followUpNote, true);
             }
-            return;
           }
+          return;
+        }
 
+        if (result.type === 'contradiction' || result.contradiction) {
           const added =
-            CONFIG.GAME_RULES.SUSPICION_DELTAS.CONTRADICTION_SEVERITY[result.severity] ?? 10;
+            CONFIG.GAME_RULES.SUSPICION_DELTAS.CONTRADICTION_SEVERITY[result.severity] ?? 15;
 
           dispatch({
             type: 'ADD_CONTRADICTION',
@@ -585,6 +661,41 @@ export function useInterrogationController(
               liveClientRef.current?.sendContextText(note, true);
             }
           }
+          return;
+        }
+
+        if (result.type === 'weak_travel_followup') {
+          const delta = CONFIG.GAME_RULES.SUSPICION_DELTAS.WEAK_TRAVEL_ANSWER;
+          dispatch({
+            type: 'ADD_NOTEBOOK_ENTRY',
+            entry: {
+              kind: 'system',
+              speaker: 'TRAVEL TIME',
+              text: `${result.explanation || 'Weak explanation for tight travel time.'} (+${delta} suspicion)`,
+              isFinal: true,
+            },
+          });
+          applySuspicion(delta, 'weak travel answer');
+          return;
+        }
+
+        if (result.type === 'evasive') {
+          const delta = CONFIG.GAME_RULES.SUSPICION_DELTAS.EVASIVE;
+          dispatch({
+            type: 'ADD_NOTEBOOK_ENTRY',
+            entry: {
+              kind: 'system',
+              speaker: 'EVASIVE',
+              text: `${result.explanation || `${latestSpeaker} dodged the question.`} (+${delta} suspicion)`,
+              isFinal: true,
+            },
+          });
+          applySuspicion(delta, 'evasive answer');
+          return;
+        }
+
+        if (result.type === 'consistent') {
+          applySuspicion(CONFIG.GAME_RULES.SUSPICION_DELTAS.CONSISTENT, 'consistent answer');
         }
       } catch (error) {
         logError('Analyst check failed during interrogation', error);
@@ -612,13 +723,13 @@ export function useInterrogationController(
           case 'update_suspicion': {
             const rawAmount = Number(args.amount ?? 0);
             const bounded = Math.max(
-              -CONFIG.GAME_RULES.INSPECTOR_TOOL_SUSPICION_MAX_DELTA,
+              CONFIG.GAME_RULES.INSPECTOR_TOOL_SUSPICION_MIN_DELTA,
               Math.min(CONFIG.GAME_RULES.INSPECTOR_TOOL_SUSPICION_MAX_DELTA, rawAmount)
             );
             const reason =
               typeof args.reason === 'string' && args.reason.trim()
                 ? args.reason.trim()
-                : 'suspicious';
+                : 'inspector judgement';
             applySuspicion(bounded, reason);
             client?.sendToolResponse(call.id, call.name, {
               ok: true,
@@ -862,6 +973,50 @@ export function useInterrogationController(
     void concludeWithAccusation('Interrogation concluded early.', true);
   }, [concludeWithAccusation]);
 
+  /** `?test=1` helper: jumps suspicion directly to a tier preset and triggers escalation effects. */
+  const jumpSuspicionForTest = useCallback(
+    (targetValue: number) => {
+      const clamped = Math.max(0, Math.min(CONFIG.GAME_RULES.MAX_SUSPICION, Math.round(targetValue)));
+      const targetTier = getEscalationTier(clamped);
+      logCall('useInterrogationController.jumpSuspicionForTest', {
+        targetValue: clamped,
+        tierId: targetTier.id,
+      });
+
+      if (targetTier.id !== 'tier4' && finalFollowUpPhaseRef.current === 'awaiting_answer') {
+        finalFollowUpPhaseRef.current = 'idle';
+        dispatch({ type: 'SET_FINAL_FOLLOWUP', active: false });
+      }
+
+      dispatch({
+        type: 'SET_SUSPICION',
+        value: clamped,
+        reason: `test -> ${targetTier.label}`,
+      });
+
+      if (suspicionEventTimerRef.current !== null) {
+        window.clearTimeout(suspicionEventTimerRef.current);
+      }
+      suspicionEventTimerRef.current = window.setTimeout(() => {
+        dispatch({ type: 'CLEAR_SUSPICION_EVENT' });
+      }, CONFIG.UI_TIMINGS.SUSPICION_DELTA_MS);
+
+      if (clamped >= CONFIG.GAME_RULES.ARREST_THRESHOLD) {
+        triggerArrestSequence('test jump to 100');
+      } else {
+        handleEscalationTransition(clamped, true);
+      }
+    },
+    [dispatch, handleEscalationTransition, triggerArrestSequence]
+  );
+
+  /** `?test=1` helper: skips directly to the final follow-up question (`T` key). */
+  const skipToFinalQuestionForTest = useCallback(() => {
+    logCall('useInterrogationController.skipToFinalQuestionForTest', {});
+    finalFollowUpPhaseRef.current = 'idle';
+    void triggerFinalFollowUp(getEscalationTier(stateRef.current.suspicion).id === 'tier4');
+  }, [triggerFinalFollowUp]);
+
   // Connect microphone, audio player, and Gemini 4 Live when entering Interrogation screen.
   useEffect(() => {
     if (state.screen !== 'interrogation') {
@@ -884,6 +1039,8 @@ export function useInterrogationController(
     inspectorSpokeThisTurnRef.current = false;
     finalFollowUpPhaseRef.current = 'idle';
     concludingRef.current = false;
+    pendingTravelFollowUpRef.current = false;
+    lastEscalationTierIdRef.current = getEscalationTier(stateRef.current.suspicion).id;
 
     dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connecting', error: null });
 
@@ -1088,5 +1245,7 @@ export function useInterrogationController(
     retryConnection,
     dismissEvidenceCard,
     triggerEmergencyExit,
+    jumpSuspicionForTest,
+    skipToFinalQuestionForTest,
   };
 }

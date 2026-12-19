@@ -25,7 +25,16 @@ export type EvidenceId = 'E1' | 'E2' | 'E3';
 export type ContradictionSeverity = 1 | 2 | 3;
 
 /** Category of finding emitted by the map-aware Analyst agent. */
-export type AnalystFlagType = 'contradiction' | 'travel_time' | 'none';
+export type AnalystFlagType =
+  | 'contradiction'
+  | 'travel_time'
+  | 'weak_travel_followup'
+  | 'evasive'
+  | 'consistent'
+  | 'none';
+
+/** Interrogation escalation tier identifiers driven by suspicion (0–100). */
+export type EscalationTierId = 'tier1' | 'tier2' | 'tier3' | 'tier4' | 'arrest';
 
 /** Binary accusation outcome decided by game rules (`suspicion >= 70`). */
 export type ClosingOutcome = 'ARRESTED' | 'WALK FREE';
@@ -113,6 +122,8 @@ export interface GameState {
   isInspectorThinking: boolean;
   suspicion: number;
   lastSuspicionEvent: SuspicionDeltaEvent | null;
+  /** Persistent record of the most recent suspicion change (shown in `?test=1` debug panel). */
+  lastRecordedSuspicionEvent: SuspicionDeltaEvent | null;
   transcript: TranscriptEntry[];
   contradictions: ContradictionRecord[];
   contradictionFlashId: string | null;
@@ -154,6 +165,8 @@ export interface AnalystCheckRequest {
   revealedEvidence: EvidenceItem[];
   statements: AnalystStatementItem[];
   latestSpeaker: string;
+  /** True when the latest answer is responding to a map travel-time follow-up question. */
+  pendingTravelFollowUp?: boolean;
 }
 
 /** Strict JSON response contract returned by the Analyst agent. */

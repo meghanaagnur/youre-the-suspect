@@ -79,16 +79,23 @@ export const CONFIG = {
     ARREST_THRESHOLD: 100,
     /** Score range [70, 99] yields WALK FREE (BARELY); below 70 yields WALK FREE. */
     BARELY_WALK_FREE_MIN: 70,
-    /** Maximum absolute delta allowed from an Inspector tool `update_suspicion` call. */
-    INSPECTOR_TOOL_SUSPICION_MAX_DELTA: 25,
-    /** Automatic suspicion penalties applied by the game engine. */
+    /** Maximum absolute delta allowed from an Inspector tool `update_suspicion` call (`0..10`). */
+    INSPECTOR_TOOL_SUSPICION_MAX_DELTA: 10,
+    /** Minimum delta allowed from an Inspector tool `update_suspicion` judgement (`0`). */
+    INSPECTOR_TOOL_SUSPICION_MIN_DELTA: 0,
+    /** Shorter hesitation timeout (ms) once suspicion reaches Prime Suspect (Tier 3: 50+). */
+    PRIME_SUSPECT_HESITATION_TIMEOUT_MS: 3000,
+    /** Automatic suspicion adjustments applied by the game engine & Analyst. */
     SUSPICION_DELTAS: {
       INTERRUPTED: 5,
       HESITATED: 5,
+      EVASIVE: 5,
+      WEAK_TRAVEL_ANSWER: 10,
+      CONSISTENT: -3,
       CONTRADICTION_SEVERITY: {
-        1: 10,
-        2: 20,
-        3: 30,
+        1: 15,
+        2: 25,
+        3: 35,
       } as Record<1 | 2 | 3, number>,
     },
     /** Suggested round schedule for the Inspector to introduce evidence. */
@@ -97,6 +104,90 @@ export const CONFIG = {
       E2: 4,
       E3: 5,
     },
+  },
+
+  /**
+   * Interrogation escalation tiers driven by shared suspicion (`0–100`).
+   * Controls case status tags, Inspector behaviour cues, hesitation speed,
+   * 3D lighting/animations, CCTV shutoff, handcuff table position, and `?test=1` jumps.
+   */
+  ESCALATION: {
+    /** `?test=1` quick-jump suspicion presets for keyboard keys `1`–`4`. */
+    TEST_MODE_JUMPS: {
+      1: 10,
+      2: 30,
+      3: 60,
+      4: 90,
+    } as Record<'1' | '2' | '3' | '4', number>,
+    /** File slam camera shake duration (seconds) & max positional jitter (meters). */
+    FILE_SLAM_SHAKE_SECONDS: 0.48,
+    FILE_SLAM_SHAKE_INTENSITY: 0.085,
+    /** Handcuff local X positions across the interrogation table (`-0.36` Inspector side -> `+0.38` Player side). */
+    HANDCUFF_TABLE_X: {
+      tier1: -0.36,
+      tier2: -0.1,
+      tier3: 0.16,
+      tier4: 0.38,
+      arrest: 0.38,
+    },
+    /** Ordered escalation tier thresholds, labels, and Inspector behaviour notes. */
+    TIERS: [
+      {
+        id: 'tier1' as const,
+        tierNumber: 1,
+        minSuspicion: 0,
+        maxSuspicion: 24,
+        label: 'Under questioning',
+        hesitationMs: 5000,
+        cctvActive: true,
+        inspectorCue:
+          '[ESCALATION TIER 1 — UNDER QUESTIONING (0-24): Stay calm, polite, and patient. Offer them coffee or cutting chai, keep your voice smooth, and ask open-ended questions to let them get comfortable.]',
+      },
+      {
+        id: 'tier2' as const,
+        tierNumber: 2,
+        minSuspicion: 25,
+        maxSuspicion: 49,
+        label: 'Person of interest',
+        hesitationMs: 5000,
+        cctvActive: true,
+        inspectorCue:
+          '[ESCALATION TIER 2 — PERSON OF INTEREST (25-49): Lean forward and sharpen your tone. Repeat the suspect\'s exact words back to them skeptically, quote what their partner told you earlier, and reveal the first piece of evidence ("E1") via reveal_evidence("E1") if you have not revealed it yet.]',
+      },
+      {
+        id: 'tier3' as const,
+        tierNumber: 3,
+        minSuspicion: 50,
+        maxSuspicion: 74,
+        label: 'Prime suspect',
+        hesitationMs: 3000,
+        cctvActive: true,
+        inspectorCue:
+          '[ESCALATION TIER 3 — PRIME SUSPECT (50-74): You just stood up, slammed the case file onto the table, and started pacing. Bluff sharply that their partner already confessed ("Rohan already gave me the real story, don\'t waste my time"), and fire short, rapid, hard-hitting questions.]',
+      },
+      {
+        id: 'tier4' as const,
+        tierNumber: 4,
+        minSuspicion: 75,
+        maxSuspicion: 99,
+        label: 'Final warning',
+        hesitationMs: 3000,
+        cctvActive: false,
+        inspectorCue:
+          '[ESCALATION TIER 4 — FINAL WARNING (75-99): Say "Let\'s talk off the record." The CCTV camera has just been switched off, the room lights have dimmed to only the hanging lamp, and you have slid the handcuffs right in front of them. Drop your voice cold and move straight to your final question.]',
+      },
+      {
+        id: 'arrest' as const,
+        tierNumber: 5,
+        minSuspicion: 100,
+        maxSuspicion: 100,
+        label: 'Arrested',
+        hesitationMs: 3000,
+        cctvActive: false,
+        inspectorCue:
+          '[SUSPICION 100 — ARREST: Deliver ONE short, theatrical closing arrest line now and call end_interrogation().]',
+      },
+    ] as const,
   },
 
   /**
