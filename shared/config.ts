@@ -27,6 +27,8 @@ export const CONFIG = {
     INSPECTOR: 'gemini-4-live',
     /** Gemini 4 Neon for structured contradiction analysis; swap to `'gemini-4-hydrogen'` if slow. */
     ANALYST: 'gemini-4-neon',
+    /** Nano Banana 2.1 high-efficiency image editing model (from `gemini-api-dev` skill). */
+    MUGSHOT: 'gemini-nano-banana-2.1',
   },
 
   /**
@@ -306,5 +308,28 @@ export const CONFIG = {
     TALK_AUDIO_GAIN: 4.5,
     /** CSS filter applied ONLY to the 3D WebGL canvas in CCTV interrogation mode. */
     CCTV_3D_FILTER: 'grayscale(100%) contrast(1.2) brightness(0.96)',
+  },
+
+  /**
+   * Checkpoint 5 live webcam mugshot generation (Nano Banana 2.1) and privacy/fallback rules.
+   */
+  MUGSHOT: {
+    /** Exact Nano Banana 2.1 prompt turning the player photo into a 1970s B&W mugshot portrait. */
+    PROMPT:
+      'Turn this person into a black-and-white 1970s police mugshot portrait: head and shoulders, facing the camera, neutral expression, harsh flash lighting, plain light-grey backdrop, film grain. Keep their likeness, hair and clothing. One person only. No text, no placard, no numbers.',
+    /** Output aspect ratio requested from Nano Banana 2.1 (`3:4` portrait). */
+    ASPECT_RATIO: '3:4' as const,
+    /** Output resolution requested from Nano Banana 2.1 (`1K` = 896x1200 for fast generation). */
+    IMAGE_SIZE: '1K' as const,
+    /** Countdown seconds shown next to "CAMERA ON" in Room 02 before snapping one frame. */
+    COUNTDOWN_SECONDS: 3,
+    /** Max width (px) for downscaling the webcam frame before JPEG upload. */
+    CAPTURE_MAX_WIDTH: 640,
+    /** JPEG quality (0..1) for the captured single webcam frame. */
+    CAPTURE_JPEG_QUALITY: 0.85,
+    /** Max ms to wait after arrest if background generation is still running before using 3D fallback. */
+    ARREST_WAIT_TIMEOUT_MS: 20000,
+    /** localStorage key storing explicit mugshot camera consent (`"yes"` | `"no"`). */
+    CONSENT_STORAGE_KEY: 'yts_mugshot_consent',
   },
 } as const;

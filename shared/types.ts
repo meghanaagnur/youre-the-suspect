@@ -216,3 +216,21 @@ export interface HealthResponse {
   caseId: string;
   timestamp: string;
 }
+
+/** Explicit player webcam consent state for Checkpoint 5 live mugshots. */
+export type MugshotConsent = 'unset' | 'yes' | 'no';
+
+/** Supported webcam frame MIME types accepted by `/api/mugshot/generate`. */
+export type MugshotInputMimeType = 'image/jpeg' | 'image/png' | 'image/webp';
+
+/** Payload sent from client to `POST /api/mugshot/generate` (memory-only, never saved). */
+export interface MugshotGenerateRequest {
+  imageBase64: string;
+  mimeType: MugshotInputMimeType;
+}
+
+/** Response returned by `POST /api/mugshot/generate` (memory-only, never saved). */
+export interface MugshotGenerateResponse {
+  portraitBase64: string;
+  mimeType: string;
+}

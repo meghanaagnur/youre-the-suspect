@@ -17,10 +17,12 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import { CONFIG } from '../../../shared/config.js';
-import type { GameState } from '../../../shared/types.js';
+import type { GameState, MugshotConsent } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import type { PlayerPresetId } from '../characters/characterTypes.js';
 import { EndingExperience } from '../endings/EndingExperience.js';
+import { CameraCaptureOverlay } from '../mugshot/CameraCaptureOverlay.js';
+import { useMugshotSession } from '../mugshot/useMugshotSession.js';
 import { InterrogationScreen } from '../screens/InterrogationScreen.js';
 import type { GameAction } from '../state/gameReducer.js';
 import { STORY_CASE } from '../story/case.js';
@@ -44,20 +46,23 @@ interface StationExperienceProps {
   gameState: GameState;
   gameDispatch: Dispatch<GameAction>;
   playerPreset: PlayerPresetId;
+  mugshotConsent: MugshotConsent;
   onRestartFromBriefing: () => void;
 }
 
 /**
- * Mounts the 3D walkable police station with Checkpoint 4 blocky characters,
- * Checkpoint 3A Alibi Prep & Map, and Checkpoint 2 eavesdrop + knock flow.
+ * Mounts the 3D walkable police station with Checkpoint 5 live mugshots,
+ * Checkpoint 4 blocky characters, Checkpoint 3A Alibi Prep & Map, and
+ * Checkpoint 2 eavesdrop + knock flow.
  *
- * @param props - Shared interrogation `GameState`, `gameDispatch`, chosen preset, and demo restart callback.
+ * @param props - Shared interrogation `GameState`, `gameDispatch`, preset, consent, and restart callback.
  * @returns Full-viewport station shell JSX.
  */
 export function StationExperience({
   gameState,
   gameDispatch,
   playerPreset,
+  mugshotConsent,
   onRestartFromBriefing,
 }: StationExperienceProps) {
   const [machineState, machineDispatch] = useReducer(
@@ -73,6 +78,14 @@ export function StationExperience({
 
   const alibiPrep = useAlibiPrep();
   const eavesdrop = useEavesdropScene(!alibiPrep.isActive, gameState.suspects.suspect1);
+  const mugshot = useMugshotSession({
+    consent: mugshotConsent,
+    inRoom02Interrogation:
+      machineState.mode === 'INTERROGATION' && gameState.screen === 'interrogation',
+    screen: gameState.screen,
+    verdictIsArrested: gameState.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD,
+    playerPreset,
+  });
 
   const nearbyRef = useRef<StationInteractable | null>(null);
   const eavesdropRef = useRef(eavesdrop);
@@ -139,10 +152,11 @@ export function StationExperience({
       gameDispatch({ type: 'SET_SCREEN', screen: 'interrogation' });
       machineDispatch({ type: 'COMPLETE_ENTER_INTERROGATION' });
     }, CONFIG.STATION.TRANSITION_FADE_MS);
-  }, [gameDispatch]);
+  }, [gameDispatch, mugshot.discard]);
 
   const handleLeaveRoom = useCallback(() => {
     logCall('StationExperience.handleLeaveRoom', {});
+    mugshot.discard();
     machineDispatch({ type: 'START_LEAVE_INTERROGATION' });
 
     if (transitionTimerRef.current !== null) {
@@ -158,7 +172,7 @@ export function StationExperience({
       });
       machineDispatch({ type: 'COMPLETE_LEAVE_INTERROGATION' });
     }, CONFIG.STATION.TRANSITION_FADE_MS);
-  }, [gameDispatch]);
+  }, [gameDispatch, mugshot.discard]);
 
   const handleInteract = useCallback(() => {
     const target = nearbyRef.current;
@@ -197,9 +211,10 @@ export function StationExperience({
 
   const handleRestart = useCallback(() => {
     logCall('StationExperience.handleRestart', {});
+    mugshot.discard();
     eavesdropRef.current.resetScene();
     onRestartFromBriefing();
-  }, [onRestartFromBriefing]);
+  }, [mugshot.discard, onRestartFromBriefing]);
 
   const keysRef = useStationControls({
     machineState,
@@ -270,11 +285,17 @@ export function StationExperience({
             gameState={gameState}
             knockUsed={eavesdrop.knockUsed}
             knockSucceeded={eavesdrop.knockSucceeded}
+            mugshotPortraitUrl={mugshot.resolvedPortraitUrl}
+            isWaitingForPortrait={mugshot.isWaitingForPortrait}
             onPlayAgain={handleRestart}
           />
         ) : (
           <>
             <CctvOverlay />
+            <CameraCaptureOverlay
+              isCameraOn={mugshot.isCameraOn}
+              countdown={mugshot.countdownSeconds}
+            />
             <div className="station-interrogation-overlay">
               <InterrogationScreen
                 state={gameState}

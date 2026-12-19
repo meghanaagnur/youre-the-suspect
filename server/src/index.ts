@@ -21,6 +21,7 @@ import { analystRouter } from './routes/analystRoutes.js';
 import { closingRouter } from './routes/closingRoutes.js';
 import { healthRouter } from './routes/healthRoutes.js';
 import { liveRouter } from './routes/liveRoutes.js';
+import { mugshotRouter } from './routes/mugshotRoutes.js';
 import { hasConfiguredApiKey } from './services/geminiClient.js';
 import { logCall, logError, logInfo } from './utils/logger.js';
 
@@ -64,13 +65,14 @@ export function createApp(): express.Express {
       credentials: false,
     })
   );
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '5mb' }));
   app.use(requestLogger);
 
   app.use(`${CONFIG.NETWORK.API_PREFIX}/health`, healthRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/live`, liveRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/analyst`, analystRouter);
   app.use(`${CONFIG.NETWORK.API_PREFIX}/closing`, closingRouter);
+  app.use(`${CONFIG.NETWORK.API_PREFIX}/mugshot`, mugshotRouter);
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     logError('Unhandled Express error', err);

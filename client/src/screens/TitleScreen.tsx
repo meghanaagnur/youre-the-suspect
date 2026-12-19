@@ -12,35 +12,47 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { CONFIG } from '../../../shared/config.js';
-import type { HealthResponse, SuspectsPair } from '../../../shared/types.js';
+import type { HealthResponse, MugshotConsent, SuspectsPair } from '../../../shared/types.js';
 import { PresetPicker } from '../characters/PresetPicker.js';
 import type { PlayerPresetId } from '../characters/characterTypes.js';
+import { MugshotConsentCard } from '../mugshot/MugshotConsentCard.js';
 import { fetchHealth } from '../services/backendApi.js';
 import { logCall, logError } from '../utils/logger.js';
 
 interface TitleScreenProps {
   initialSuspects: SuspectsPair;
   selectedPreset: PlayerPresetId;
+  mugshotConsent: MugshotConsent;
   onSelectPreset: (id: PlayerPresetId) => void;
+  onSelectMugshotConsent: (choice: 'yes' | 'no') => void;
   onStart: (suspects: SuspectsPair) => void;
 }
 
 /**
- * Renders the noir title screen with suspect name inputs, 3D character preset picker, and Start action.
+ * Renders the noir title screen with suspect name inputs, 3D character preset picker,
+ * optional mugshot camera consent card, and Start action.
  *
- * @param props - Initial suspect names, selected preset, and callbacks.
+ * @param props - Initial suspect names, selected preset, consent state, and callbacks.
  * @returns Title screen JSX.
  */
 export function TitleScreen({
   initialSuspects,
   selectedPreset,
+  mugshotConsent,
   onSelectPreset,
+  onSelectMugshotConsent,
   onStart,
 }: TitleScreenProps) {
   const [suspect1, setSuspect1] = useState(initialSuspects.suspect1);
   const [suspect2, setSuspect2] = useState(initialSuspects.suspect2);
+  const [hasPickedPreset, setHasPickedPreset] = useState(mugshotConsent !== 'unset');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
+
+  const handlePresetChoose = (id: PlayerPresetId): void => {
+    onSelectPreset(id);
+    setHasPickedPreset(true);
+  };
 
   logCall('TitleScreen.render', { suspect1, suspect2, apiKeyConfigured: health?.apiKeyConfigured });
 
@@ -90,7 +102,14 @@ export function TitleScreen({
           Inspector watching every word.
         </p>
 
-        <PresetPicker selectedId={selectedPreset} onSelect={onSelectPreset} />
+        <PresetPicker selectedId={selectedPreset} onSelect={handlePresetChoose} />
+
+        {(hasPickedPreset || mugshotConsent !== 'unset') && (
+          <MugshotConsentCard
+            consent={mugshotConsent}
+            onChoose={onSelectMugshotConsent}
+          />
+        )}
 
         <form className="suspect-form" onSubmit={handleSubmit}>
           <div className="input-row">

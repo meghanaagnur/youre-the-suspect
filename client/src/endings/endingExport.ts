@@ -20,6 +20,8 @@ export interface MugshotExportOptions {
   playerName: string;
   dateStr: string;
   caseCode: string;
+  /** Optional real or 3D-fallback mugshot portrait data URL (never logged). */
+  portraitDataUrl?: string | null;
 }
 
 /** Options for rendering and downloading the newspaper front page PNG. */
@@ -106,12 +108,33 @@ function triggerCanvasDownload(canvas: HTMLCanvasElement, filename: string): voi
 }
 
 /**
- * Renders and downloads the Pune City Police mugshot wall as a crisp PNG.
+ * Loads an image data URL into an `HTMLImageElement` for canvas compositing.
  *
- * @param options - Player name, formatted date, and case placard code.
+ * @param src - In-memory image data URL.
+ * @returns Loaded `HTMLImageElement` or `null` on failure.
  */
-export function downloadMugshotPng(options: MugshotExportOptions): void {
-  logCall('endingExport.downloadMugshotPng', { ...options });
+function loadImageForCanvas(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/**
+ * Renders and downloads the composed Pune City Police mugshot wall
+ * (height chart + portrait + placard) as a crisp PNG.
+ *
+ * @param options - Player name, formatted date, case placard code, and optional portrait data URL.
+ */
+export async function downloadMugshotPng(options: MugshotExportOptions): Promise<void> {
+  logCall('endingExport.downloadMugshotPng', {
+    playerName: options.playerName,
+    dateStr: options.dateStr,
+    caseCode: options.caseCode,
+    hasPortrait: Boolean(options.portraitDataUrl),
+  });
   const width = 1200;
   const height = 1500;
   const canvas = document.createElement('canvas');
@@ -146,7 +169,7 @@ export function downloadMugshotPng(options: MugshotExportOptions): void {
     ctx.fillText(String(mark), width - 36, y - 10);
   });
 
-  // Placeholder portrait box.
+  // Portrait frame (draws real/3D-fallback mugshot image cover-cropped when available).
   const boxX = 240;
   const boxY = 185;
   const boxW = 720;
@@ -154,22 +177,47 @@ export function downloadMugshotPng(options: MugshotExportOptions): void {
   ctx.fillStyle = '#beb7a6';
   ctx.fillRect(boxX, boxY, boxW, boxH);
 
-  // Minimal placeholder silhouette inside portrait frame.
-  ctx.fillStyle = '#999282';
-  ctx.beginPath();
-  ctx.arc(width / 2, boxY + 265, 115, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 220, boxY + boxH);
-  ctx.quadraticCurveTo(width / 2 - 210, boxY + 465, width / 2, boxY + 455);
-  ctx.quadraticCurveTo(width / 2 + 210, boxY + 465, width / 2 + 220, boxY + boxH);
-  ctx.closePath();
-  ctx.fill();
+  const loadedImg = options.portraitDataUrl
+    ? await loadImageForCanvas(options.portraitDataUrl)
+    : null;
 
-  ctx.fillStyle = 'rgba(24, 27, 34, 0.72)';
-  ctx.font = '500 32px "Inter", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('Mugshot (placeholder silhouette)', width / 2, boxY + boxH - 42);
+  if (loadedImg) {
+    // Cover-crop top-aligned so head and shoulders stay centered cleanly.
+    const imgRatio = loadedImg.width / Math.max(1, loadedImg.height);
+    const boxRatio = boxW / boxH;
+    let sx = 0;
+    let sy = 0;
+    let sw = loadedImg.width;
+    let sh = loadedImg.height;
+    if (imgRatio > boxRatio) {
+      sw = loadedImg.height * boxRatio;
+      sx = (loadedImg.width - sw) / 2;
+    } else {
+      sh = loadedImg.width / boxRatio;
+      sy = 0;
+    }
+    ctx.drawImage(loadedImg, sx, sy, sw, sh, boxX, boxY, boxW, boxH);
+    ctx.strokeStyle = 'rgba(20, 25, 34, 0.35)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+  } else {
+    // Minimal placeholder silhouette inside portrait frame.
+    ctx.fillStyle = '#999282';
+    ctx.beginPath();
+    ctx.arc(width / 2, boxY + 265, 115, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 220, boxY + boxH);
+    ctx.quadraticCurveTo(width / 2 - 210, boxY + 465, width / 2, boxY + 455);
+    ctx.quadraticCurveTo(width / 2 + 210, boxY + 465, width / 2 + 220, boxY + boxH);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(24, 27, 34, 0.72)';
+    ctx.font = '500 32px "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Mugshot (placeholder silhouette)', width / 2, boxY + boxH - 42);
+  }
 
   // Dark navy booking placard.
   const placardX = 180;

@@ -393,12 +393,13 @@
   background: #141923;
   border: 1px solid #282f3c;
   border-radius: 3px;
-  padding: 14px 16px;
+  padding: 12px 12px;
+  min-width: 0;
 }
 
 .ending-stat-value {
   font-family: 'Oswald', sans-serif;
-  font-size: 1.85rem;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
   font-weight: 600;
   line-height: 1.1;
 }
@@ -418,8 +419,10 @@
 .ending-stat-label {
   margin-top: 4px;
   font-family: 'Inter', sans-serif;
-  font-size: 0.78rem;
+  font-size: clamp(0.68rem, 1vw, 0.78rem);
+  line-height: 1.25;
   color: #c9ced8;
+  overflow-wrap: anywhere;
 }
 
 .ending-truth-section {

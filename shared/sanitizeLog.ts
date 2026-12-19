@@ -15,7 +15,11 @@
 const SENSITIVE_KEY_PATTERN = /api[-_]?key|token|secret|authorization|password|credential/i;
 
 /** Regex identifying raw inline binary/media data keys. */
-const BINARY_DATA_KEY_PATTERN = /^(data|inlineData|inline_data|audioData|pcmBuffer)$/i;
+const BINARY_DATA_KEY_PATTERN =
+  /^(data|inlineData|inline_data|audioData|pcmBuffer|imageBase64|photoBase64|portraitBase64|imageDataUrl|portraitDataUrl|mugshotDataUrl)$/i;
+
+/** Regex identifying base64 data URLs so media bytes are never written to logs. */
+const DATA_URL_PATTERN = /^data:(image|audio|video)\/[^;]+;base64,/i;
 
 /** Regex identifying strings that look like Gemini API keys or ephemeral token identifiers. */
 const SECRET_STRING_PATTERN = /(AIza[0-9A-Za-z\-_]{20,}|auth_tokens\/[^\s"']+)/g;
@@ -30,7 +34,11 @@ const LONG_BASE64_PATTERN = /^[A-Za-z0-9+/=]{500,}$/;
  * @returns Redacted string or binary placeholder.
  */
 function sanitizeString(input: string): string {
-  if (LONG_BASE64_PATTERN.test(input.trim())) {
+  const trimmed = input.trim();
+  if (DATA_URL_PATTERN.test(trimmed)) {
+    return `[STRIPPED_DATA_URL: ${input.length} chars]`;
+  }
+  if (LONG_BASE64_PATTERN.test(trimmed)) {
     return `[STRIPPED_BINARY_DATA: ${input.length} chars]`;
   }
   return input.replace(SECRET_STRING_PATTERN, '[REDACTED_SECRET]');

@@ -26,6 +26,8 @@ interface MugshotSequenceProps {
   contradictionsCount: number;
   knockUsed: boolean;
   knockSucceeded: boolean;
+  portraitDataUrl?: string | null;
+  isWaitingForPortrait?: boolean;
   onPlayAgain: () => void;
 }
 
@@ -35,12 +37,31 @@ const FULL_HEIGHT_MARKS = [190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90]
 const CARD_HEIGHT_MARKS = [190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90, 80];
 
 /**
- * Renders the placeholder suspect silhouette portrait box used on both the
- * full-screen mugshot wall and the split-screen booking frame.
+ * Renders either the real/3D-fallback mugshot portrait or a developing placeholder
+ * while waiting up to 20s for background Nano Banana generation.
  *
- * @returns Reusable portrait box JSX.
+ * @param props - Optional portrait data URL and waiting flag.
+ * @returns Portrait box JSX.
  */
-function MugshotPlaceholderPortrait() {
+function MugshotPortraitFrame({
+  portraitDataUrl,
+  isWaiting,
+}: {
+  portraitDataUrl?: string | null;
+  isWaiting?: boolean;
+}) {
+  if (portraitDataUrl) {
+    return (
+      <div className="mugshot-portrait-box" aria-label="Suspect mugshot portrait">
+        <img
+          src={portraitDataUrl}
+          alt="Suspect mugshot portrait"
+          className="mugshot-portrait-img"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="mugshot-portrait-box" aria-label="Suspect mugshot placeholder">
       <svg
@@ -56,15 +77,18 @@ function MugshotPlaceholderPortrait() {
           opacity="0.52"
         />
       </svg>
-      <span className="mugshot-placeholder-label">Mugshot (generated)</span>
+      <span className={isWaiting ? 'mugshot-developing-text' : 'mugshot-placeholder-label'}>
+        {isWaiting ? 'DEVELOPING BOOKING PHOTO...' : 'Mugshot (generated)'}
+      </span>
     </div>
   );
 }
 
 /**
- * Renders the full three-stage ARRESTED ending sequence.
+ * Renders the full three-stage ARRESTED ending sequence (Screen 4a -> 4b -> 4c).
+ * Holds the 2s mugshot wall timer until the portrait is ready (or 20s timeout hits).
  *
- * @param props - Player name, closing accusation line, stats, and replay handler.
+ * @param props - Player name, closing accusation line, stats, portrait URL, and replay handler.
  * @returns Current stage JSX (`mugshot`, `flash`, or `truth`).
  */
 export function MugshotSequence({
@@ -74,15 +98,26 @@ export function MugshotSequence({
   contradictionsCount,
   knockUsed,
   knockSucceeded,
+  portraitDataUrl = null,
+  isWaitingForPortrait = false,
   onPlayAgain,
 }: MugshotSequenceProps) {
   const [stage, setStage] = useState<MugshotStage>('mugshot');
   const dateStr = useMemo(() => formatPlacardDate(), []);
   const caseCode = CONFIG.ENDINGS.CASE_PLACARD_CODE;
 
-  logCall('MugshotSequence.render', { stage, playerName });
+  logCall('MugshotSequence.render', {
+    stage,
+    playerName,
+    hasPortrait: Boolean(portraitDataUrl),
+    isWaitingForPortrait,
+  });
 
   useEffect(() => {
+    if (isWaitingForPortrait) {
+      return;
+    }
+
     const flashTimer = window.setTimeout(() => {
       playShutterSound();
       setStage('flash');
@@ -96,10 +131,10 @@ export function MugshotSequence({
       window.clearTimeout(flashTimer);
       window.clearTimeout(truthTimer);
     };
-  }, []);
+  }, [isWaitingForPortrait]);
 
   const handleDownload = () => {
-    downloadMugshotPng({ playerName, dateStr, caseCode });
+    void downloadMugshotPng({ playerName, dateStr, caseCode, portraitDataUrl });
   };
 
   if (stage === 'mugshot') {
@@ -116,7 +151,10 @@ export function MugshotSequence({
         </div>
 
         <div className="mugshot-center-stack">
-          <MugshotPlaceholderPortrait />
+          <MugshotPortraitFrame
+            portraitDataUrl={portraitDataUrl}
+            isWaiting={isWaitingForPortrait}
+          />
           <div className="mugshot-placard">
             <div className="mugshot-placard-dept">PUNE CITY POLICE</div>
             <div className="mugshot-placard-name">{playerName.toUpperCase()}</div>
@@ -160,7 +198,10 @@ export function MugshotSequence({
           </div>
 
           <div className="mugshot-card-center">
-            <MugshotPlaceholderPortrait />
+            <MugshotPortraitFrame
+              portraitDataUrl={portraitDataUrl}
+              isWaiting={isWaitingForPortrait}
+            />
             <div className="mugshot-card-placard">
               <div className="mugshot-placard-dept">PUNE CITY POLICE</div>
               <div className="mugshot-card-name">{playerName.toUpperCase()}</div>

@@ -21,19 +21,24 @@ interface EndingExperienceProps {
   gameState: GameState;
   knockUsed: boolean;
   knockSucceeded: boolean;
+  mugshotPortraitUrl?: string | null;
+  isWaitingForPortrait?: boolean;
   onPlayAgain: () => void;
 }
 
 /**
- * Selects and renders the matching Checkpoint 3B ending sequence.
+ * Selects and renders the matching Checkpoint 3B/5 ending sequence.
+ * Never passes mugshot portrait data to the `WALK FREE` newspaper ending.
  *
- * @param props - Final `GameState`, eavesdrop knock flags, and replay handler.
+ * @param props - Final `GameState`, eavesdrop knock flags, optional mugshot portrait, and replay handler.
  * @returns `MugshotSequence` (`>= 70`) or `NewspaperEnding` (`< 70`).
  */
 export function EndingExperience({
   gameState,
   knockUsed,
   knockSucceeded,
+  mugshotPortraitUrl = null,
+  isWaitingForPortrait = false,
   onPlayAgain,
 }: EndingExperienceProps) {
   const isArrested = gameState.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD;
@@ -65,6 +70,8 @@ export function EndingExperience({
         contradictionsCount={contradictionsCount}
         knockUsed={knockUsed}
         knockSucceeded={knockSucceeded}
+        portraitDataUrl={mugshotPortraitUrl}
+        isWaitingForPortrait={isWaitingForPortrait}
         onPlayAgain={onPlayAgain}
       />
     );

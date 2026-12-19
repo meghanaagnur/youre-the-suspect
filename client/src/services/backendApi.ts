@@ -22,6 +22,8 @@ import type {
   FinalFollowUpResponse,
   HealthResponse,
   LiveTokenResponse,
+  MugshotGenerateRequest,
+  MugshotGenerateResponse,
 } from '../../../shared/types.js';
 import { logCall, logError, logGeminiCall } from '../utils/logger.js';
 
@@ -219,6 +221,52 @@ export async function requestClosingLine(
   } catch (error) {
     logError('Closing verdict-line API call failed', error, {
       outcome: request.outcome,
+    });
+    throw error;
+  }
+}
+
+/**
+ * Sends a single memory-only webcam frame to the backend Nano Banana 2.1 endpoint.
+ * Logs strictly metadata/lengths — never image data.
+ *
+ * @param request - Single webcam frame `{ imageBase64, mimeType }`.
+ * @param signal - Optional `AbortSignal` to cancel generation on Walk Free / timeout / reset.
+ * @returns Generated B&W portrait `{ portraitBase64, mimeType }`.
+ */
+export async function requestMugshotPortrait(
+  request: MugshotGenerateRequest,
+  signal?: AbortSignal
+): Promise<MugshotGenerateResponse> {
+  logCall('backendApi.requestMugshotPortrait', {
+    mimeType: request.mimeType,
+    inputChars: request.imageBase64.length,
+  });
+
+  try {
+    const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/mugshot/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal,
+    });
+    const result = await parseJsonOrThrow<MugshotGenerateResponse>(response);
+    logGeminiCall({
+      scope: 'backend.mugshotGenerate',
+      model: CONFIG.MODELS.MUGSHOT,
+      prompt: {
+        mimeType: request.mimeType,
+        inputChars: request.imageBase64.length,
+      },
+      output: {
+        outputMimeType: result.mimeType,
+        outputChars: result.portraitBase64.length,
+      },
+    });
+    return result;
+  } catch (error) {
+    logError('Mugshot portrait API call failed', error, {
+      mimeType: request.mimeType,
     });
     throw error;
   }
