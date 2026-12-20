@@ -25,7 +25,7 @@ export class MissingApiKeyError extends Error {
    */
   constructor() {
     super(
-      'GEMINI_API_KEY is not configured in server/.env. Add your key to server/.env and restart the backend.'
+      'GEMINI_API_KEY is not configured. Set the GEMINI_API_KEY environment variable and restart the server.'
     );
     this.name = 'MissingApiKeyError';
   }

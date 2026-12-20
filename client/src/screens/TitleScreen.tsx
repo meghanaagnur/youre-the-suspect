@@ -90,7 +90,7 @@ export function TitleScreen({
       .catch((error) => {
         if (active) {
           logError('Health check failed on TitleScreen', error);
-          setHealthError('Backend unreachable (port 3001)');
+          setHealthError('Backend unreachable');
         }
       });
     return () => {

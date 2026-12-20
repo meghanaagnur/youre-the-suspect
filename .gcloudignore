@@ -1,0 +1,28 @@
+# Cloud Run source upload exclusions
+
+# Version control
+.git/
+.gitignore
+.gcloudignore
+
+# Environment secrets (provide GEMINI_API_KEY via Cloud Run env / Secret Manager)
+.env
+**/.env
+.env.*
+**/.env.*
+
+# Dependencies and local build outputs (rebuilt remotely in container/buildpack)
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/build/
+
+# Logs, OS, and editor caches
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

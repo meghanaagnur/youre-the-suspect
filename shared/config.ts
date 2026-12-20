@@ -239,9 +239,10 @@ export const CONFIG = {
    * Local development server networking values.
    */
   NETWORK: {
-    SERVER_PORT: 3001,
+    HOST: '0.0.0.0',
+    SERVER_PORT: 8080,
     CLIENT_PORT: 5173,
-    API_BASE_URL: 'http://localhost:3001',
+    API_BASE_URL: 'http://localhost:8080',
     API_PREFIX: '/api',
   },
 
