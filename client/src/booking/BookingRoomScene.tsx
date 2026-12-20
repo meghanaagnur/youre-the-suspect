@@ -17,7 +17,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
 import { updateCharacterAnimation } from '../characters/animateCharacter.js';
@@ -53,7 +53,14 @@ function BookingStage3D({
   subject: BookingSubject;
   cue: BookingCue;
 }) {
+  const { camera } = useThree();
   const built = useMemo(() => buildCharacter(subject.spec), [subject.spec]);
+
+  // Keep camera strictly level aimed at chest/head height (1.24 m) so head, hair & 80–200 cm chart fit cleanly.
+  useEffect(() => {
+    camera.position.set(0, 1.24, 3.05);
+    camera.lookAt(0, 1.24, 0);
+  }, [camera]);
   const wallTex = useMemo(
     () => createHeightChartWallTexture({ includeEdgeLabels: true, labelInsetPx: 130 }),
     []
@@ -136,14 +143,22 @@ function BookingStage3D({
     );
 
     if (showPlacard) {
-      built.parts.armL.rotation.x = -0.82;
-      built.parts.armR.rotation.x = -0.82;
-      built.parts.armL.rotation.z = -0.18;
-      built.parts.armR.rotation.z = 0.18;
+      const isProfile =
+        cue === 'turn-left' ||
+        cue === 'flash-left' ||
+        cue === 'turn-right' ||
+        cue === 'flash-right';
+      if (isProfile) {
+        built.parts.armL.rotation.set(-0.22, 0, 0.06);
+        built.parts.armR.rotation.set(-0.22, 0, -0.06);
+      } else {
+        built.parts.armL.rotation.set(-0.78, 0, -0.18);
+        built.parts.armR.rotation.set(-0.78, 0, 0.18);
+      }
     }
 
     placard.visible = showPlacard;
-    placard.position.set(posXRef.current, 0.82, 0.36);
+    placard.position.set(posXRef.current, 0.78, 0.44);
     placard.rotation.set(0, 0, 0);
   });
 
@@ -323,7 +338,7 @@ export function BookingRoomScene({ subject, onComplete }: BookingRoomSceneProps)
     >
       <div className="booking-canvas-wrap">
         <Canvas
-          camera={{ position: [0, 1.18, 2.95], fov: 36, near: 0.1, far: 20 }}
+          camera={{ position: [0, 1.24, 3.05], fov: 36, near: 0.1, far: 20 }}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
         >
           <BookingStage3D subject={subject} cue={cue} />

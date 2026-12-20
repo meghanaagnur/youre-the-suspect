@@ -15,13 +15,13 @@
 
 .title-card.title-card-wide {
   max-width: 720px;
-  padding: 2rem 2rem 1.75rem;
+  padding: 1.55rem 2rem 1.3rem;
 }
 
 /* ==================== TITLE SCREEN CUSTOMIZE STRIP ==================== */
 
 .title-character-strip {
-  margin-top: 1.35rem;
+  margin-top: 1rem;
   display: flex;
   align-items: center;
   gap: 1.15rem;

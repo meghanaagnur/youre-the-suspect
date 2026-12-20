@@ -129,17 +129,14 @@ export function captureCharacterBookingPhotos(
     floorMesh.position.set(0, 0, 0.2);
     scene.add(floorMesh);
 
-    // Build exact customized character with standing pose & hands raised forward for placard.
+    // Build exact customized character with standing pose.
     built = buildCharacter(subject.spec);
     updateCharacterAnimation(built, { mode: 'idle', snap: true }, 0, 0.016);
-    built.parts.armL.rotation.x = -0.82;
-    built.parts.armR.rotation.x = -0.82;
-    built.parts.armL.rotation.z = -0.18;
-    built.parts.armR.rotation.z = 0.18;
     built.group.position.set(0, 0, 0);
     scene.add(built.group);
 
     // Camera-facing dark booking placard held cleanly at chest height in every pose.
+    // Positioned at z = 0.44 so profile arms NEVER clip across the placard text.
     placardTex = createBookingPlacardTexture(subject.name, subject.caseCode, subject.dateStr);
     const boardGeo = new THREE.BoxGeometry(0.68, 0.305, 0.028);
     const boardSideMat = new THREE.MeshStandardMaterial({ color: '#141922', roughness: 0.7 });
@@ -157,7 +154,7 @@ export function captureCharacterBookingPhotos(
       boardSideMat,
     ]);
     placardGroup.add(boardBody);
-    placardGroup.position.set(0, 0.82, 0.36);
+    placardGroup.position.set(0, 0.78, 0.44);
     scene.add(placardGroup);
 
     // Purely horizontal booking camera (zero perspective tilt so chart lines stay flat across all 3 poses).
@@ -170,17 +167,23 @@ export function captureCharacterBookingPhotos(
     outCanvas.width = width;
     outCanvas.height = height;
 
-    // 1. Left Profile (rotY = -Math.PI / 2)
+    // 1. Left Profile (rotY = -Math.PI / 2): arms kept relaxed behind placard so text is 100% readable.
+    built.parts.armL.rotation.set(-0.22, 0, 0.06);
+    built.parts.armR.rotation.set(-0.22, 0, -0.06);
     built.group.rotation.y = -Math.PI / 2;
     renderer.render(scene, camera);
     const leftProfile = copyWithBookingGrade(glCanvas, outCanvas, width, height);
 
-    // 2. Front Face (rotY = 0)
+    // 2. Front Face (rotY = 0): both hands raised holding the placard edges.
+    built.parts.armL.rotation.set(-0.78, 0, -0.18);
+    built.parts.armR.rotation.set(-0.78, 0, 0.18);
     built.group.rotation.y = 0;
     renderer.render(scene, camera);
     const front = copyWithBookingGrade(glCanvas, outCanvas, width, height);
 
-    // 3. Right Profile (rotY = +Math.PI / 2)
+    // 3. Right Profile (rotY = +Math.PI / 2): arms relaxed behind placard so text is 100% readable.
+    built.parts.armL.rotation.set(-0.22, 0, 0.06);
+    built.parts.armR.rotation.set(-0.22, 0, -0.06);
     built.group.rotation.y = Math.PI / 2;
     renderer.render(scene, camera);
     const rightProfile = copyWithBookingGrade(glCanvas, outCanvas, width, height);

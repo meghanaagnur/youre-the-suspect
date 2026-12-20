@@ -105,10 +105,11 @@ export function StationExperience({
     alibiPrep.generatedTimeline,
     alibiPrep.isGeneratingScript
   );
+  // Legacy background Nano Banana request disabled now that arrests capture live 3D booking photos directly.
   const mugshot = useMugshotSession({
-    isClosingForArrest: gameState.isClosingForArrest,
+    isClosingForArrest: false,
     screen: gameState.screen,
-    verdictIsArrested: gameState.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD,
+    verdictIsArrested: false,
     playerSpec,
   });
 
