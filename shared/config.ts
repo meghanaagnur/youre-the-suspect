@@ -296,13 +296,13 @@ export const CONFIG = {
     /** Third-person follow camera distance behind the player in meters. */
     CAMERA_DISTANCE: 3.6,
     /** Third-person follow camera elevation above floor in meters. */
-    CAMERA_HEIGHT: 3.15,
+    CAMERA_HEIGHT: 2.28,
     /** Slight over-the-shoulder X offset so the player sits lower-left of center. */
     CAMERA_SHOULDER_OFFSET_X: 0.65,
     /** Horizontal look-ahead offset so the hall & glass wall ahead are clearly framed. */
     CAMERA_LOOK_OFFSET_X: 0.25,
     /** Vertical look-at height target ahead of the player character. */
-    CAMERA_LOOK_AHEAD_Y: 1.25,
+    CAMERA_LOOK_AHEAD_Y: 1.52,
     /** Forward (-Z) look-at distance ahead of the player character. */
     CAMERA_LOOK_AHEAD_Z: 3.4,
     /** Exponential smoothing factor for the third-person camera follow. */
@@ -327,10 +327,10 @@ export const CONFIG = {
     ALIBI_BENCH_CAMERA_TARGET: { x: -0.45, y: 1.08, z: 3.55 },
     /** Player seated coordinates on the right half of the long wooden Hall bench. */
     BENCH_PLAYER_SIT_POSITION: { x: 0.35, z: 3.55 },
-    /** Fixed seated camera viewing the interrogation room clearly through the 6m glass wall. */
-    BENCH_WATCH_CAMERA_POSITION: { x: 0.72, y: 1.72, z: 4.45 },
+    /** Fixed seated camera viewing the interrogation room through the raised glass window. */
+    BENCH_WATCH_CAMERA_POSITION: { x: 0.72, y: 2.08, z: 4.35 },
     /** Target point inside the interrogation room from the seated bench camera. */
-    BENCH_WATCH_CAMERA_TARGET: { x: -0.6, y: 1.28, z: -2.75 },
+    BENCH_WATCH_CAMERA_TARGET: { x: -0.6, y: 1.52, z: -2.75 },
     /** Exact top Y surface of the Hall wooden bench seat (center 0.45 + thickness/2 0.06). */
     BENCH_SEAT_TOP_Y: 0.51,
     /** Exact top Y surface of the interrogation suspect chair (center 0.44 + thickness/2 0.035). */
@@ -555,10 +555,14 @@ export const CONFIG = {
   MIRROR: {
     /** Width of the huge dividing glass/mirror wall in meters (~6 m across the room). */
     PANE_WIDTH: 6.0,
-    /** Height of the glass/mirror wall in meters (waist height 0.9 m to 4.05 m). */
-    PANE_HEIGHT: 3.15,
-    /** Vertical center height of the pane (0.9 + 3.15 / 2 = 2.475 m). */
-    PANE_CENTER_Y: 2.475,
+    /** Raised bottom sill height (meters) so Hall views show only heads, shoulders & lamp. */
+    SILL_HEIGHT: 1.48,
+    /** Top edge height (meters) of the dividing glass window. */
+    TOP_HEIGHT: 4.05,
+    /** Height of the glass/mirror wall in meters (TOP_HEIGHT - SILL_HEIGHT = 2.57 m). */
+    PANE_HEIGHT: 2.57,
+    /** Vertical center height of the pane (1.48 + 2.57 / 2 = 2.765 m). */
+    PANE_CENTER_Y: 2.765,
     /** Horizontal center X of the glass wall (spans X = -3.6 .. +2.4). */
     PANE_CENTER_X: -0.6,
     /** Period (seconds) of the dim officer silhouette appearing behind the mirror in CCTV mode. */

@@ -52,7 +52,7 @@ export function OneWayMirror({
   logCall('OneWayMirror.render', { side, highlighted, showSilhouette });
 
   const width = CONFIG.MIRROR.PANE_WIDTH;
-  const height = CONFIG.MIRROR.PANE_HEIGHT;
+  const height = CONFIG.MIRROR.TOP_HEIGHT - CONFIG.MIRROR.SILL_HEIGHT;
   const frameThick = 0.09;
   const frameDepth = 0.24;
 
@@ -202,8 +202,8 @@ export function OneWayMirror({
               depthWrite={false}
             />
           </mesh>
-          {/* Occasional dim watching officer silhouette behind the mirror */}
-          <group position={[-0.35, -0.68, 0.18]} rotation={[0, Math.PI, 0]}>
+          {/* Occasional dim watching officer silhouette behind the mirror (peeks above raised sill) */}
+          <group position={[-0.35, -(height / 2) + 0.55, 0.18]} rotation={[0, Math.PI, 0]}>
             <mesh position={[0, -0.14, 0]}>
               <boxGeometry args={[0.58, 0.56, 0.2]} />
               <meshBasicMaterial ref={silhouetteMatRef} color="#080b10" transparent opacity={0} />

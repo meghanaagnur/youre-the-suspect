@@ -181,20 +181,31 @@
 .cctv-corner.bl { bottom: 14px; left: 14px; border-width: 0 0 2px 2px; }
 .cctv-corner.br { bottom: 14px; right: 14px; border-width: 0 2px 2px 0; }
 
-/* ================= EXPLORATION HUD ================= */
-.station-controls-hint {
+/* ================= EXPLORATION HUD (Top-left stacked: controls hint -> 12px -> case file) ================= */
+.hall-top-left-stack {
   position: fixed;
-  top: 1.15rem;
-  left: 1.35rem;
-  z-index: 20;
+  top: 24px;
+  left: 24px;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: calc(100vw - 48px);
+  pointer-events: none;
+}
+
+.station-controls-hint {
+  position: static;
   padding: 0.45rem 0.9rem;
-  background: rgba(18, 20, 26, 0.84);
-  border: 1px solid rgba(242, 239, 230, 0.14);
+  background: rgba(18, 20, 26, 0.88);
+  border: 1px solid rgba(242, 239, 230, 0.16);
   border-radius: 4px;
   font-family: 'Special Elite', monospace;
   font-size: 0.78rem;
   color: #c9ced8;
   letter-spacing: 0.06em;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -693,22 +704,21 @@
 
 /* ================= VOICE ALIBI WITH LEO: CASE FILE MINI CARD & LIVE AGREED STORY ================= */
 .case-file-mini-card {
-  position: fixed;
-  top: 1rem;
-  left: 1rem;
-  z-index: 28;
-  width: 286px;
+  position: static;
+  width: 296px;
+  max-width: calc(100vw - 48px);
   background: rgba(16, 20, 28, 0.92);
   border: 1px solid rgba(242, 179, 61, 0.48);
   border-left: 3px solid #f2b33d;
   border-radius: 5px;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62);
   overflow: hidden;
+  pointer-events: auto;
   transition: width 160ms ease;
 }
 
 .case-file-mini-card.expanded {
-  width: min(410px, calc(100vw - 2rem));
+  width: min(410px, calc(100vw - 48px));
 }
 
 .case-file-mini-header {
@@ -808,9 +818,7 @@
   color: #f2efe6;
 }
 
-.station-controls-hint.shifted {
-  top: 5.75rem;
-}
+/* Removed legacy shifted offset; controls hint and case file are stacked cleanly via flex */
 
 /* Bottom-right live structured Agreed Story card */
 .agreed-story-hud.live-card {

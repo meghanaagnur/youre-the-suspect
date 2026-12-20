@@ -771,26 +771,37 @@ export function StationArchitecture({
       <WallBox position={[4.3, WALL_HEIGHT / 2, 0.4]} args={[WALL_THICKNESS, WALL_HEIGHT, 12.4]} />
 
       {/* ================= DIVIDING WALL (Z = 0): HUGE 6 m GLASS + SINGLE DOOR ================= */}
-      {/* Left structural pier (X: -4.2 .. -3.6) */}
-      <WallBox position={[-3.9, WALL_HEIGHT / 2, 0]} args={[0.62, WALL_HEIGHT, WALL_THICKNESS]} color="#1f2533" />
-      {/* Lower waist-high wainscot wall under the 6 m glass (Y: 0..0.9, X: -3.6..+2.4) */}
-      <WallBox position={[-0.6, 0.45, 0]} args={[6.0, 0.9, WALL_THICKNESS]} color="#1f2533" />
-      {/* Upper header above the 6 m glass (Y: 4.05..4.4, X: -3.6..+2.4) */}
-      <WallBox position={[-0.6, 4.225, 0]} args={[6.0, 0.35, WALL_THICKNESS]} color="#1f2533" />
-      {/* Center-right pier between glass edge (+2.4) and door opening (+2.86) */}
-      <WallBox position={[2.63, WALL_HEIGHT / 2, 0]} args={[0.46, WALL_HEIGHT, WALL_THICKNESS]} color="#1f2533" />
-      {/* Far-right pier beyond door opening (+4.04 .. +4.2) */}
-      <WallBox position={[4.12, WALL_HEIGHT / 2, 0]} args={[0.2, WALL_HEIGHT, WALL_THICKNESS]} color="#1f2533" />
-      {/* Lintel above the Interrogation Room door (Y: 2.24..4.4, X: 2.86..4.04) */}
-      <WallBox position={[3.45, 3.32, 0]} args={[1.18, 2.16, WALL_THICKNESS]} color="#1f2533" />
+      {(() => {
+        const glassSillY = CONFIG.MIRROR.SILL_HEIGHT;
+        const glassTopY = CONFIG.MIRROR.TOP_HEIGHT;
+        const glassHeight = glassTopY - glassSillY;
+        const glassCenterY = glassSillY + glassHeight / 2;
+        const headerHeight = WALL_HEIGHT - glassTopY;
+        return (
+          <>
+            {/* Left structural pier (X: -4.2 .. -3.6) */}
+            <WallBox position={[-3.9, WALL_HEIGHT / 2, 0]} args={[0.62, WALL_HEIGHT, WALL_THICKNESS]} color="#1f2533" />
+            {/* Solid lower wall under the raised glass window (same wall material & color) */}
+            <WallBox position={[-0.6, glassSillY / 2, 0]} args={[6.0, glassSillY, WALL_THICKNESS]} color="#1f2533" />
+            {/* Upper header above the glass window */}
+            <WallBox position={[-0.6, glassTopY + headerHeight / 2, 0]} args={[6.0, headerHeight, WALL_THICKNESS]} color="#1f2533" />
+            {/* Center-right pier between glass edge (+2.4) and door opening (+2.86) */}
+            <WallBox position={[2.63, WALL_HEIGHT / 2, 0]} args={[0.46, WALL_HEIGHT, WALL_THICKNESS]} color="#1f2533" />
+            {/* Far-right pier beyond door opening (+4.04 .. +4.2) */}
+            <WallBox position={[4.12, WALL_HEIGHT / 2, 0]} args={[0.2, WALL_HEIGHT, WALL_THICKNESS]} color="#1f2533" />
+            {/* Lintel above the Interrogation Room door (Y: 2.24..4.4, X: 2.86..4.04) */}
+            <WallBox position={[3.45, 3.32, 0]} args={[1.18, 2.16, WALL_THICKNESS]} color="#1f2533" />
 
-      {/* ONE HUGE 6 m GLASS WALL (crystal-clear from Hall, dark one-way mirror inside Room) */}
-      <OneWayMirror
-        side={inInterrogationMode ? 'mirror' : 'hall'}
-        position={[CONFIG.MIRROR.PANE_CENTER_X, CONFIG.MIRROR.PANE_CENTER_Y, 0]}
-        highlighted={nearbyInteractableId === 'glass-wall' && isKnockWindowOpen}
-        showSilhouette={true}
-      />
+            {/* ONE HUGE 6 m GLASS WALL (clear from Hall, dark one-way mirror inside Room) */}
+            <OneWayMirror
+              side={inInterrogationMode ? 'mirror' : 'hall'}
+              position={[CONFIG.MIRROR.PANE_CENTER_X, glassCenterY, 0]}
+              highlighted={nearbyInteractableId === 'glass-wall' && isKnockWindowOpen}
+              showSilhouette={true}
+            />
+          </>
+        );
+      })()}
 
       {/* SINGLE INTERROGATION ROOM DOOR (X = +3.45, Z = 0) */}
       <group position={[CONFIG.EAVESDROP.DOOR_POSITION.x, 0, 0]}>

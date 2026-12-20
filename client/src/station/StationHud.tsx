@@ -71,15 +71,21 @@ export function StationHud({
     <>
       {machineState.mode === 'EXPLORING' && !machineState.isMapOpen && (
         <>
-          <CaseFileMiniCard expanded={caseFileExpanded} onToggle={onToggleCaseFile} />
-
-          {!alibiPrepActive && (
-            <div className="station-controls-hint shifted">
-              <span>WASD</span> Move &nbsp;·&nbsp; <span>E</span> Interact &nbsp;·&nbsp;{' '}
-              <span>C</span> Case &nbsp;·&nbsp; <span>M</span> Map &nbsp;·&nbsp; <span>R</span>{' '}
-              Restart
-            </div>
-          )}
+          <div className="hall-top-left-stack">
+            {!alibiPrepActive ? (
+              <div className="station-controls-hint">
+                <span>WASD</span> Move &nbsp;·&nbsp; <span>E</span> Interact &nbsp;·&nbsp;{' '}
+                <span>C</span> Case &nbsp;·&nbsp; <span>M</span> Map &nbsp;·&nbsp; <span>R</span>{' '}
+                Restart
+              </div>
+            ) : (
+              <div className="station-controls-hint">
+                <span>SPACE</span> Talk to Leo &nbsp;·&nbsp; <span>C</span> Case &nbsp;·&nbsp;{' '}
+                <span>M</span> Map &nbsp;·&nbsp; <span>R</span> Restart
+              </div>
+            )}
+            <CaseFileMiniCard expanded={caseFileExpanded} onToggle={onToggleCaseFile} />
+          </div>
 
           {isGeneratingScript && !alibiPrepActive && (
             <div className="station-unlock-toast" role="status">
