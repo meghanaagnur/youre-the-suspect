@@ -97,6 +97,7 @@ export function EndingExperience({
   return (
     <NewspaperEnding
       playerName={gameState.suspects.suspect1}
+      playerSpec={playerSpec}
       closingLine={closingLine}
       suspicion={gameState.suspicion}
       roundsSurvived={roundsSurvived}

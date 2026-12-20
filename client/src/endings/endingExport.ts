@@ -26,11 +26,14 @@ export interface MugshotExportOptions {
 
 /** Options for rendering and downloading the newspaper front page PNG. */
 export interface NewspaperExportOptions {
+  playerName: string;
   dateLine: string;
   closingLine: string;
   suspicion: number;
   contradictionsCount: number;
   knockSummary: string;
+  /** Optional captured 3D halftone Préfecture press photo data URL. */
+  pressPhotoDataUrl?: string | null;
 }
 
 /**
@@ -252,10 +255,11 @@ export async function downloadMugshotPng(options: MugshotExportOptions): Promise
  *
  * @param options - Dateline, Inspector quote, suspicion score, contradictions, and knock summary.
  */
-export function downloadNewspaperPng(options: NewspaperExportOptions): void {
+export async function downloadNewspaperPng(options: NewspaperExportOptions): Promise<void> {
   logCall('endingExport.downloadNewspaperPng', {
     suspicion: options.suspicion,
     contradictionsCount: options.contradictionsCount,
+    hasPressPhoto: Boolean(options.pressPhotoDataUrl),
   });
 
   const width = 1600;
@@ -324,45 +328,28 @@ export function downloadNewspaperPng(options: NewspaperExportOptions): void {
   ctx.lineTo(width - padX, bodyTop - 16);
   ctx.stroke();
 
-  // Left noir illustration box (two silhouettes + glowing streetlamp).
+  // Left 3D halftone press photo box (Préfecture de Police exit).
   const imgW = 860;
   const imgH = 385;
-  ctx.fillStyle = '#1b212d';
+  ctx.fillStyle = '#14171d';
   ctx.fillRect(padX, bodyTop + 10, imgW, imgH);
 
-  // Streetlamp warm glow.
-  const glow = ctx.createRadialGradient(padX + 700, bodyTop + 145, 8, padX + 700, bodyTop + 145, 220);
-  glow.addColorStop(0, 'rgba(242, 179, 61, 0.55)');
-  glow.addColorStop(1, 'rgba(242, 179, 61, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(padX, bodyTop + 10, imgW, imgH);
-
-  // Ground strip.
-  ctx.fillStyle = '#12151c';
-  ctx.fillRect(padX, bodyTop + 315, imgW, 80);
-
-  // Lamp post.
-  ctx.fillStyle = '#0d0f14';
-  ctx.fillRect(padX + 692, bodyTop + 70, 14, 290);
-
-  // Two suspect silhouettes.
-  const drawPerson = (cx: number) => {
-    ctx.fillStyle = '#11141a';
-    ctx.beginPath();
-    ctx.arc(cx, bodyTop + 135, 32, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.roundRect(cx - 50, bodyTop + 172, 100, 195, [28, 28, 0, 0]);
-    ctx.fill();
-  };
-  drawPerson(padX + 310);
-  drawPerson(padX + 435);
+  const pressImg = options.pressPhotoDataUrl
+    ? await loadImageForCanvas(options.pressPhotoDataUrl)
+    : null;
+  if (pressImg) {
+    ctx.drawImage(pressImg, padX, bodyTop + 10, imgW, imgH);
+  }
+  ctx.strokeStyle = '#1e2128';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(padX, bodyTop + 10, imgW, imgH);
 
   ctx.fillStyle = '#3a3833';
-  ctx.font = '400 24px "Inter", sans-serif';
+  ctx.font = '400 22px "Inter", sans-serif';
   ctx.textAlign = 'left';
+  const safeName = options.playerName.trim() || 'Suspect';
   ctx.fillText(
-    'The two catering staff leave the Préfecture de Police shortly after midnight.',
+    `${safeName} and Leo leave the Préfecture de Police at 01:20, shielding their faces from photographers.`,
     padX,
     bodyTop + 432
   );

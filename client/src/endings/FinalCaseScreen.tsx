@@ -35,6 +35,7 @@ interface FinalCaseScreenProps {
   knockSucceeded: boolean;
   leoVouched?: boolean;
   sheetDataUrl?: string | null;
+  pressPhotoUrl?: string | null;
   capturedPhotos?: CapturedMugshotPhotos | null;
   downloadLabel: string;
   onDownload: () => void;
@@ -51,35 +52,6 @@ const TIMELINE_EVIDENCE_MAP: Record<string, EvidenceId> = {
 /** Counts non-empty words in a spoken quote. */
 function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
-/** Inline streetlamp illustration used inside the tilted Walk-Free newspaper clipping. */
-function StreetlampClipIllustration() {
-  return (
-    <svg
-      className="final-clip-svg"
-      viewBox="0 0 420 155"
-      preserveAspectRatio="xMidYMid slice"
-      role="img"
-      aria-label="Two silhouettes leaving the Préfecture de Police under a warm Paris streetlamp"
-    >
-      <defs>
-        <radialGradient id="finalClipGlow" cx="78%" cy="38%" r="52%">
-          <stop offset="0%" stopColor="#f2b33d" stopOpacity="0.62" />
-          <stop offset="52%" stopColor="#f2b33d" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#1b212d" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width="420" height="155" fill="#1b212d" />
-      <rect width="420" height="155" fill="url(#finalClipGlow)" />
-      <rect x="0" y="126" width="420" height="29" fill="#11141a" />
-      <rect x="332" y="22" width="8" height="133" fill="#0c0e13" />
-      <circle cx="148" cy="54" r="15" fill="#12151c" />
-      <path d="M124 146 L124 82 Q124 70 148 70 Q172 70 172 82 L172 146 Z" fill="#12151c" />
-      <circle cx="212" cy="54" r="15" fill="#12151c" />
-      <path d="M188 146 L188 82 Q188 70 212 70 Q236 70 236 82 L236 146 Z" fill="#12151c" />
-    </svg>
-  );
 }
 
 /** Selects full-text clue content (never truncating with ellipsis). */
@@ -148,7 +120,7 @@ function resolveClueDisplay(
     };
   }
 
-  // Walk free with no strong contradiction: pair real spoken claim (>= 4 words) if available.
+  // Walk free with no strong contradiction: pair real spoken claim (>= 4 words) or closest unshown clue card.
   const playerClaims = transcript.filter(
     (entry) =>
       entry.kind === 'dialogue' &&
@@ -156,22 +128,27 @@ function resolveClueDisplay(
       (entry.speaker.toUpperCase() === upperName || entry.speaker === 'PLAYER')
   );
   if (playerClaims.length > 0) {
-    const evidenceId = priority.find((id) => revealedEvidence.includes(id)) ?? 'E1';
-    const item = STORY_CASE.evidence.find((e) => e.id === evidenceId) ?? STORY_CASE.evidence[0];
+    const unshownId =
+      (['E4', 'E1', 'E5', 'E2', 'E3'] as EvidenceId[]).find((id) => !revealedEvidence.includes(id)) ??
+      priority.find((id) => revealedEvidence.includes(id)) ??
+      'E4';
+    const isUnshown = !revealedEvidence.includes(unshownId);
+    const item = STORY_CASE.evidence.find((e) => e.id === unshownId) ?? STORY_CASE.evidence[0];
     return {
       heading: 'WHAT ALMOST CRACKED YOU',
       mode: 'pair',
       youSaid: playerClaims[playerClaims.length - 1].text.trim(),
-      evidenceLabel: `EVIDENCE ${evidenceId}`,
+      evidenceLabel: isUnshown ? `EVIDENCE ${unshownId} · NOT SHOWN` : `EVIDENCE ${unshownId}`,
       evidenceText: item.text.replace('Suspect 1', safeName),
     };
   }
 
   return {
     heading: 'WHAT ALMOST CRACKED YOU',
-    mode: 'pattern',
-    patternText:
-      'Moreau never pinned you to the 21:41 service corridor keycard — you gave him nothing to hold you on.',
+    mode: 'pair',
+    youSaid: 'No conflicting claim slipped out before questioning closed.',
+    evidenceLabel: revealedEvidence.includes('E4') ? 'EVIDENCE E4' : 'EVIDENCE E4 · NOT SHOWN',
+    evidenceText: 'A 21:45 terrace photo without you in it. Moreau never asked.',
   };
 }
 
@@ -195,6 +172,7 @@ export function FinalCaseScreen({
   knockSucceeded,
   leoVouched,
   sheetDataUrl = null,
+  pressPhotoUrl = null,
   capturedPhotos = null,
   downloadLabel,
   onDownload,
@@ -202,9 +180,12 @@ export function FinalCaseScreen({
 }: FinalCaseScreenProps) {
   const dateLine = useMemo(() => formatNewspaperDate(), []);
   const isArrested = variant === 'arrested';
+  const eyebrow = isArrested
+    ? CONFIG.ENDINGS.NEWSPAPER_NAME
+    : `CASE ${CONFIG.CASE_FILE.id} · CASE CLOSED`;
   const headline = isArrested
     ? CONFIG.ENDINGS.NEWSPAPER_ARREST_HEADLINE
-    : 'MONA LISA SWITCH: SUSPECTS FREED';
+    : "YOU WALKED. THE PAINTING DIDN'T COME BACK.";
 
   const foundCount = STORY_CASE.roles.truthTimeline.filter((row) => {
     const mapped = TIMELINE_EVIDENCE_MAP[row.time];
@@ -233,9 +214,9 @@ export function FinalCaseScreen({
       aria-label={isArrested ? 'Case closed: Suspect arrested' : 'Case closed: Suspects freed'}
     >
       <div className="final-case-shell">
-        {/* TOP: Newspaper Masthead + Headline */}
+        {/* TOP: Newspaper Masthead (Arrested) or Case Closed Banner (Walk Free) */}
         <header className="final-case-masthead">
-          <div className="final-masthead-name">{CONFIG.ENDINGS.NEWSPAPER_NAME}</div>
+          <div className="final-masthead-name">{eyebrow}</div>
           <h1 className="final-masthead-headline">{headline}</h1>
         </header>
 
@@ -272,21 +253,41 @@ export function FinalCaseScreen({
                   <div className="final-clip-title">{CONFIG.ENDINGS.NEWSPAPER_NAME}</div>
                   <div className="final-clip-headline">SUSPECTS FREED</div>
                   <p className="final-clip-subhead">
-                    Musée Lumière inquiry stalls as {STORY_CASE.inspectorName} closes tonight&apos;s questioning.
+                    Mona Lisa still missing as {STORY_CASE.inspectorName} closes the night&apos;s questioning
                   </p>
-                  <StreetlampClipIllustration />
-                  <div className="final-clip-foot">
-                    <span>Suspicion: {suspicion} / 100</span>
-                    <span>{knockSucceeded ? 'Knock altered testimony' : 'No intervention heard'}</span>
+                  <div className="final-clip-photo-wrap">
+                    {pressPhotoUrl ? (
+                      <img
+                        src={pressPhotoUrl}
+                        alt={`${playerName} and Leo leaving the Préfecture de Police`}
+                        className="final-clip-photo"
+                      />
+                    ) : (
+                      <div className="final-clip-photo-placeholder">
+                        PRÉFECTURE DE POLICE
+                      </div>
+                    )}
+                    <div className="final-corner-stamp freed">WALKED FREE</div>
                   </div>
-                  <div className="final-corner-stamp freed">WALK FREE</div>
+                  <p className="final-clip-caption">
+                    {playerName} and Leo leave the Préfecture de Police at 01:20, shielding their
+                    faces from photographers. Neither spoke.
+                  </p>
+                  <div className="final-clip-foot">
+                    <span>Final suspicion: {suspicion} / 100</span>
+                    <span className="final-clip-quote">
+                      &ldquo;{closingLine}&rdquo; — Moreau
+                    </span>
+                  </div>
                 </article>
               )}
             </div>
 
-            <p className="final-moreau-quote">
-              &ldquo;{closingLine}&rdquo; <span>— {STORY_CASE.inspectorName}</span>
-            </p>
+            {isArrested && (
+              <p className="final-moreau-quote">
+                &ldquo;{closingLine}&rdquo; <span>— {STORY_CASE.inspectorName}</span>
+              </p>
+            )}
           </div>
 
           {/* RIGHT COLUMN (45%): Timeline + Clue + Leo Fate */}
@@ -314,7 +315,17 @@ export function FinalCaseScreen({
                 })}
               </div>
               <div className="final-found-count">
-                Moreau found <strong>{foundCount} of 5</strong>.
+                <span>
+                  Moreau found <strong>{foundCount} of 5</strong>.
+                </span>
+                <span className="final-found-legend">
+                  <span className="final-legend-item">
+                    <span className="final-pin-dot red" /> found
+                  </span>
+                  <span className="final-legend-item">
+                    <span className="final-pin-dot grey" /> missed
+                  </span>
+                </span>
               </div>
             </section>
 

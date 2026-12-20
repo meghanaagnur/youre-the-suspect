@@ -1300,10 +1300,9 @@
 
 .final-clip-date {
   display: flex;
-  justify-content: flex-start;
+  justify-content: space-between;
   align-items: baseline;
   gap: 14px;
-  padding-right: 140px;
   font-family: 'Special Elite', monospace;
   font-size: 0.62rem;
   letter-spacing: 0.08em;
@@ -1343,20 +1342,62 @@
   color: #2f2c26;
 }
 
-.final-clip-svg {
+.final-clip-photo-wrap {
+  position: relative;
   width: 100%;
-  height: 170px;
-  display: block;
   border: 1px solid #2b2923;
+  background: #14171d;
+}
+
+.final-clip-photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 840 / 380;
+  max-height: 220px;
+  object-fit: cover;
+  display: block;
+}
+
+.final-clip-photo-placeholder {
+  width: 100%;
+  height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Oswald', sans-serif;
+  letter-spacing: 0.14em;
+  color: #f2efe6;
+}
+
+.final-clip-caption {
+  margin: 7px 0 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.72rem;
+  line-height: 1.32;
+  color: #2f2c26;
 }
 
 .final-clip-foot {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
   margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(24, 26, 32, 0.16);
   font-family: 'Special Elite', monospace;
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   color: #3d392f;
+}
+
+.final-clip-quote {
+  font-family: 'Inter', sans-serif;
+  font-style: italic;
+  text-align: right;
+  max-width: 64%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Bold corner stamps */
@@ -1384,6 +1425,11 @@
 .final-corner-stamp.freed {
   color: #f2b33d;
   border-color: #f2b33d;
+}
+
+.final-clip-photo-wrap .final-corner-stamp.freed {
+  top: 12px;
+  right: -28px;
 }
 
 .final-moreau-quote {
@@ -1477,9 +1523,33 @@
   margin-top: 8px;
   padding-top: 6px;
   border-top: 1px solid rgba(242, 239, 230, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   font-family: 'Special Elite', monospace;
   font-size: 0.73rem;
   color: #c9ced8;
+}
+
+.final-found-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.68rem;
+  color: #9ba3b2;
+}
+
+.final-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.final-legend-item .final-pin-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 0;
 }
 
 .final-found-count strong {
