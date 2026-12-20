@@ -59,6 +59,7 @@ export interface InterrogationController {
   jumpToBookingForTest: () => void;
   jumpToWalkFreeForTest: () => void;
   cycleEvidenceForTest: () => void;
+  revealEvidenceForTest: (evidenceId: EvidenceId) => void;
 }
 
 /**
@@ -903,7 +904,11 @@ export function useInterrogationController(
           }
 
           case 'reveal_evidence': {
-            const rawId = typeof args.evidence_id === 'string' ? args.evidence_id.toUpperCase() : '';
+            const match =
+              typeof args.evidence_id === 'string'
+                ? args.evidence_id.trim().toUpperCase().match(/E[1-5]/)
+                : null;
+            const rawId = match ? match[0] : '';
             const validEvidence = CONFIG.CASE_FILE.evidence.find((e) => e.id === rawId);
             if (!validEvidence) {
               client?.sendToolResponse(call.id, call.name, {
@@ -1259,20 +1264,31 @@ export function useInterrogationController(
     );
   }, [buildImmediateClosingFallback, dispatch, finalizeVerdict, logInterrogationEndReason]);
 
+  /** `?test=1` helper: reveals a specific evidence exhibit (`E1`–`E5`) with the normal reveal animation. */
+  const revealEvidenceForTest = useCallback(
+    (evidenceId: EvidenceId) => {
+      const valid = CONFIG.CASE_FILE.evidence.find((e) => e.id === evidenceId);
+      if (!valid) return;
+      logCall('useInterrogationController.revealEvidenceForTest', { evidenceId });
+      dispatch({ type: 'REVEAL_EVIDENCE', evidenceId });
+      if (evidenceToastTimerRef.current !== null) {
+        window.clearTimeout(evidenceToastTimerRef.current);
+      }
+      evidenceToastTimerRef.current = window.setTimeout(() => {
+        dispatch({ type: 'DISMISS_EVIDENCE_CARD' });
+      }, CONFIG.UI_TIMINGS.EVIDENCE_TOAST_MS);
+    },
+    [dispatch]
+  );
+
   /** `?test=1` helper: reveals the next unrevealed evidence item (`E1 -> E5`) for visual QA. */
   const cycleEvidenceForTest = useCallback(() => {
     const order: EvidenceId[] = ['E1', 'E2', 'E3', 'E4', 'E5'];
     const revealed = stateRef.current.revealedEvidence;
     const nextId = order.find((id) => !revealed.includes(id)) ?? order[0];
     logCall('useInterrogationController.cycleEvidenceForTest', { nextId });
-    dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: nextId });
-    if (evidenceToastTimerRef.current !== null) {
-      window.clearTimeout(evidenceToastTimerRef.current);
-    }
-    evidenceToastTimerRef.current = window.setTimeout(() => {
-      dispatch({ type: 'DISMISS_EVIDENCE_CARD' });
-    }, CONFIG.UI_TIMINGS.EVIDENCE_TOAST_MS);
-  }, [dispatch]);
+    revealEvidenceForTest(nextId);
+  }, [revealEvidenceForTest]);
 
   /** `?test=1` helper: jumps straight to the Walk-Free final screen (`W` key). */
   const jumpToWalkFreeForTest = useCallback(() => {
@@ -1710,5 +1726,6 @@ export function useInterrogationController(
     jumpToBookingForTest,
     jumpToWalkFreeForTest,
     cycleEvidenceForTest,
+    revealEvidenceForTest,
   };
 }

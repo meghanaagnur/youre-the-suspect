@@ -144,6 +144,14 @@ export const CONFIG = {
       3: 60,
       4: 90,
     } as Record<'1' | '2' | '3' | '4', number>,
+    /** `?test=1` quick-reveal keys `5`–`9` mapping directly to `E1`–`E5`. */
+    TEST_MODE_EVIDENCE_KEYS: {
+      5: 'E1',
+      6: 'E2',
+      7: 'E3',
+      8: 'E4',
+      9: 'E5',
+    } as Record<'5' | '6' | '7' | '8' | '9', 'E1' | 'E2' | 'E3' | 'E4' | 'E5'>,
     /** File slam camera shake duration (seconds) & max positional jitter (meters). */
     FILE_SLAM_SHAKE_SECONDS: 0.48,
     FILE_SLAM_SHAKE_INTENSITY: 0.085,

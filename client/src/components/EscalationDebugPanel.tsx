@@ -14,7 +14,7 @@
 import { useEffect, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import { getEscalationTier } from '../../../shared/escalation.js';
-import type { SuspicionDeltaEvent } from '../../../shared/types.js';
+import type { EvidenceId, SuspicionDeltaEvent } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
 
 interface EscalationDebugPanelProps {
@@ -25,6 +25,7 @@ interface EscalationDebugPanelProps {
   onJumpToBooking?: () => void;
   onJumpToWalkFree?: () => void;
   onCycleEvidence?: () => void;
+  onRevealEvidence?: (id: EvidenceId) => void;
 }
 
 /**
@@ -41,6 +42,7 @@ export function EscalationDebugPanel({
   onJumpToBooking,
   onJumpToWalkFree,
   onCycleEvidence,
+  onRevealEvidence,
 }: EscalationDebugPanelProps) {
   const [expanded, setExpanded] = useState(false);
   const tier = getEscalationTier(suspicion);
@@ -148,6 +150,20 @@ export function EscalationDebugPanel({
                 [E] Next Clue
               </button>
             )}
+            {onRevealEvidence &&
+              (['5', '6', '7', '8', '9'] as const).map((key) => {
+                const evId = CONFIG.ESCALATION.TEST_MODE_EVIDENCE_KEYS[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className="escalation-debug-btn"
+                    onClick={() => onRevealEvidence(evId)}
+                  >
+                    [{key}] {evId}
+                  </button>
+                );
+              })}
           </div>
         </div>
       )}

@@ -2,9 +2,9 @@
  * Witness Portrait Card (`client/src/components/WitnessCard.tsx`)
  *
  * Feature:
- *   Displays a compact witness card beneath photographic evidence items (`E2`, `E4`)
- *   pairing a cached blocky 3D head portrait rendered in code with the witness's
- *   name, role, and concise 1–2 line quote.
+ *   Displays a warm cream witness statement card beneath photographic evidence items
+ *   (`E2`, `E4`) pairing a cached blocky 3D head portrait rendered in code with the
+ *   `WITNESS STATEMENT` eyebrow, bold name, role, and concise quote.
  *
  * Use cases:
  *   - Ground `E2` (Hugo Martel, head chef) and `E4` (Amélie Roux, event photographer)
@@ -22,10 +22,10 @@ interface WitnessCardProps {
 }
 
 /**
- * Renders a small witness card with a cached blocky 3D head portrait and quote.
+ * Renders a cream witness statement card with a cached blocky 3D head portrait and quote.
  *
  * @param props - Witness ID, display name, role subtitle, and short quote.
- * @returns Compact witness card JSX.
+ * @returns Compact witness statement card JSX.
  */
 export function WitnessCard({ witnessId, name, role, quote }: WitnessCardProps) {
   const portraitUrl = useMemo(() => renderWitnessHead(witnessId), [witnessId]);
@@ -45,8 +45,10 @@ export function WitnessCard({ witnessId, name, role, quote }: WitnessCardProps) 
         )}
       </div>
       <div className="witness-info">
+        <div className="witness-eyebrow">WITNESS STATEMENT</div>
         <div className="witness-name-row">
           <strong className="witness-name">{name}</strong>
+          <span className="witness-dot">·</span>
           <span className="witness-role">{role}</span>
         </div>
         <p className="witness-quote">&ldquo;{quote}&rdquo;</p>

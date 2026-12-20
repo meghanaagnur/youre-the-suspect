@@ -3,9 +3,10 @@
  *
  * Feature:
  *   Styles the crisp HTML/CSS evidence exhibits (`E1` dot-matrix keycard log,
- *   `E2` grainy CCTV photo + Hugo Martel card, `E3` handwritten cellar sign-in sheet,
- *   `E4` gala terrace photo + Amélie Roux card, `E5` carbon-copy delivery slip)
- *   and the top-centre reveal modal (max 520 px wide, clear of notebook & meter).
+ *   `E2` grainy CCTV photo + Hugo Martel cream card, `E3` handwritten cellar sign-in sheet,
+ *   `E4` gala terrace photo with orange date stamp + Amélie Roux cream card,
+ *   `E5` pale blue carbon-copy `BON DE LIVRAISON` slip) and the top-centre reveal modal
+ *   (max 520 px wide, clear of bottom-right notebook & right suspicion meter).
  *
  * Use cases:
  *   - Shared cleanly between `EvidenceCardOverlay` and `EvidenceThumbnailRow`.
@@ -18,8 +19,8 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 44;
-  width: min(520px, calc(100vw - 260px));
-  max-width: 520px;
+  width: min(500px, calc(100vw - 260px));
+  max-width: 500px;
   pointer-events: none;
 }
 
@@ -28,7 +29,7 @@
   color: #1a1e27;
   border: 1px solid rgba(20, 22, 28, 0.36);
   border-radius: 5px;
-  padding: 12px 14px 12px;
+  padding: 10px 12px 11px;
   box-shadow: 0 28px 68px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(242, 179, 61, 0.48);
   pointer-events: auto;
   cursor: pointer;
@@ -52,7 +53,7 @@
   justify-content: space-between;
   gap: 0.6rem;
   margin-bottom: 8px;
-  padding-bottom: 6px;
+  padding-bottom: 5px;
   border-bottom: 1px solid rgba(26, 30, 39, 0.16);
 }
 
@@ -75,7 +76,7 @@
 
 .ev-reveal-title {
   font-family: 'Oswald', sans-serif;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #161922;
@@ -83,78 +84,114 @@
 
 .ev-reveal-close-hint {
   font-family: 'Special Elite', monospace;
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   color: #6c6659;
   letter-spacing: 0.06em;
 }
 
 /* Shared exhibit base */
 .ev-doc {
-  border-radius: 3px;
+  border-radius: 2px;
   overflow: hidden;
 }
 
-/* E1: Dot-matrix printout table */
+/* ================= E1: Dot-matrix printout with tractor-feed margins ================= */
 .ev-dotmatrix {
-  background: #eff3ec;
-  border: 1px solid #b8c2b4;
+  display: grid;
+  grid-template-columns: 22px 1fr 22px;
+  background: #f2f5ee;
+  border: 1px solid #c6cfc1;
   font-family: 'Special Elite', 'Courier New', monospace;
-  color: #1c2220;
-  padding: 8px 10px;
+  color: #1f2622;
+}
+
+.ev-dm-sprocket {
+  background-color: #e9eee4;
+  background-image: radial-gradient(circle, #c8d0c2 4px, transparent 4.5px);
+  background-size: 22px 28px;
+  background-position: center 12px;
+}
+
+.ev-dm-sprocket.left {
+  border-right: 1px dashed #c8d0c2;
+}
+
+.ev-dm-sprocket.right {
+  border-left: 1px dashed #c8d0c2;
+}
+
+.ev-dm-body {
+  padding: 10px 10px 12px;
 }
 
 .ev-dm-header {
   display: flex;
   justify-content: space-between;
-  font-size: 0.64rem;
-  letter-spacing: 0.08em;
-  color: #46524b;
-  border-bottom: 1px dashed #7f8c82;
-  padding-bottom: 4px;
-  margin-bottom: 5px;
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  color: #242b27;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed #93a195;
 }
 
-.ev-dm-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.69rem;
-}
-
-.ev-dm-table th {
-  text-align: left;
-  font-size: 0.62rem;
-  color: #536058;
-  padding: 2px 4px 4px;
-  border-bottom: 1px solid #9aa89e;
-}
-
-.ev-dm-table td {
-  padding: 4px 4px;
-  border-bottom: 1px dotted #c6d0c7;
-}
-
-.ev-dm-highlight td {
-  background: rgba(229, 72, 77, 0.14);
-  color: #8f1419;
-  font-weight: 700;
-  border-top: 1.5px solid #e5484d;
-  border-bottom: 1.5px solid #e5484d;
-}
-
-.ev-dm-footer {
+.ev-dm-rows {
   display: flex;
-  justify-content: space-between;
-  font-size: 0.6rem;
-  margin-top: 5px;
-  color: #5b6860;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.ev-red-note {
-  color: #c8252b;
+.ev-dm-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 6px 10px;
+  font-size: 0.74rem;
+  line-height: 1.28;
+}
+
+.ev-dm-row.striped {
+  background: rgba(196, 214, 193, 0.34);
+}
+
+.ev-dm-time {
+  min-width: 44px;
   font-weight: 700;
+  color: #1f2622;
 }
 
-/* E2 / E4: Static blocky-style photographs + HTML overlays */
+.ev-dm-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ev-dm-detail strong {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ev-dm-detail small {
+  font-size: 0.67rem;
+  color: #46524b;
+  letter-spacing: 0.05em;
+}
+
+.ev-dm-circled-row {
+  padding: 9px 18px;
+  margin: 2px 0;
+}
+
+.ev-dm-oval {
+  position: absolute;
+  inset: -2px -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  pointer-events: none;
+}
+
+/* ================= E2 / E4: Static blocky-style photographs + HTML overlays ================= */
 .ev-photo-bundle {
   display: flex;
   flex-direction: column;
@@ -165,8 +202,8 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 228px;
-  border-radius: 3px;
+  max-height: 224px;
+  border-radius: 2px;
   overflow: hidden;
   background: #101319;
   border: 1px solid rgba(20, 22, 28, 0.45);
@@ -185,8 +222,8 @@
   inset: 0;
   background: repeating-linear-gradient(
     to bottom,
-    rgba(255, 255, 255, 0.04) 0px,
-    rgba(255, 255, 255, 0.04) 1px,
+    rgba(255, 255, 255, 0.05) 0px,
+    rgba(255, 255, 255, 0.05) 1px,
     transparent 1px,
     transparent 3px
   );
@@ -196,15 +233,16 @@
 .ev-photo-overlay-tag {
   position: absolute;
   padding: 2px 7px;
-  background: rgba(10, 12, 17, 0.84);
-  border: 1px solid rgba(242, 239, 230, 0.34);
+  background: rgba(10, 12, 17, 0.78);
+  border: 1px solid rgba(242, 239, 230, 0.25);
   color: #f2efe6;
   font-family: 'Special Elite', monospace;
   font-size: 0.7rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  z-index: 2;
 }
 
 .ev-photo-overlay-tag.top-left {
@@ -215,7 +253,7 @@
 .ev-photo-overlay-tag.bottom-right {
   bottom: 8px;
   right: 8px;
-  color: #f2b33d;
+  color: #f2efe6;
 }
 
 .ev-rec-dot {
@@ -226,122 +264,193 @@
   box-shadow: 0 0 6px #e5484d;
 }
 
-/* E3: Handwritten wine cellar sign-in sheet */
+/* Classic 35mm glowing orange date stamp directly on E4 photo */
+.ev-date-stamp-orange {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  z-index: 2;
+  font-family: 'Special Elite', 'Courier New', monospace;
+  font-size: 0.94rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #ff943d;
+  text-shadow:
+    0 0 6px rgba(255, 118, 24, 0.85),
+    0 1px 2px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+/* ================= E3: Handwritten ruled cellar sign-in sheet ================= */
 .ev-cellar-sheet {
-  background: #f4ebd4;
-  border: 1px solid #cbb992;
-  padding: 8px 12px 10px;
+  position: relative;
+  background: #f8f4e9;
+  border: 1px solid #d4cab2;
+  padding: 12px 16px 14px 48px;
+  min-height: 222px;
   background-image: repeating-linear-gradient(
     to bottom,
     transparent,
-    transparent 24px,
-    rgba(92, 118, 160, 0.18) 25px
+    transparent 27px,
+    rgba(110, 134, 170, 0.28) 28px
   );
+  background-position: 0 54px;
+}
+
+.ev-cellar-margin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 36px;
+  width: 1px;
+  background: rgba(212, 86, 86, 0.42);
+}
+
+.ev-cellar-inner {
+  position: relative;
 }
 
 .ev-cellar-header {
-  display: flex;
-  justify-content: space-between;
-  font-family: 'Special Elite', monospace;
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  color: #4f412e;
-  border-bottom: 1.5px solid #6b583d;
-  padding-bottom: 4px;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
 }
 
-.ev-cellar-row {
-  display: flex;
-  gap: 10px;
-  padding: 4px 2px;
+.ev-cellar-title {
   font-family: 'Special Elite', monospace;
-  font-size: 0.74rem;
-  color: #20314f;
+  font-size: 0.86rem;
+  letter-spacing: 0.08em;
+  color: #1f242e;
+  margin-bottom: 4px;
+}
+
+.ev-cellar-cols {
+  display: flex;
+  gap: 20px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: #464c59;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #6b7280;
+}
+
+.ev-cellar-ledger {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.ev-cellar-line {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  height: 28px;
+  line-height: 28px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 0.94rem;
+  color: #203966;
 }
 
 .ev-hw-time {
-  font-weight: 700;
   min-width: 44px;
-  color: #15243d;
+  font-size: 0.88rem;
 }
 
-.ev-cellar-gap {
-  margin: 6px 0;
-  padding: 12px 8px;
-  border: 1.5px dashed rgba(229, 72, 77, 0.72);
-  background: rgba(229, 72, 77, 0.08);
+.ev-hw-name {
+  font-size: 0.96rem;
+}
+
+.ev-cellar-blank-zone {
+  position: relative;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ev-cellar-bracket-wrap {
+  position: absolute;
+  right: 26%;
+  top: 6px;
+  bottom: 6px;
+  width: 24px;
+  pointer-events: none;
+}
+
+.ev-cellar-bracket-wrap svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ev-cellar-gap-note {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 0.86rem;
+  line-height: 1.25;
   text-align: center;
-}
-
-.ev-cellar-gap-stamp {
-  font-family: 'Special Elite', monospace;
-  font-size: 0.74rem;
-  letter-spacing: 0.14em;
   color: #c8252b;
   font-weight: 700;
+  transform: rotate(-4deg);
+  margin-left: 28px;
 }
 
-/* E5: Carbon-copy delivery slip */
+.ev-cellar-line.bottom {
+  margin-top: 2px;
+}
+
+/* ================= E5: Pale blue carbon-copy BON DE LIVRAISON ================= */
 .ev-carbon-slip {
-  background: #f5dfb8;
-  border: 1px solid #c5a36b;
-  padding: 10px 12px;
+  background: linear-gradient(180deg, #e7f0fa 0%, #dbe8f6 100%);
+  border: 1px solid #9ab4d4;
+  padding: 16px 18px 14px;
+  color: #1c3a75;
   font-family: 'Special Elite', monospace;
-  color: #24211b;
-}
-
-.ev-cs-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  border-bottom: 2px solid #3c3428;
-  padding-bottom: 6px;
-  margin-bottom: 8px;
 }
 
 .ev-cs-brand {
   font-family: 'Oswald', sans-serif;
-  font-size: 1rem;
-  letter-spacing: 0.1em;
-}
-
-.ev-cs-sub {
-  font-size: 0.62rem;
-  color: #5d4f3a;
-  letter-spacing: 0.08em;
-}
-
-.ev-cs-num {
-  font-size: 0.78rem;
-  color: #c8252b;
+  font-size: 1.32rem;
   font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #1d3c78;
+  border-bottom: 1.5px solid #2b4d8f;
+  padding-bottom: 6px;
+  margin-bottom: 10px;
 }
 
-.ev-cs-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
-}
-
-.ev-cs-field {
+.ev-cs-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  border-bottom: 1px dashed rgba(60, 52, 40, 0.35);
-  padding-bottom: 4px;
+  gap: 6px;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  color: #203d78;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid #2b4d8f;
 }
 
-.ev-cs-label {
-  font-size: 0.6rem;
-  color: #6b5b44;
-  letter-spacing: 0.1em;
+.ev-cs-hand {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 0.94rem;
+  color: #1a3a7a;
 }
 
-.ev-cs-value {
-  font-size: 0.8rem;
-  color: #1c222e;
-  font-weight: 700;
+.ev-cs-sig-area {
+  padding-top: 8px;
+}
+
+.ev-cs-sig-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: #2c4a86;
+}
+
+.ev-cs-sig-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 0 4px;
 }
 
 .ev-cs-initials {
@@ -349,42 +458,43 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 30px;
-  font-size: 1.15rem;
+  width: 78px;
+  height: 70px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 2.2rem;
   font-weight: 700;
-  color: #1d2f52;
+  color: #1a3a7a;
 }
 
 .ev-cs-circle {
   position: absolute;
-  inset: -4px -2px;
-  width: 58px;
-  height: 38px;
+  inset: 0;
+  width: 78px;
+  height: 70px;
   pointer-events: none;
 }
 
-/* Witness Portrait Card */
+/* ================= Cream Witness Statement Card ================= */
 .witness-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: #1a1e27;
-  color: #f2efe6;
-  border: 1px solid rgba(242, 179, 61, 0.4);
-  border-left: 3px solid #f2b33d;
-  border-radius: 3px;
-  padding: 7px 10px;
+  gap: 12px;
+  background: #f2ead6;
+  color: #1a1e27;
+  border: 1px solid rgba(26, 30, 39, 0.2);
+  border-radius: 2px;
+  padding: 8px 12px;
 }
 
 .witness-avatar {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
-  border-radius: 3px;
+  border-radius: 2px;
   overflow: hidden;
-  background: #232834;
-  border: 1px solid rgba(242, 239, 230, 0.2);
+  background: #191c24;
+  border: 1px solid rgba(26, 30, 39, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -408,34 +518,45 @@
   flex: 1;
 }
 
+.witness-eyebrow {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  color: #a94438;
+  margin-bottom: 2px;
+}
+
 .witness-name-row {
   display: flex;
   align-items: baseline;
-  gap: 7px;
+  gap: 6px;
   margin-bottom: 2px;
 }
 
 .witness-name {
-  font-family: 'Oswald', sans-serif;
-  font-size: 0.88rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #f2efe6;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #161922;
+}
+
+.witness-dot {
+  color: #6c6659;
+  font-size: 0.85rem;
 }
 
 .witness-role {
-  font-family: 'Special Elite', monospace;
-  font-size: 0.65rem;
-  color: #f2b33d;
-  letter-spacing: 0.06em;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.78rem;
+  color: #5c564b;
 }
 
 .witness-quote {
   margin: 0;
-  font-family: 'Special Elite', monospace;
-  font-size: 0.72rem;
-  line-height: 1.32;
-  color: #d6dce6;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.77rem;
+  line-height: 1.34;
+  color: #262a33;
 }
 
 /* Thumbnail image preview when E2 / E4 appear in the top strip */

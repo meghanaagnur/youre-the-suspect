@@ -24,8 +24,8 @@ interface EvidenceThumbnailRowProps {
 
 /** Static preview thumbnail image paths for photographic clues. */
 const THUMB_IMAGES: Partial<Record<EvidenceId, string>> = {
-  E2: '/evidence/e2-kitchen.png',
-  E4: '/evidence/e4-terrace.png',
+  E2: '/evidence/e2.png',
+  E4: '/evidence/e4.png',
 };
 
 /**

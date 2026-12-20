@@ -87,6 +87,7 @@ export function EvidenceCardOverlay({
       aria-label={`Evidence ${item.id} revealed`}
     >
       <div
+        key={item.id}
         className="ev-reveal-card"
         onClick={onDismiss}
         title="Click or press Esc to close"

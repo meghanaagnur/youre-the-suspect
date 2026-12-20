@@ -113,6 +113,20 @@ export function InterrogationScreen({
         return;
       }
 
+      if (
+        event.code === 'Digit5' ||
+        event.code === 'Digit6' ||
+        event.code === 'Digit7' ||
+        event.code === 'Digit8' ||
+        event.code === 'Digit9'
+      ) {
+        event.preventDefault();
+        const key = event.code.replace('Digit', '') as '5' | '6' | '7' | '8' | '9';
+        setSelectedEvidenceId(null);
+        controller.revealEvidenceForTest(CONFIG.ESCALATION.TEST_MODE_EVIDENCE_KEYS[key]);
+        return;
+      }
+
       if (event.code === 'KeyT') {
         event.preventDefault();
         controller.skipToFinalQuestionForTest();
@@ -147,6 +161,7 @@ export function InterrogationScreen({
     controller.jumpToBookingForTest,
     controller.jumpToWalkFreeForTest,
     controller.cycleEvidenceForTest,
+    controller.revealEvidenceForTest,
   ]);
 
   const statusLabel = state.isClosingForArrest
@@ -353,6 +368,10 @@ export function InterrogationScreen({
           onJumpToBooking={controller.jumpToBookingForTest}
           onJumpToWalkFree={controller.jumpToWalkFreeForTest}
           onCycleEvidence={controller.cycleEvidenceForTest}
+          onRevealEvidence={(id) => {
+            setSelectedEvidenceId(null);
+            controller.revealEvidenceForTest(id);
+          }}
         />
       )}
     </main>

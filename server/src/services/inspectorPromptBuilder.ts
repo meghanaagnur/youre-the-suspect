@@ -133,6 +133,7 @@ export function buildInspectorToolDeclarations(): FunctionDeclaration[] {
         properties: {
           evidence_id: {
             type: Type.STRING,
+            enum: ['E1', 'E2', 'E3', 'E4', 'E5'],
             description: 'The ID of the evidence card to reveal: "E1", "E2", "E3", "E4", or "E5".',
           },
         },
