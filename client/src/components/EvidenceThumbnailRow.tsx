@@ -1,18 +1,16 @@
 /**
- * Revealed Evidence Polaroid Thumbnail Row (`client/src/components/EvidenceThumbnailRow.tsx`)
+ * Revealed Evidence Thumbnail Row (`client/src/components/EvidenceThumbnailRow.tsx`)
  *
  * Feature:
- *   Displays a sleek horizontal strip of miniature Polaroid thumbnails along the top
- *   of the interrogation screen strictly for evidence items Moreau has already revealed.
- *   Sealed evidence is NEVER shown. Hovering or focusing any thumbnail pops open a
- *   clean Polaroid preview so the player can re-read the clue anytime.
+ *   Displays miniature thumbnails below `CAM 02` strictly for revealed evidence items.
+ *   Sealed evidence is NEVER shown. Clicking any thumbnail opens its full document /
+ *   photo + witness card large in the top-centre modal (`Esc` or click closes).
  *
  * Use cases:
- *   - Keep revealed clues (`E1`–`E5`) accessible without cluttering the 3D scene.
- *   - Pair with `EvidenceCardOverlay`'s 4-second slide-in animation.
+ *   - Let players inspect keycard logs, CCTV stills, cellar sheets, terrace photos,
+ *     and delivery slips at any point during questioning.
  */
 
-import { useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { EvidenceId, SuspectsPair } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
@@ -20,28 +18,34 @@ import { logCall } from '../utils/logger.js';
 interface EvidenceThumbnailRowProps {
   revealedEvidence: EvidenceId[];
   suspects: SuspectsPair;
+  activeId?: EvidenceId | null;
+  onSelectEvidence?: (id: EvidenceId) => void;
 }
 
+/** Static preview thumbnail image paths for photographic clues. */
+const THUMB_IMAGES: Partial<Record<EvidenceId, string>> = {
+  E2: '/evidence/e2-kitchen.png',
+  E4: '/evidence/e4-terrace.png',
+};
+
 /**
- * Renders revealed evidence items as mini Polaroid thumbnails with hover-to-read popovers.
- * Returns `null` when no evidence has been revealed yet.
+ * Renders revealed evidence thumbnails directly under `CAM 02`.
  *
- * @param props - Array of revealed `EvidenceId`s and suspect names for text substitution.
+ * @param props - Array of revealed `EvidenceId`s, active opened ID, and click handler.
  * @returns Evidence thumbnail strip JSX or `null`.
  */
 export function EvidenceThumbnailRow({
   revealedEvidence,
-  suspects,
+  activeId = null,
+  onSelectEvidence,
 }: EvidenceThumbnailRowProps) {
-  const [hoveredId, setHoveredId] = useState<EvidenceId | null>(null);
-
   if (revealedEvidence.length === 0) {
     return null;
   }
 
   logCall('EvidenceThumbnailRow.render', {
     revealedCount: revealedEvidence.length,
-    hoveredId,
+    activeId,
   });
 
   return (
@@ -49,38 +53,27 @@ export function EvidenceThumbnailRow({
       {revealedEvidence.map((id) => {
         const item = CONFIG.CASE_FILE.evidence.find((e) => e.id === id);
         if (!item) return null;
-        const text = item.text.replace('Suspect 1', suspects.suspect1);
-        const isHovered = hoveredId === id;
+        const thumbImg = THUMB_IMAGES[id];
+        const isActive = activeId === id;
 
         return (
-          <div
-            key={id}
-            className="evidence-thumb-wrap"
-            onMouseEnter={() => setHoveredId(id)}
-            onMouseLeave={() => setHoveredId((prev) => (prev === id ? null : prev))}
-          >
+          <div key={id} className="evidence-thumb-wrap">
             <button
               type="button"
-              className={`evidence-polaroid-thumb ${isHovered ? 'active' : ''}`}
-              onFocus={() => setHoveredId(id)}
-              onBlur={() => setHoveredId((prev) => (prev === id ? null : prev))}
-              aria-label={`Evidence ${item.id}: ${item.label}`}
+              className={`evidence-polaroid-thumb ${isActive ? 'active' : ''}`}
+              onClick={() => onSelectEvidence?.(id)}
+              title={`Open ${item.id}: ${item.label}`}
+              aria-label={`Open evidence ${item.id}: ${item.label}`}
             >
               <span className="evidence-thumb-photo">
-                <span className="evidence-thumb-code">{item.id}</span>
+                {thumbImg ? (
+                  <img src={thumbImg} alt="" />
+                ) : (
+                  <span className="evidence-thumb-code">{item.id}</span>
+                )}
               </span>
-              <span className="evidence-thumb-caption">{item.label}</span>
+              <span className="evidence-thumb-caption">{item.id} · {item.label}</span>
             </button>
-
-            {isHovered && (
-              <div className="evidence-thumb-popover" role="tooltip">
-                <div className="evidence-thumb-popover-photo">
-                  <span className="evidence-thumb-popover-stamp">EVIDENCE {item.id}</span>
-                  <span className="evidence-thumb-popover-title">{item.label}</span>
-                </div>
-                <p className="evidence-thumb-popover-text">&ldquo;{text}&rdquo;</p>
-              </div>
-            )}
           </div>
         );
       })}

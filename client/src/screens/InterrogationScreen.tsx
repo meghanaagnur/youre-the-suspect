@@ -11,10 +11,10 @@
  *   - Surface connection errors (e.g., missing `GEMINI_API_KEY` or denied mic) gracefully.
  */
 
-import { useEffect, type Dispatch, type MutableRefObject } from 'react';
+import { useEffect, useState, type Dispatch, type MutableRefObject } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import { getEscalationTier } from '../../../shared/escalation.js';
-import type { AnalystStatementItem, GameState } from '../../../shared/types.js';
+import type { AnalystStatementItem, EvidenceId, GameState } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { EscalationDebugPanel } from '../components/EscalationDebugPanel.js';
 import { EvidenceCardOverlay } from '../components/EvidenceCardOverlay.js';
@@ -83,6 +83,8 @@ export function InterrogationScreen({
 
   const testMode = isTestModeEnabled();
   const escalationTier = getEscalationTier(state.suspicion);
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState<EvidenceId | null>(null);
+  const displayedEvidenceId = selectedEvidenceId ?? state.activeEvidenceCard;
 
   // `?test=1` keyboard shortcuts: 1-4 jump suspicion to 10/30/60/90; T skips to final question.
   useEffect(() => {
@@ -215,6 +217,10 @@ export function InterrogationScreen({
       <EvidenceThumbnailRow
         revealedEvidence={state.revealedEvidence}
         suspects={state.suspects}
+        activeId={displayedEvidenceId}
+        onSelectEvidence={(id) =>
+          setSelectedEvidenceId((prev) => (prev === id ? null : id))
+        }
       />
 
       <section className="room-main">
@@ -265,9 +271,16 @@ export function InterrogationScreen({
       />
 
       <EvidenceCardOverlay
-        evidenceId={state.activeEvidenceCard}
+        evidenceId={displayedEvidenceId}
         suspects={state.suspects}
-        onDismiss={controller.dismissEvidenceCard}
+        isInspectorSpeaking={selectedEvidenceId === null ? state.isInspectorSpeaking : true}
+        onDismiss={() => {
+          if (selectedEvidenceId !== null) {
+            setSelectedEvidenceId(null);
+          } else {
+            controller.dismissEvidenceCard();
+          }
+        }}
       />
 
       {state.closingSubtitle && (

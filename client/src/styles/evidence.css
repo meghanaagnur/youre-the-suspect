@@ -1,0 +1,447 @@
+/**
+ * Real Evidence Documents & Witness Card Styles (`client/src/styles/evidence.css`)
+ *
+ * Feature:
+ *   Styles the crisp HTML/CSS evidence exhibits (`E1` dot-matrix keycard log,
+ *   `E2` grainy CCTV photo + Hugo Martel card, `E3` handwritten cellar sign-in sheet,
+ *   `E4` gala terrace photo + Amélie Roux card, `E5` carbon-copy delivery slip)
+ *   and the top-centre reveal modal (max 520 px wide, clear of notebook & meter).
+ *
+ * Use cases:
+ *   - Shared cleanly between `EvidenceCardOverlay` and `EvidenceThumbnailRow`.
+ */
+
+/* Top-centre large reveal frame (never overlaps notebook bottom-right or meter right edge) */
+.ev-reveal-stage {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 44;
+  width: min(520px, calc(100vw - 260px));
+  max-width: 520px;
+  pointer-events: none;
+}
+
+.ev-reveal-card {
+  background: #f5f0e3;
+  color: #1a1e27;
+  border: 1px solid rgba(20, 22, 28, 0.36);
+  border-radius: 5px;
+  padding: 12px 14px 12px;
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(242, 179, 61, 0.48);
+  pointer-events: auto;
+  cursor: pointer;
+  animation: evRevealSlideIn 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes evRevealSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ev-reveal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(26, 30, 39, 0.16);
+}
+
+.ev-reveal-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.ev-reveal-stamp {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: #e5484d;
+  border: 1.5px solid #e5484d;
+  padding: 1px 7px;
+  border-radius: 2px;
+  transform: rotate(-1.5deg);
+}
+
+.ev-reveal-title {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #161922;
+}
+
+.ev-reveal-close-hint {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.66rem;
+  color: #6c6659;
+  letter-spacing: 0.06em;
+}
+
+/* Shared exhibit base */
+.ev-doc {
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+/* E1: Dot-matrix printout table */
+.ev-dotmatrix {
+  background: #eff3ec;
+  border: 1px solid #b8c2b4;
+  font-family: 'Special Elite', 'Courier New', monospace;
+  color: #1c2220;
+  padding: 8px 10px;
+}
+
+.ev-dm-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  color: #46524b;
+  border-bottom: 1px dashed #7f8c82;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+
+.ev-dm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.69rem;
+}
+
+.ev-dm-table th {
+  text-align: left;
+  font-size: 0.62rem;
+  color: #536058;
+  padding: 2px 4px 4px;
+  border-bottom: 1px solid #9aa89e;
+}
+
+.ev-dm-table td {
+  padding: 4px 4px;
+  border-bottom: 1px dotted #c6d0c7;
+}
+
+.ev-dm-highlight td {
+  background: rgba(229, 72, 77, 0.14);
+  color: #8f1419;
+  font-weight: 700;
+  border-top: 1.5px solid #e5484d;
+  border-bottom: 1.5px solid #e5484d;
+}
+
+.ev-dm-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.6rem;
+  margin-top: 5px;
+  color: #5b6860;
+}
+
+.ev-red-note {
+  color: #c8252b;
+  font-weight: 700;
+}
+
+/* E2 / E4: Static blocky-style photographs + HTML overlays */
+.ev-photo-bundle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ev-photo-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 228px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #101319;
+  border: 1px solid rgba(20, 22, 28, 0.45);
+}
+
+.ev-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ev-photo-frame.cctv::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.04) 0px,
+    rgba(255, 255, 255, 0.04) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+}
+
+.ev-photo-overlay-tag {
+  position: absolute;
+  padding: 2px 7px;
+  background: rgba(10, 12, 17, 0.84);
+  border: 1px solid rgba(242, 239, 230, 0.34);
+  color: #f2efe6;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ev-photo-overlay-tag.top-left {
+  top: 8px;
+  left: 8px;
+}
+
+.ev-photo-overlay-tag.bottom-right {
+  bottom: 8px;
+  right: 8px;
+  color: #f2b33d;
+}
+
+.ev-rec-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e5484d;
+  box-shadow: 0 0 6px #e5484d;
+}
+
+/* E3: Handwritten wine cellar sign-in sheet */
+.ev-cellar-sheet {
+  background: #f4ebd4;
+  border: 1px solid #cbb992;
+  padding: 8px 12px 10px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 24px,
+    rgba(92, 118, 160, 0.18) 25px
+  );
+}
+
+.ev-cellar-header {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  color: #4f412e;
+  border-bottom: 1.5px solid #6b583d;
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+
+.ev-cellar-row {
+  display: flex;
+  gap: 10px;
+  padding: 4px 2px;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.74rem;
+  color: #20314f;
+}
+
+.ev-hw-time {
+  font-weight: 700;
+  min-width: 44px;
+  color: #15243d;
+}
+
+.ev-cellar-gap {
+  margin: 6px 0;
+  padding: 12px 8px;
+  border: 1.5px dashed rgba(229, 72, 77, 0.72);
+  background: rgba(229, 72, 77, 0.08);
+  text-align: center;
+}
+
+.ev-cellar-gap-stamp {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  color: #c8252b;
+  font-weight: 700;
+}
+
+/* E5: Carbon-copy delivery slip */
+.ev-carbon-slip {
+  background: #f5dfb8;
+  border: 1px solid #c5a36b;
+  padding: 10px 12px;
+  font-family: 'Special Elite', monospace;
+  color: #24211b;
+}
+
+.ev-cs-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid #3c3428;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.ev-cs-brand {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+}
+
+.ev-cs-sub {
+  font-size: 0.62rem;
+  color: #5d4f3a;
+  letter-spacing: 0.08em;
+}
+
+.ev-cs-num {
+  font-size: 0.78rem;
+  color: #c8252b;
+  font-weight: 700;
+}
+
+.ev-cs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+
+.ev-cs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-bottom: 1px dashed rgba(60, 52, 40, 0.35);
+  padding-bottom: 4px;
+}
+
+.ev-cs-label {
+  font-size: 0.6rem;
+  color: #6b5b44;
+  letter-spacing: 0.1em;
+}
+
+.ev-cs-value {
+  font-size: 0.8rem;
+  color: #1c222e;
+  font-weight: 700;
+}
+
+.ev-cs-initials {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 30px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #1d2f52;
+}
+
+.ev-cs-circle {
+  position: absolute;
+  inset: -4px -2px;
+  width: 58px;
+  height: 38px;
+  pointer-events: none;
+}
+
+/* Witness Portrait Card */
+.witness-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #1a1e27;
+  color: #f2efe6;
+  border: 1px solid rgba(242, 179, 61, 0.4);
+  border-left: 3px solid #f2b33d;
+  border-radius: 3px;
+  padding: 7px 10px;
+}
+
+.witness-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #232834;
+  border: 1px solid rgba(242, 239, 230, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.witness-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.witness-avatar-fallback {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1rem;
+  color: #f2b33d;
+}
+
+.witness-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.witness-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-bottom: 2px;
+}
+
+.witness-name {
+  font-family: 'Oswald', sans-serif;
+  font-size: 0.88rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f2efe6;
+}
+
+.witness-role {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.65rem;
+  color: #f2b33d;
+  letter-spacing: 0.06em;
+}
+
+.witness-quote {
+  margin: 0;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.72rem;
+  line-height: 1.32;
+  color: #d6dce6;
+}
+
+/* Thumbnail image preview when E2 / E4 appear in the top strip */
+.evidence-thumb-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

@@ -213,8 +213,8 @@ export const CONFIG = {
     CONTRADICTION_FLASH_MS: 950,
     /** Visibility duration of the floating suspicion reason badge. */
     SUSPICION_DELTA_MS: 2800,
-    /** Duration the dramatic revealed evidence Polaroid stays on screen before shrinking (4 s). */
-    EVIDENCE_TOAST_MS: 4000,
+    /** Duration the dramatic revealed evidence exhibit stays on screen before shrinking (6 s). */
+    EVIDENCE_TOAST_MS: 6000,
   },
 
   /**

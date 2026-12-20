@@ -1,37 +1,74 @@
 /**
- * Polaroid Evidence Slide-In Overlay (`client/src/components/EvidenceCardOverlay.tsx`)
+ * Top-Centre Evidence Reveal Overlay (`client/src/components/EvidenceCardOverlay.tsx`)
  *
  * Feature:
- *   When Inspector Moreau reveals an evidence item, displays an authentic noir
- *   Polaroid card that slides smoothly in for 4 seconds, then shrinks upward into
- *   the top evidence thumbnail row. Clicking dismisses early.
+ *   Displays the newly revealed evidence exhibit (`E1`–`E5`) in a large top-centre
+ *   card (`max-width: 520px`, never overlapping the bottom-right notebook or right
+ *   suspicion meter). Stays up for `6 s` OR until Moreau stops talking (after ≥ 2.5 s).
+ *   Also supports clicking or pressing `Esc` to close early.
  *
  * Use cases:
- *   - Draw immediate visual focus when `E1`–`E5` is revealed without showing sealed placeholders.
- *   - Substitute "Suspect 1" dynamically with the active player name.
+ *   - Present crisp dot-matrix logs, cellar sheets, carbon slips, and static blocky
+ *     photographs with witness cards during live interrogation.
  */
 
+import { useEffect, useRef } from 'react';
 import { CONFIG } from '../../../shared/config.js';
 import type { EvidenceId, SuspectsPair } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
+import { EvidenceDocumentVisual } from './EvidenceDocumentVisual.js';
 
 interface EvidenceCardOverlayProps {
   evidenceId: EvidenceId | null;
   suspects: SuspectsPair;
+  isInspectorSpeaking?: boolean;
   onDismiss: () => void;
 }
 
 /**
- * Renders the 4-second sliding Polaroid card for a newly revealed evidence item.
+ * Renders the large top-centre reveal frame for a newly revealed or opened evidence item.
  *
- * @param props - Active evidence ID, suspect names, and dismiss handler.
- * @returns Polaroid evidence popup JSX or `null`.
+ * @param props - Active evidence ID, suspect names, optional inspector speaking flag, and dismiss callback.
+ * @returns Evidence reveal overlay JSX or `null`.
  */
 export function EvidenceCardOverlay({
   evidenceId,
   suspects,
+  isInspectorSpeaking = false,
   onDismiss,
 }: EvidenceCardOverlayProps) {
+  const openedAtRef = useRef<number>(0);
+  const sawSpeakingRef = useRef(false);
+
+  useEffect(() => {
+    if (!evidenceId) return;
+    openedAtRef.current = Date.now();
+    sawSpeakingRef.current = isInspectorSpeaking;
+
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        onDismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [evidenceId, onDismiss]);
+
+  useEffect(() => {
+    if (!evidenceId) return;
+    if (isInspectorSpeaking) {
+      sawSpeakingRef.current = true;
+      return;
+    }
+    if (sawSpeakingRef.current) {
+      const elapsed = Date.now() - openedAtRef.current;
+      const delay = Math.max(0, 2500 - elapsed);
+      const timer = window.setTimeout(() => onDismiss(), delay);
+      return () => window.clearTimeout(timer);
+    }
+  }, [evidenceId, isInspectorSpeaking, onDismiss]);
+
   if (!evidenceId) {
     return null;
   }
@@ -42,18 +79,30 @@ export function EvidenceCardOverlay({
   }
 
   logCall('EvidenceCardOverlay.render', { evidenceId });
-  const text = item.text.replace('Suspect 1', suspects.suspect1);
 
   return (
-    <div className="evidence-polaroid-stage" role="dialog" aria-label={`Evidence ${item.id} revealed`}>
-      <div className="evidence-polaroid-popup" onClick={onDismiss} title="Click to tuck away">
-        <div className="evidence-polaroid-photo">
-          <div className="evidence-polaroid-stamp">EVIDENCE {item.id}</div>
-          <div className="evidence-polaroid-title">{item.label}</div>
+    <div
+      className="ev-reveal-stage"
+      role="dialog"
+      aria-label={`Evidence ${item.id} revealed`}
+    >
+      <div
+        className="ev-reveal-card"
+        onClick={onDismiss}
+        title="Click or press Esc to close"
+      >
+        <div className="ev-reveal-header">
+          <div className="ev-reveal-badge-row">
+            <span className="ev-reveal-stamp">EVIDENCE {item.id}</span>
+            <span className="ev-reveal-title">{item.label}</span>
+          </div>
+          <span className="ev-reveal-close-hint">[ESC] Close</span>
         </div>
-        <div className="evidence-polaroid-caption">
-          <p className="evidence-polaroid-text">&ldquo;{text}&rdquo;</p>
-        </div>
+
+        <EvidenceDocumentVisual
+          evidenceId={item.id as EvidenceId}
+          playerName={suspects.suspect1}
+        />
       </div>
     </div>
   );

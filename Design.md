@@ -201,3 +201,12 @@ The **only** edit inside interrogation code was adding an optional `priorStateme
     - Bottom-right (left of meter): Aged-paper notebook (`max 300 px` wide, `max-height: 40vh`), showing the last 4 entries immediately (older scroll inside), max 2 lines each, markdown `*...*` stripped, concise 1-line red-pen Analyst contradiction notes.
     - Bottom-left: Compact `SPACE` `"hold to answer"` pill.
     - Test-mode panel: Docked top-right (`top: 58px; right: 100px`), collapsed to a single line by default, `H` toggles expand/hide.
+- **Polish Pass 2 — Part 3 (`evidence visuals + witnesses`):**
+  - **One-Off Static Evidence Photos (`client/public/evidence/e2-kitchen.png`, `e4-terrace.png`)**: Generated once with Nano Banana 2 (`gemini-3.1-flash-image`) in the game's blocky low-poly style with zero baked-in text or timestamps; never generated at runtime.
+  - **Crisp HTML/CSS Evidence Exhibits (`EvidenceDocumentVisual.tsx`, `WitnessCard.tsx`, `renderWitnessHead.ts`, `evidence.css`)**:
+    - `E1`: Dot-matrix keycard printout table highlighting `21:41 · STAFF CARD – [NAME] · SERVICE CORRIDOR` in red pen.
+    - `E2`: Grainy kitchen CCTV still with HTML overlay `CAM K-03 21:38` + Hugo Martel (Head Chef) cached 3D blocky head witness card.
+    - `E3`: Handwritten wine cellar sign-in sheet with dashed red-stamped empty `21:30 – 22:10` gap.
+    - `E4`: Gala terrace photograph with HTML overlay `21:45` + Amélie Roux (Event Photographer) cached 3D blocky head witness card.
+    - `E5`: Carbon-copy delivery slip (`1 wine crate, loading dock, 21:55`) with circled initials `L.`.
+  - **Top-Centre Reveal & Click-to-Open (`EvidenceCardOverlay.tsx`, `EvidenceThumbnailRow.tsx`, `InterrogationScreen.tsx`, `shared/config.ts`)**: Slides in top-centre (`max-width: 520 px`, clear of notebook & meter) for `6 s` (`EVIDENCE_TOAST_MS: 6000`) or until Moreau stops talking (≥ 2.5 s), then shrinks into the thumbnail row; clicking any thumbnail opens it large (`Esc` or click closes).
