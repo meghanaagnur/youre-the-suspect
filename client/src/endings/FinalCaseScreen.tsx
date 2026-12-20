@@ -33,6 +33,7 @@ interface FinalCaseScreenProps {
   transcript?: TranscriptEntry[];
   knockUsed: boolean;
   knockSucceeded: boolean;
+  leoVouched?: boolean;
   sheetDataUrl?: string | null;
   capturedPhotos?: CapturedMugshotPhotos | null;
   downloadLabel: string;
@@ -192,6 +193,7 @@ export function FinalCaseScreen({
   transcript = [],
   knockUsed,
   knockSucceeded,
+  leoVouched,
   sheetDataUrl = null,
   capturedPhotos = null,
   downloadLabel,
@@ -214,7 +216,8 @@ export function FinalCaseScreen({
     [variant, playerName, contradictions, revealedEvidence, transcript]
   );
 
-  const leoArrested = !knockSucceeded && isArrested;
+  const resolvedLeoVouched = leoVouched ?? !knockSucceeded;
+  const leoArrested = isArrested && resolvedLeoVouched;
 
   logCall('FinalCaseScreen.render', {
     variant,

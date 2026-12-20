@@ -27,6 +27,7 @@ interface NewspaperEndingProps {
   transcript?: TranscriptEntry[];
   knockUsed: boolean;
   knockSucceeded: boolean;
+  leoVouched?: boolean;
   onPlayAgain: () => void;
 }
 
@@ -46,6 +47,7 @@ export function NewspaperEnding({
   transcript = [],
   knockUsed,
   knockSucceeded,
+  leoVouched,
   onPlayAgain,
 }: NewspaperEndingProps) {
   const dateLine = useMemo(() => formatNewspaperDate(), []);
@@ -82,6 +84,7 @@ export function NewspaperEnding({
       transcript={transcript}
       knockUsed={knockUsed}
       knockSucceeded={knockSucceeded}
+      leoVouched={leoVouched}
       downloadLabel="Download front page"
       onDownload={handleDownload}
       onPlayAgain={onPlayAgain}

@@ -15,6 +15,10 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRe
 import type { FunctionCall } from '@google/genai';
 import { CONFIG } from '../../../shared/config.js';
 import { getEscalationTier } from '../../../shared/escalation.js';
+import {
+  doesClosingLineMatchVerdict,
+  resolveConsistentClosingLine,
+} from '../../../shared/verdictLine.js';
 import type {
   AnalystStatementItem,
   ClosingOutcome,
@@ -33,7 +37,7 @@ import {
   requestLiveToken,
 } from '../services/backendApi.js';
 import { InspectorLiveClient } from '../services/inspectorLiveClient.js';
-import type { GameAction } from '../state/gameReducer.js';
+import { computeVerdict, type GameAction } from '../state/gameReducer.js';
 import { logCall, logError, logInfo } from '../utils/logger.js';
 
 /** Values exposed by `useInterrogationController` to the Interrogation screen. */
@@ -119,6 +123,9 @@ export function useInterrogationController(
   const hesitationIntervalRef = useRef<number | null>(null);
   const hesitationPenalizedThisTurnRef = useRef(false);
   const analystDebounceRef = useRef<number | null>(null);
+  const activeAnalystPromiseRef = useRef<Promise<void> | null>(null);
+  const pendingAnalystSlotRef = useRef<SuspectSlot | null>(null);
+  const runAnalystCheckRef = useRef<((slot: SuspectSlot) => Promise<void>) | null>(null);
   const suspicionEventTimerRef = useRef<number | null>(null);
   const contradictionFlashTimerRef = useRef<number | null>(null);
   const evidenceToastTimerRef = useRef<number | null>(null);
@@ -188,13 +195,24 @@ export function useInterrogationController(
   /** Finalizes the current game and transitions cleanly to the Ending experience. */
   const finalizeVerdict = useCallback(
     (reason: string, closingLine?: string) => {
+      const outcome: ClosingOutcome =
+        computeVerdict(stateRef.current.suspicion) === 'ARRESTED' ? 'ARRESTED' : 'WALK FREE';
+      const fallback =
+        outcome === 'ARRESTED'
+          ? CONFIG.ENDINGS.FALLBACK_ARREST_LINE
+          : CONFIG.ENDINGS.FALLBACK_RELEASE_LINE;
+      const resolvedLine = resolveConsistentClosingLine(
+        outcome,
+        closingLine ?? pendingClosingLineRef.current,
+        fallback
+      );
       logCall('useInterrogationController.finalizeVerdict', {
         reason,
-        hasClosingLine: Boolean(closingLine),
+        outcome,
+        hasClosingLine: Boolean(resolvedLine),
       });
       clearHesitationTimer();
       clearClosingTimers();
-      const resolvedLine = closingLine ?? pendingClosingLineRef.current ?? undefined;
       pendingVerdictAfterAudioRef.current = null;
       pendingClosingLineRef.current = null;
       closingAudioReceivedRef.current = false;
@@ -284,14 +302,33 @@ export function useInterrogationController(
         return;
       }
 
+      // Flush any pending/in-flight Analyst check (max 2.5 s) so the final contradiction count is exact.
+      if (analystDebounceRef.current !== null && pendingAnalystSlotRef.current !== null) {
+        window.clearTimeout(analystDebounceRef.current);
+        analystDebounceRef.current = null;
+        const slotToFlush = pendingAnalystSlotRef.current;
+        pendingAnalystSlotRef.current = null;
+        const flushed = runAnalystCheckRef.current?.(slotToFlush) ?? null;
+        if (flushed) {
+          activeAnalystPromiseRef.current = flushed;
+        }
+      }
+      if (activeAnalystPromiseRef.current) {
+        await Promise.race([
+          activeAnalystPromiseRef.current,
+          new Promise<void>((resolve) => window.setTimeout(resolve, 2500)),
+        ]);
+      }
+
+      const freshSnapshot = stateRef.current;
       let closingLine: string = fallbackLine;
       try {
         const resp = await requestClosingLine({
           outcome,
-          suspicion: snapshot.suspicion,
-          suspects: snapshot.suspects,
+          suspicion: freshSnapshot.suspicion,
+          suspects: freshSnapshot.suspects,
           statements: collectAllStatements(),
-          contradictions: snapshot.contradictions.map((c) => ({
+          contradictions: freshSnapshot.contradictions.map((c) => ({
             earlier_quote: c.earlier_quote,
             new_quote: c.new_quote,
             explanation: c.explanation,
@@ -299,7 +336,7 @@ export function useInterrogationController(
           })),
         });
         if (resp.line.trim()) {
-          closingLine = resp.line.trim();
+          closingLine = resolveConsistentClosingLine(outcome, resp.line, fallbackLine);
         }
       } catch (error) {
         logError('Closing verdict-line request failed; using fallback quote', error);
@@ -321,7 +358,7 @@ export function useInterrogationController(
       pendingVerdictAfterAudioRef.current = reason;
       const verdictToolArg = outcome === 'ARRESTED' ? 'arrest' : 'release';
       liveClientRef.current?.sendContextText(
-        `[CLOSING VERDICT LINE: Deliver this exact closing line dramatically as your final statement and call end_interrogation(verdict="${verdictToolArg}", closing_line="${closingLine.replace(/"/g, '\\"')}"), then stop: "${closingLine}"]`,
+        `[VERDICT DECIDED BY GAME LOGIC: ${outcome}. Deliver this exact closing line dramatically as your final statement and call end_interrogation(verdict="${verdictToolArg}", closing_line="${closingLine.replace(/"/g, '\\"')}"), then stop: "${closingLine}"]`,
         true
       );
 
@@ -468,7 +505,11 @@ export function useInterrogationController(
       })
         .then((resp) => {
           if (resp.line.trim()) {
-            pendingClosingLineRef.current = resp.line.trim();
+            pendingClosingLineRef.current = resolveConsistentClosingLine(
+              'ARRESTED',
+              resp.line,
+              immediateLine
+            );
           }
         })
         .catch((error) => {
@@ -857,6 +898,7 @@ export function useInterrogationController(
     },
     [applySuspicion, collectAllStatements, collectRevealedEvidence, dispatch]
   );
+  runAnalystCheckRef.current = runAnalystCheck;
 
   /** Executes a batch of tool calls emitted by Inspector Deshmukh. */
   const handleToolCalls = useCallback(
@@ -934,11 +976,23 @@ export function useInterrogationController(
           }
 
           case 'end_interrogation': {
+            const expectedOutcome: ClosingOutcome =
+              computeVerdict(snapshot.suspicion) === 'ARRESTED' ? 'ARRESTED' : 'WALK FREE';
+            const toolVerdict =
+              typeof args.verdict === 'string' ? args.verdict.trim().toLowerCase() : '';
+            const toolVerdictMatches =
+              !toolVerdict ||
+              (expectedOutcome === 'ARRESTED'
+                ? toolVerdict === 'arrest'
+                : toolVerdict === 'release');
             const toolClosingLine =
               typeof args.closing_line === 'string' && args.closing_line.trim()
                 ? args.closing_line.trim()
                 : '';
-            if (toolClosingLine) {
+            if (
+              toolVerdictMatches &&
+              doesClosingLineMatchVerdict(expectedOutcome, toolClosingLine)
+            ) {
               pendingClosingLineRef.current = toolClosingLine;
             }
 
@@ -1083,13 +1137,22 @@ export function useInterrogationController(
       if (analystDebounceRef.current !== null) {
         window.clearTimeout(analystDebounceRef.current);
       }
+      pendingAnalystSlotRef.current = slot;
       analystDebounceRef.current = window.setTimeout(() => {
+        analystDebounceRef.current = null;
+        const targetSlot = pendingAnalystSlotRef.current ?? slot;
+        pendingAnalystSlotRef.current = null;
         dispatch({
           type: 'FINALIZE_TRANSCRIPT_TURN',
-          speaker: stateRef.current.suspects[slot].toUpperCase(),
+          speaker: stateRef.current.suspects[targetSlot].toUpperCase(),
         });
+        const checkPromise = runAnalystCheck(targetSlot);
+        activeAnalystPromiseRef.current = checkPromise;
         void (async () => {
-          await runAnalystCheck(slot);
+          await checkPromise;
+          if (activeAnalystPromiseRef.current === checkPromise) {
+            activeAnalystPromiseRef.current = null;
+          }
           if (
             stateRef.current.screen !== 'interrogation' ||
             stateRef.current.isClosingForArrest

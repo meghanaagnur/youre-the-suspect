@@ -38,6 +38,7 @@ interface MugshotSequenceProps {
   transcript?: TranscriptEntry[];
   knockUsed: boolean;
   knockSucceeded: boolean;
+  leoVouched?: boolean;
   portraitDataUrl?: string | null;
   isWaitingForPortrait?: boolean;
   onPlayAgain: () => void;
@@ -61,6 +62,7 @@ export function MugshotSequence({
   transcript = [],
   knockUsed,
   knockSucceeded,
+  leoVouched,
   onPlayAgain,
 }: MugshotSequenceProps) {
   const [stage, setStage] = useState<MugshotStage>('booking');
@@ -122,6 +124,7 @@ export function MugshotSequence({
       transcript={transcript}
       knockUsed={knockUsed}
       knockSucceeded={knockSucceeded}
+      leoVouched={leoVouched}
       sheetDataUrl={sheetDataUrl}
       capturedPhotos={capturedPhotos}
       downloadLabel="Download mugshot"

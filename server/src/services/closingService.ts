@@ -14,6 +14,7 @@
  */
 
 import { CONFIG } from '../../../shared/config.js';
+import { resolveConsistentClosingLine } from '../../../shared/verdictLine.js';
 import type {
   ClosingLineRequest,
   ClosingLineResponse,
@@ -280,10 +281,11 @@ export async function generateClosingLine(
 
     const result: ClosingLineResponse = {
       outcome: request.outcome,
-      line:
-        typeof parsed.line === 'string' && parsed.line.trim()
-          ? parsed.line.trim()
-          : fallbackLine,
+      line: resolveConsistentClosingLine(
+        request.outcome,
+        typeof parsed.line === 'string' ? parsed.line : '',
+        fallbackLine
+      ),
       citedContradiction:
         typeof parsed.citedContradiction === 'string' ? parsed.citedContradiction.trim() : '',
     };

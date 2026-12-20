@@ -336,6 +336,7 @@ export function StationExperience({
             playerSpec={playerSpec}
             knockUsed={eavesdrop.knockUsed}
             knockSucceeded={eavesdrop.knockSucceeded}
+            leoVouched={eavesdrop.leoVouched}
             mugshotPortraitUrl={mugshot.resolvedPortraitUrl}
             isWaitingForPortrait={mugshot.isWaitingForPortrait}
             onPlayAgain={handleRestart}
