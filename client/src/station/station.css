@@ -319,11 +319,12 @@
 .town-map-modal {
   width: 100%;
   max-width: 880px;
-  background: #1a1e27;
-  border: 2px solid #f2b33d;
+  background: #14161c;
+  border: 1px solid rgba(242, 239, 230, 0.32);
+  border-top: 2px solid #f2b33d;
   border-radius: 6px;
   padding: 1.5rem 1.75rem;
-  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.85);
 }
 
 .town-map-header {

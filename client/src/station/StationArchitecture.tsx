@@ -122,6 +122,54 @@ function WallBox({
 }
 
 /**
+ * Slim gallery picture light mounted above wall boards (Floor Plan & Case Board),
+ * casting a crisp warm amber wash across the dark charcoal display from across the Hall.
+ */
+function BoardPictureLight({
+  width = 1.08,
+  y,
+  lit = true,
+}: {
+  width?: number;
+  y: number;
+  lit?: boolean;
+}) {
+  return (
+    <group position={[0, y, 0.14]}>
+      {/* Wall brackets */}
+      <mesh position={[-width * 0.36, -0.02, -0.07]}>
+        <boxGeometry args={[0.04, 0.04, 0.14]} />
+        <meshStandardMaterial color="#1d222c" roughness={0.65} metalness={0.45} />
+      </mesh>
+      <mesh position={[width * 0.36, -0.02, -0.07]}>
+        <boxGeometry args={[0.04, 0.04, 0.14]} />
+        <meshStandardMaterial color="#1d222c" roughness={0.65} metalness={0.45} />
+      </mesh>
+      {/* Slim matte hood bar */}
+      <mesh position={[0, 0.02, 0.04]} castShadow>
+        <boxGeometry args={[width, 0.055, 0.1]} />
+        <meshStandardMaterial color="#252932" roughness={0.55} metalness={0.48} />
+      </mesh>
+      {/* Warm amber diffuser strip on underside */}
+      <mesh position={[0, -0.01, 0.035]}>
+        <boxGeometry args={[width - 0.08, 0.016, 0.055]} />
+        <meshBasicMaterial color={lit ? '#F2B33D' : '#3a3428'} />
+      </mesh>
+      {/* Gentle local warm illumination directly on board face */}
+      {lit && (
+        <pointLight
+          position={[0, -0.25, 0.34]}
+          color="#F2B33D"
+          intensity={5.5}
+          distance={3.6}
+          decay={1.8}
+        />
+      )}
+    </group>
+  );
+}
+
+/**
  * Hanging overhead amber lamp fixture emitting a focused downward light pool.
  *
  * @param props - World X/Z center and spotlight intensity, distance, angle, and floor pool opacity.
@@ -934,21 +982,24 @@ export function StationArchitecture({
         ))}
       </group>
 
-      {/* Framed TOWN MAP on the West Wall */}
+      {/* Framed MUSÉE LUMIÈRE · FLOOR PLAN on the West Wall (charcoal board + amber picture light) */}
       <group position={[-4.16, 1.85, 3.05]} rotation={[0, Math.PI / 2, 0]}>
         <mesh position={[0, 0, -0.04]} castShadow>
           <boxGeometry args={[2.6, 1.66, 0.08]} />
-          <meshStandardMaterial color="#252932" roughness={0.6} />
+          <meshStandardMaterial color="#181b22" roughness={0.65} metalness={0.32} />
         </mesh>
         <mesh position={[0, 0, 0.01]}>
           <planeGeometry args={[2.42, 1.48]} />
           <meshStandardMaterial
             map={mapTexture}
-            emissive="#F2B33D"
-            emissiveIntensity={0.08}
-            roughness={0.72}
+            emissive="#fff7e8"
+            emissiveMap={mapTexture}
+            emissiveIntensity={isLampOnlyMode ? 0.08 : 0.42}
+            roughness={0.88}
+            metalness={0}
           />
         </mesh>
+        <BoardPictureLight width={1.18} y={0.95} lit={!isLampOnlyMode} />
       </group>
 
       {/* Round Precinct Wall Clock on the West Wall near the glass */}
@@ -978,20 +1029,28 @@ export function StationArchitecture({
         <PaintedDoorSign texture={exitSignTexture} width={1.1} height={0.34} y={2.56} z={0.06} />
       </group>
 
-      {/* Investigation Cork Board with Photos & Red String on the East Wall */}
+      {/* Dark Charcoal Case Board with Empty Frame, 23:10 Note, Suspect Silhouettes & Red String on East Wall */}
       <group position={[4.16, 1.85, 3.85]} rotation={[0, -Math.PI / 2, 0]}>
         <mesh position={[0, 0, -0.025]} castShadow>
-          <boxGeometry args={[2.16, 1.24, 0.05]} />
-          <meshStandardMaterial color="#36271d" roughness={0.78} flatShading />
+          <boxGeometry args={[2.18, 1.26, 0.06]} />
+          <meshStandardMaterial color="#181b22" roughness={0.65} metalness={0.32} />
         </mesh>
-        <mesh position={[0, 0, 0.005]}>
-          <planeGeometry args={[2.02, 1.1]} />
-          <meshStandardMaterial map={corkBoardTexture} roughness={0.88} metalness={0.04} />
+        <mesh position={[0, 0, 0.01]}>
+          <planeGeometry args={[2.04, 1.12]} />
+          <meshStandardMaterial
+            map={corkBoardTexture}
+            emissive="#fff7e8"
+            emissiveMap={corkBoardTexture}
+            emissiveIntensity={isLampOnlyMode ? 0.08 : 0.42}
+            roughness={0.88}
+            metalness={0}
+          />
         </mesh>
-        <mesh position={[0, -0.62, 0.045]} castShadow>
-          <boxGeometry args={[2.12, 0.04, 0.09]} />
-          <meshStandardMaterial color="#2a1e17" roughness={0.75} />
+        <mesh position={[0, -0.63, 0.04]} castShadow>
+          <boxGeometry args={[2.14, 0.036, 0.07]} />
+          <meshStandardMaterial color="#1f232c" roughness={0.62} metalness={0.35} />
         </mesh>
+        <BoardPictureLight width={1.06} y={0.75} lit={!isLampOnlyMode} />
       </group>
 
       {/* Precinct Water Cooler on the East Wall (grounded at y = 0, clear of door threshold) */}

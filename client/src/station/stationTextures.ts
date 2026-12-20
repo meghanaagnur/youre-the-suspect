@@ -28,11 +28,12 @@ export function createTownMapTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    ctx.fillStyle = '#141923';
+    // Crisp dark charcoal board matching the intro room (no brown/yellow wash)
+    ctx.fillStyle = '#14161C';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle blueprint grid
-    ctx.strokeStyle = 'rgba(242, 239, 230, 0.08)';
+    // Subtle hairline architectural grid
+    ctx.strokeStyle = 'rgba(242, 239, 230, 0.045)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= canvas.width; x += 48) {
       ctx.beginPath();
@@ -47,47 +48,45 @@ export function createTownMapTexture(): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    ctx.strokeStyle = '#F2B33D';
-    ctx.lineWidth = 6;
+    // Thin cream outer border
+    ctx.strokeStyle = 'rgba(242, 239, 230, 0.32)';
+    ctx.lineWidth = 3;
     ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
 
-    ctx.fillStyle = '#F2EFE6';
-    ctx.font = 'bold 58px Oswald, sans-serif';
+    // Header: cream Oswald title + small amber Special Elite case tag
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('MUSEUM FLOOR PLAN', canvas.width / 2, 74);
+    ctx.fillStyle = '#F2EFE6';
+    ctx.font = 'bold 48px Oswald, sans-serif';
+    ctx.fillText('MUSÉE LUMIÈRE · FLOOR PLAN', canvas.width / 2, 74);
 
     ctx.fillStyle = '#F2B33D';
     ctx.font = '21px "Special Elite", monospace';
-    ctx.fillText(
-      `MUSÉE LUMIÈRE · PARIS · CASE ${STORY_CASE.crime.id}`,
-      canvas.width / 2,
-      122
-    );
+    ctx.fillText(`CASE ${STORY_CASE.crime.id}`, canvas.width / 2, 118);
 
-    const scaleX = (x: number) => 92 + (x / 800) * 840;
-    const scaleY = (y: number) => 165 + (y / 420) * 410;
+    const scaleX = (x: number) => 86 + (x / 800) * 852;
+    const scaleY = (y: number) => 152 + (y / 420) * 432;
     const locMap = new Map(STORY_CASE.locations.map((l) => [l.id, l]));
 
-    // Architectural room footprints
+    // Room boxes drawn in thin cream lines (Grand Gallery outlined in red)
     for (const loc of STORY_CASE.locations) {
       const lx = scaleX(loc.x);
       const ly = scaleY(loc.y);
-      const rw = (loc.roomW / 800) * 840;
-      const rh = (loc.roomH / 420) * 410;
+      const rw = (loc.roomW / 800) * 852;
+      const rh = (loc.roomH / 420) * 432;
       const isCrime = loc.id === 'grand-gallery';
-      ctx.fillStyle = isCrime ? 'rgba(229, 72, 77, 0.16)' : 'rgba(26, 32, 44, 0.85)';
-      ctx.strokeStyle = isCrime ? '#E5484D' : 'rgba(242, 179, 61, 0.65)';
-      ctx.lineWidth = isCrime ? 3.5 : 2.2;
+      ctx.fillStyle = isCrime ? 'rgba(229, 72, 77, 0.14)' : '#1a1d26';
+      ctx.strokeStyle = isCrime ? '#E5484D' : 'rgba(242, 239, 230, 0.8)';
+      ctx.lineWidth = isCrime ? 4 : 2.2;
       ctx.fillRect(lx - rw / 2, ly - rh / 2, rw, rh);
       ctx.strokeRect(lx - rw / 2, ly - rh / 2, rw, rh);
     }
 
-    // Dashed routes
+    // Dashed amber walking routes
     ctx.save();
-    ctx.setLineDash([12, 9]);
-    ctx.strokeStyle = 'rgba(242, 179, 61, 0.68)';
-    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = '#F2B33D';
+    ctx.lineWidth = 3.5;
     for (const route of STORY_CASE.routes) {
       const from = locMap.get(route.from);
       const to = locMap.get(route.to);
@@ -99,8 +98,8 @@ export function createTownMapTexture(): THREE.CanvasTexture {
     }
     ctx.restore();
 
-    // Route minute pills
-    ctx.font = 'bold 19px "Special Elite", monospace';
+    // Walking times in Special Elite inside small cream tags
+    ctx.font = 'bold 18px "Special Elite", monospace';
     for (const route of STORY_CASE.routes) {
       const from = locMap.get(route.from);
       const to = locMap.get(route.to);
@@ -109,29 +108,47 @@ export function createTownMapTexture(): THREE.CanvasTexture {
       const my =
         (scaleY(from.y) + scaleY(to.y)) / 2 +
         (route.id === 'kitchen-gallery' || route.id === 'dock-gallery' ? -18 : 0);
-      ctx.fillStyle = '#121620';
-      ctx.fillRect(mx - 36, my - 15, 72, 30);
-      ctx.strokeStyle = '#F2B33D';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(mx - 36, my - 15, 72, 30);
+      const label = `${route.minutes} min`;
+      const tagW = 78;
+      const tagH = 28;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillRect(mx - tagW / 2 + 2, my - tagH / 2 + 3, tagW, tagH);
       ctx.fillStyle = '#F2EFE6';
-      ctx.fillText(`${route.minutes} min`, mx, my + 2);
+      ctx.fillRect(mx - tagW / 2, my - tagH / 2, tagW, tagH);
+      ctx.fillStyle = '#14161C';
+      ctx.fillText(label, mx, my + 2);
     }
 
-    // Location markers
+    // Room names in bold cream Oswald + red pushpin on Grand Gallery
     for (const loc of STORY_CASE.locations) {
       const lx = scaleX(loc.x);
       const ly = scaleY(loc.y);
-      const color = loc.id === 'grand-gallery' ? '#E5484D' : '#F2B33D';
-
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(lx, ly, 9, 0, Math.PI * 2);
-      ctx.fill();
+      const isCrime = loc.id === 'grand-gallery';
 
       ctx.fillStyle = '#F2EFE6';
-      ctx.font = 'bold 21px Oswald, sans-serif';
-      ctx.fillText(loc.name.toUpperCase(), lx, ly - 22);
+      ctx.font = 'bold 24px Oswald, sans-serif';
+      ctx.fillText(loc.name.toUpperCase(), lx, isCrime ? ly - 24 : ly - 14);
+
+      if (isCrime) {
+        // Red pushpin marking the Grand Gallery theft site
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.arc(lx + 2, ly + 8, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#E5484D';
+        ctx.beginPath();
+        ctx.arc(lx, ly + 6, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f9b9bb';
+        ctx.beginPath();
+        ctx.arc(lx - 3, ly + 3, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#F2EFE6';
+        ctx.beginPath();
+        ctx.arc(lx, ly + 10, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -423,105 +440,204 @@ export function createCorkBoardTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Warm aged cork base
-    ctx.fillStyle = '#755638';
+    // Dark charcoal case board matching the floor plan and intro room (no brown cork)
+    ctx.fillStyle = '#14161C';
     ctx.fillRect(0, 0, w, h);
 
-    // Cork grain speckles
-    for (let i = 0; i < 3600; i += 1) {
-      const x = (i * 97 + Math.floor(i / 17) * 31) % w;
-      const y = (i * 53 + Math.floor(i / 13) * 19) % h;
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(42, 28, 15, 0.22)' : 'rgba(182, 146, 102, 0.16)';
-      ctx.fillRect(x, y, 4, 3);
+    // Subtle hairline backing border & grid
+    ctx.strokeStyle = 'rgba(242, 239, 230, 0.04)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= w; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
     }
+    for (let y = 0; y <= h; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(242, 239, 230, 0.28)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
 
-    // Pinned Polaroid photos & Musée Lumière case cards
-    const cards: { x: number; y: number; cw: number; ch: number; rot: number; label: string; dark?: boolean }[] = [
-      { x: 95, y: 78, cw: 170, ch: 185, rot: -0.05, label: 'GRAND GALLERY', dark: true },
-      { x: 355, y: 65, cw: 185, ch: 135, rot: 0.04, label: 'KEYCARD 21:41' },
-      { x: 625, y: 80, cw: 165, ch: 185, rot: -0.03, label: 'KITCHEN 21:38', dark: true },
-      { x: 830, y: 120, cw: 150, ch: 150, rot: 0.07, label: 'TERRACE 21:45' },
-      { x: 185, y: 315, cw: 195, ch: 145, rot: 0.03, label: 'CELLAR LOG' },
-      { x: 470, y: 295, cw: 180, ch: 195, rot: -0.04, label: 'MONA LISA', dark: true },
-      { x: 745, y: 330, cw: 190, ch: 145, rot: 0.02, label: 'DOCK CRATE 21:55' },
-    ];
+    // Header
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#F2B33D';
+    ctx.font = '18px "Special Elite", monospace';
+    ctx.fillText(`CASE ${STORY_CASE.crime.id} · INVESTIGATION BOARD`, w / 2, 50);
+    ctx.fillStyle = '#F2EFE6';
+    ctx.font = 'bold 34px Oswald, sans-serif';
+    ctx.fillText('THE MONA LISA SWITCH', w / 2, 86);
 
-    const pins: [number, number][] = [];
+    const drawPin = (px: number, py: number) => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      ctx.beginPath();
+      ctx.arc(px + 2, py + 3, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#E5484D';
+      ctx.beginPath();
+      ctx.arc(px, py, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f8bbbd';
+      ctx.beginPath();
+      ctx.arc(px - 2.5, py - 2.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    };
 
-    for (const c of cards) {
+    const drawSilhouetteCard = (
+      cx: number,
+      cy: number,
+      rot: number,
+      label: string,
+      sub: string
+    ) => {
+      const cw = 186;
+      const ch = 202;
       ctx.save();
-      ctx.translate(c.x + c.cw / 2, c.y + c.ch / 2);
-      ctx.rotate(c.rot);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-      ctx.fillRect(-c.cw / 2 + 6, -c.ch / 2 + 8, c.cw, c.ch);
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.fillRect(-cw / 2 + 6, -ch / 2 + 8, cw, ch);
+      ctx.fillStyle = '#F2EFE6';
+      ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
 
-      ctx.fillStyle = '#EAE3D2';
-      ctx.fillRect(-c.cw / 2, -c.ch / 2, c.cw, c.ch);
+      // Blank suspect photo frame
+      ctx.fillStyle = '#1b1f29';
+      ctx.fillRect(-cw / 2 + 12, -ch / 2 + 22, cw - 24, 126);
+      // Blocky head-and-shoulders silhouette
+      ctx.fillStyle = '#333a49';
+      ctx.fillRect(-26, -ch / 2 + 44, 52, 50);
+      ctx.fillRect(-48, -ch / 2 + 98, 96, 50);
 
-      if (c.dark) {
-        // Dark photo frame inside polaroid
-        ctx.fillStyle = '#202632';
-        ctx.fillRect(-c.cw / 2 + 12, -c.ch / 2 + 16, c.cw - 24, c.ch - 56);
-        ctx.fillStyle = 'rgba(242, 179, 61, 0.25)';
-        ctx.beginPath();
-        ctx.arc(0, -14, 28, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // Typewritten note lines
-        ctx.fillStyle = '#5c5850';
-        for (let ly = -c.ch / 2 + 48; ly < c.ch / 2 - 22; ly += 18) {
-          ctx.fillRect(-c.cw / 2 + 16, ly, c.cw - 36, 4);
-        }
-      }
+      // Small question mark glyph
+      ctx.fillStyle = 'rgba(242, 239, 230, 0.55)';
+      ctx.font = 'bold 28px Oswald, sans-serif';
+      ctx.fillText('?', 0, -ch / 2 + 72);
 
-      ctx.fillStyle = '#23201c';
-      ctx.font = 'bold 17px "Special Elite", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(c.label, 0, c.ch / 2 - 16);
+      // Cream label below photo
+      ctx.fillStyle = '#14161C';
+      ctx.font = 'bold 18px Oswald, sans-serif';
+      ctx.fillText(label, 0, ch / 2 - 34);
+      ctx.fillStyle = '#575d69';
+      ctx.font = '13px "Special Elite", monospace';
+      ctx.fillText(sub, 0, ch / 2 - 14);
       ctx.restore();
+    };
 
-      pins.push([c.x + c.cw / 2, c.y + 16]);
-    }
+    // Pin anchors for the 4 main cards
+    const pEmptyFrame: [number, number] = [245, 134];
+    const pNote: [number, number] = [772, 134];
+    const pSuspect1: [number, number] = [318, 336];
+    const pSuspect2: [number, number] = [712, 336];
 
-    // Criss-crossing red investigation string
-    ctx.strokeStyle = '#D93B3F';
-    ctx.lineWidth = 4;
-    const links: [number, number][] = [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-      [0, 4],
-      [4, 5],
-      [1, 5],
-      [5, 6],
-      [2, 6],
-      [3, 6],
+    // 1. Mona Lisa Empty Frame card (upper-left)
+    ctx.save();
+    ctx.translate(245, 224);
+    ctx.rotate(-0.04);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillRect(-130 + 6, -96 + 8, 260, 192);
+    ctx.fillStyle = '#F2EFE6';
+    ctx.fillRect(-130, -96, 260, 192);
+    // Dark wall inside card
+    ctx.fillStyle = '#181c26';
+    ctx.fillRect(-114, -74, 228, 126);
+    // Empty ornate frame outline in amber
+    ctx.strokeStyle = '#F2B33D';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(-58, -58, 116, 94);
+    ctx.strokeStyle = 'rgba(242, 239, 230, 0.35)';
+    ctx.setLineDash([6, 5]);
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(-48, -48, 96, 74);
+    ctx.setLineDash([]);
+    // Red STOLEN stamp angled inside the empty frame
+    ctx.save();
+    ctx.translate(0, -10);
+    ctx.rotate(-0.18);
+    ctx.strokeStyle = '#E5484D';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-42, -14, 84, 28);
+    ctx.fillStyle = '#E5484D';
+    ctx.font = 'bold 17px Oswald, sans-serif';
+    ctx.fillText('STOLEN', 0, 2);
+    ctx.restore();
+    ctx.fillStyle = '#14161C';
+    ctx.font = 'bold 18px Oswald, sans-serif';
+    ctx.fillText('MONA LISA · EMPTY FRAME', 0, 74);
+    ctx.restore();
+
+    // 2. 23:10 "Forgery Spotted" cream note card (upper-right)
+    ctx.save();
+    ctx.translate(772, 214);
+    ctx.rotate(0.035);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fillRect(-142 + 6, -86 + 8, 284, 172);
+    ctx.fillStyle = '#F2EFE6';
+    ctx.fillRect(-142, -86, 284, 172);
+    ctx.fillStyle = '#E5484D';
+    ctx.fillRect(-142, -86, 284, 8);
+    ctx.font = 'bold 26px Oswald, sans-serif';
+    ctx.fillText('23:10 · FORGERY SPOTTED', 0, -40);
+    ctx.fillStyle = '#1c1f26';
+    ctx.font = '16px "Special Elite", monospace';
+    ctx.fillText('Varnish wrong on gallery wall.', 0, 2);
+    ctx.fillText('Original canvas is missing.', 0, 28);
+    ctx.fillStyle = '#5a606c';
+    ctx.font = '14px "Special Elite", monospace';
+    ctx.fillText('GRAND GALLERY · RESTORER LOG', 0, 62);
+    ctx.restore();
+
+    // 3 & 4. Blank silhouette cards for both suspects (lower row)
+    drawSilhouetteCard(318, 434, 0.03, 'SUSPECT 01', 'CATERING STAFF');
+    drawSilhouetteCard(712, 434, -0.03, 'SUSPECT 02', 'LEO · CATERING');
+
+    // Center cream timeline mini tag linking the crime & suspects
+    ctx.save();
+    ctx.translate(514, 240);
+    ctx.rotate(-0.02);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+    ctx.fillRect(-66 + 3, -24 + 4, 132, 48);
+    ctx.fillStyle = '#F2EFE6';
+    ctx.fillRect(-66, -24, 132, 48);
+    ctx.fillStyle = '#14161C';
+    ctx.font = 'bold 16px "Special Elite", monospace';
+    ctx.fillText('21:38 – 21:55', 0, -5);
+    ctx.fillStyle = '#E5484D';
+    ctx.font = '13px "Special Elite", monospace';
+    ctx.fillText('SWITCH WINDOW', 0, 14);
+    ctx.restore();
+
+    const pCenter: [number, number] = [514, 222];
+
+    // Taut red string connecting empty frame, forgery note, switch tag, and both suspects
+    ctx.strokeStyle = '#E5484D';
+    ctx.lineWidth = 3.5;
+    const links: [[number, number], [number, number]][] = [
+      [pEmptyFrame, pCenter],
+      [pCenter, pNote],
+      [pEmptyFrame, pSuspect1],
+      [pNote, pSuspect2],
+      [pCenter, pSuspect1],
+      [pCenter, pSuspect2],
+      [pSuspect1, pSuspect2],
     ];
     for (const [a, b] of links) {
       ctx.beginPath();
-      ctx.moveTo(pins[a][0], pins[a][1]);
-      ctx.lineTo(pins[b][0], pins[b][1]);
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
       ctx.stroke();
     }
 
-    // Red pushpins on top of string intersections
-    for (const [px, py] of pins) {
-      ctx.fillStyle = '#E5484D';
-      ctx.beginPath();
-      ctx.arc(px, py, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#F7B4B6';
-      ctx.beginPath();
-      ctx.arc(px - 2, py - 2, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Subtle dark vignette around cork board edges
-    const vig = ctx.createRadialGradient(w / 2, h / 2, 160, w / 2, h / 2, w * 0.62);
-    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(1, 'rgba(12, 10, 8, 0.38)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, w, h);
+    // Crisp red pushpins on top of every string junction
+    drawPin(pEmptyFrame[0], pEmptyFrame[1]);
+    drawPin(pNote[0], pNote[1]);
+    drawPin(pCenter[0], pCenter[1]);
+    drawPin(pSuspect1[0], pSuspect1[1]);
+    drawPin(pSuspect2[0], pSuspect2[1]);
   }
 
   const texture = new THREE.CanvasTexture(canvas);

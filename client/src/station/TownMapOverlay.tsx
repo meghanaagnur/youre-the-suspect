@@ -46,10 +46,8 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
       <div className="town-map-modal paper-map">
         <div className="town-map-header">
           <div>
-            <div className="town-map-eyebrow">
-              {STORY_CASE.crime.location.toUpperCase()} · CASE {STORY_CASE.crime.id}
-            </div>
-            <h2 className="town-map-title">MUSEUM FLOOR PLAN</h2>
+            <div className="town-map-eyebrow">CASE {STORY_CASE.crime.id}</div>
+            <h2 className="town-map-title">MUSÉE LUMIÈRE · FLOOR PLAN</h2>
           </div>
           <button type="button" className="btn-secondary" onClick={onClose}>
             Close [M / E / ESC]
@@ -64,16 +62,10 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
             role="img"
             aria-label="Musée Lumière floor plan showing 5 rooms and walking times in minutes"
           >
-            <defs>
-              <radialGradient id="paperVignette" cx="50%" cy="50%" r="68%">
-                <stop offset="0%" stopColor="#202633" />
-                <stop offset="100%" stopColor="#10141c" />
-              </radialGradient>
-            </defs>
-            <rect width="800" height="420" fill="url(#paperVignette)" />
+            <rect width="800" height="420" fill="#14161C" />
 
             {/* Subtle architectural drafting grid */}
-            <g stroke="rgba(242,239,230,0.055)" strokeWidth="1">
+            <g stroke="rgba(242,239,230,0.045)" strokeWidth="1">
               {[80, 160, 240, 320, 400, 480, 560, 640, 720].map((x) => (
                 <line key={x} x1={x} y1="0" x2={x} y2="420" />
               ))}
@@ -82,16 +74,16 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
               ))}
             </g>
 
-            {/* Outer Musée Lumière wing perimeter blueprint frame */}
+            {/* Outer Musée Lumière wing perimeter thin cream border */}
             <rect
               x="44"
               y="38"
               width="712"
               height="344"
-              rx="3"
-              fill="rgba(242, 239, 230, 0.025)"
-              stroke="rgba(242, 179, 61, 0.28)"
-              strokeWidth="2"
+              rx="2"
+              fill="none"
+              stroke="rgba(242, 239, 230, 0.28)"
+              strokeWidth="1.5"
             />
             <text
               x="60"
@@ -120,13 +112,11 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
               </text>
             </g>
 
-            {/* Architectural room footprints */}
+            {/* Room footprints: thin cream lines (Grand Gallery outlined in red) */}
             {STORY_CASE.locations.map((loc) => {
               const isCrimeScene = loc.id === 'grand-gallery';
-              const stroke = isCrimeScene ? '#E5484D' : 'rgba(242, 179, 61, 0.62)';
-              const fill = isCrimeScene
-                ? 'rgba(229, 72, 77, 0.12)'
-                : 'rgba(26, 32, 44, 0.84)';
+              const stroke = isCrimeScene ? '#E5484D' : 'rgba(242, 239, 230, 0.8)';
+              const fill = isCrimeScene ? 'rgba(229, 72, 77, 0.14)' : '#1a1d26';
               return (
                 <g key={`room-${loc.id}`}>
                   <rect
@@ -134,28 +124,16 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
                     y={loc.y - loc.roomH / 2}
                     width={loc.roomW}
                     height={loc.roomH}
-                    rx="3"
+                    rx="2"
                     fill={fill}
                     stroke={stroke}
-                    strokeWidth={isCrimeScene ? 2.2 : 1.5}
-                  />
-                  {/* Inner architectural wall double-line */}
-                  <rect
-                    x={loc.x - loc.roomW / 2 + 5}
-                    y={loc.y - loc.roomH / 2 + 5}
-                    width={loc.roomW - 10}
-                    height={loc.roomH - 10}
-                    rx="1"
-                    fill="none"
-                    stroke={stroke}
-                    strokeOpacity="0.28"
-                    strokeWidth="1"
+                    strokeWidth={isCrimeScene ? 2.4 : 1.5}
                   />
                 </g>
               );
             })}
 
-            {/* Dashed walking routes + midpoint minute badges */}
+            {/* Dashed amber walking routes + Special Elite walking times in small cream tags */}
             {STORY_CASE.routes.map((route) => {
               const from = locationMap.get(route.from);
               const to = locationMap.get(route.to);
@@ -188,28 +166,26 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
                     x2={to.x}
                     y2={to.y}
                     stroke="#F2B33D"
-                    strokeOpacity="0.68"
+                    strokeOpacity="0.92"
                     strokeWidth="2.4"
-                    strokeDasharray="7 6"
+                    strokeDasharray="8 6"
                   />
                   <g transform={`translate(${midX + offsetX}, ${midY + offsetY})`}>
                     <rect
                       x={-pillW / 2}
-                      y="-12"
+                      y="-11"
                       width={pillW}
-                      height="24"
-                      rx="4"
-                      fill="#121620"
-                      stroke="#F2B33D"
-                      strokeOpacity="0.78"
-                      strokeWidth="1.2"
+                      height="22"
+                      rx="2"
+                      fill="#F2EFE6"
                     />
                     <text
                       x="0"
                       y="4"
                       textAnchor="middle"
-                      fill="#F2EFE6"
+                      fill="#14161C"
                       fontSize="11"
+                      fontWeight="bold"
                       fontFamily="Special Elite, monospace"
                     >
                       {hasNote ? `${route.minutes} min · Corridor` : `${route.minutes} min`}
@@ -219,20 +195,27 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
               );
             })}
 
-            {/* Room labels & center markers */}
+            {/* Room labels in cream Oswald + red pushpin on Grand Gallery */}
             {STORY_CASE.locations.map((loc) => {
               const isCrimeScene = loc.id === 'grand-gallery';
-              const color = isCrimeScene ? '#E5484D' : '#F2B33D';
 
               return (
                 <g key={loc.id} transform={`translate(${loc.x}, ${loc.y})`}>
-                  <circle r="6" fill={color} />
+                  {isCrimeScene ? (
+                    <>
+                      <circle cx="1" cy="3" r="8" fill="rgba(0,0,0,0.45)" />
+                      <circle r="7.5" fill="#E5484D" />
+                      <circle cx="-2" cy="-2" r="2.2" fill="#f9b9bb" />
+                    </>
+                  ) : (
+                    <circle r="4" fill="#F2EFE6" />
+                  )}
                   <text
                     x="0"
-                    y="-14"
+                    y="-15"
                     textAnchor="middle"
                     fill="#F2EFE6"
-                    fontSize="15"
+                    fontSize="15.5"
                     fontWeight="bold"
                     fontFamily="Oswald, sans-serif"
                     letterSpacing="1"
@@ -243,8 +226,8 @@ export function TownMapOverlay({ open, onClose }: TownMapOverlayProps) {
                     x="0"
                     y="24"
                     textAnchor="middle"
-                    fill="#C9CED8"
-                    fontSize="10.5"
+                    fill="rgba(242, 239, 230, 0.72)"
+                    fontSize="10"
                     fontFamily="Special Elite, monospace"
                   >
                     {loc.subtitle}

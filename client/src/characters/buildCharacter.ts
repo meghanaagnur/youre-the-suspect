@@ -430,20 +430,21 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
 
   switch (spec.hairStyle) {
     case 'inspector-grey-temples': {
-      hair.add(makeHairBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.36, -0.01]));
+      // Depth 0.44 at z = -0.006 keeps the hair front face 1.4 cm proud of headCube (+0.20) to prevent z-fighting stripes.
+      hair.add(makeHairBox(0.44, 0.14, 0.44, spec.hairColor, [0, 0.36, -0.006]));
       hair.add(makeHairBox(0.44, 0.22, 0.12, spec.hairColor, [0, 0.24, -0.17]));
       const grey = spec.templeGreyColor ?? '#b8c0cc';
       // Signature grey hair blocks at both temples
       hair.add(makeHairBox(0.05, 0.13, 0.15, grey, [-0.215, 0.24, 0.02]));
       hair.add(makeHairBox(0.05, 0.13, 0.15, grey, [0.215, 0.24, 0.02]));
-      // Salt-and-pepper crown, side, and back flecks (muted slate greys + no self-shadowing)
+      // Salt-and-pepper crown, side, and back flecks seated cleanly above the hair surface (no z-fighting / no self-shadowing)
       if (spec.accessories.saltAndPepperHair) {
         const flecks = [
-          makeHairBox(0.14, 0.025, 0.12, '#626975', [-0.11, 0.422, 0.05]),
-          makeHairBox(0.12, 0.025, 0.1, '#717987', [0.09, 0.422, -0.02]),
-          makeHairBox(0.11, 0.022, 0.11, '#585f6b', [0.02, 0.421, 0.11]),
-          makeHairBox(0.12, 0.07, 0.04, '#6d7582', [-0.11, 0.29, -0.225]),
-          makeHairBox(0.1, 0.06, 0.04, '#5e6572', [0.1, 0.22, -0.225]),
+          makeHairBox(0.14, 0.016, 0.12, '#626975', [-0.11, 0.439, 0.05]),
+          makeHairBox(0.12, 0.016, 0.1, '#717987', [0.09, 0.439, -0.02]),
+          makeHairBox(0.11, 0.016, 0.11, '#585f6b', [0.02, 0.439, 0.11]),
+          makeHairBox(0.12, 0.07, 0.024, '#6d7582', [-0.11, 0.29, -0.242]),
+          makeHairBox(0.1, 0.06, 0.024, '#5e6572', [0.1, 0.22, -0.242]),
         ];
         for (const fleck of flecks) {
           fleck.castShadow = false;
