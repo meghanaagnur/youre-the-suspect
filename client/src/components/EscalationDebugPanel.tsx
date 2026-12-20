@@ -24,6 +24,7 @@ interface EscalationDebugPanelProps {
   onSkipToFinalQuestion: () => void;
   onJumpToBooking?: () => void;
   onJumpToWalkFree?: () => void;
+  onCycleEvidence?: () => void;
 }
 
 /**
@@ -39,6 +40,7 @@ export function EscalationDebugPanel({
   onSkipToFinalQuestion,
   onJumpToBooking,
   onJumpToWalkFree,
+  onCycleEvidence,
 }: EscalationDebugPanelProps) {
   const [expanded, setExpanded] = useState(false);
   const tier = getEscalationTier(suspicion);
@@ -135,6 +137,15 @@ export function EscalationDebugPanel({
                 onClick={onJumpToWalkFree}
               >
                 [W] Walk Free
+              </button>
+            )}
+            {onCycleEvidence && (
+              <button
+                type="button"
+                className="escalation-debug-btn"
+                onClick={onCycleEvidence}
+              >
+                [E] Next Clue
               </button>
             )}
           </div>

@@ -1039,14 +1039,22 @@ export function StationArchitecture({
         z={-2.8}
         intensity={isLampOnlyMode ? 96 : 125}
         distance={isLampOnlyMode ? 9.5 : 13}
-        angle={isLampOnlyMode ? 0.56 : 0.76}
+        angle={isLampOnlyMode ? 0.68 : 0.76}
         poolOpacity={isLampOnlyMode ? 0.28 : 0.22}
         cordLength={1.05}
         flicker={shouldLampFlicker && !closingDramaActive}
         flickerOnceTrigger={closingFlickerTrigger}
       />
-      {/* Warm stage fill (switched off in Tier 4 so ONLY the hanging lamp lights the room) */}
-      {!isLampOnlyMode && (
+      {/* Subtle warm table-bounce in Tier 4 so Moreau's face remains dramatically readable under the lamp */}
+      {isLampOnlyMode ? (
+        <pointLight
+          position={[-0.85, 1.15, -2.65]}
+          color="#f2b33d"
+          intensity={10}
+          distance={3.6}
+          decay={1.8}
+        />
+      ) : (
         <pointLight
           position={[-0.6, 2.55, -2.1]}
           color="#ffe1a8"

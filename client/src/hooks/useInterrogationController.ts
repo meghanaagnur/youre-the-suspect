@@ -49,6 +49,7 @@ export interface InterrogationController {
   skipToFinalQuestionForTest: () => void;
   jumpToBookingForTest: () => void;
   jumpToWalkFreeForTest: () => void;
+  cycleEvidenceForTest: () => void;
 }
 
 /**
@@ -1188,6 +1189,21 @@ export function useInterrogationController(
     );
   }, [buildImmediateClosingFallback, dispatch, finalizeVerdict]);
 
+  /** `?test=1` helper: reveals the next unrevealed evidence item (`E1 -> E5`) for visual QA. */
+  const cycleEvidenceForTest = useCallback(() => {
+    const order: EvidenceId[] = ['E1', 'E2', 'E3', 'E4', 'E5'];
+    const revealed = stateRef.current.revealedEvidence;
+    const nextId = order.find((id) => !revealed.includes(id)) ?? order[0];
+    logCall('useInterrogationController.cycleEvidenceForTest', { nextId });
+    dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: nextId });
+    if (evidenceToastTimerRef.current !== null) {
+      window.clearTimeout(evidenceToastTimerRef.current);
+    }
+    evidenceToastTimerRef.current = window.setTimeout(() => {
+      dispatch({ type: 'DISMISS_EVIDENCE_CARD' });
+    }, CONFIG.UI_TIMINGS.EVIDENCE_TOAST_MS);
+  }, [dispatch]);
+
   /** `?test=1` helper: jumps straight to the Walk-Free final screen (`W` key). */
   const jumpToWalkFreeForTest = useCallback(() => {
     logCall('useInterrogationController.jumpToWalkFreeForTest', {});
@@ -1450,5 +1466,6 @@ export function useInterrogationController(
     skipToFinalQuestionForTest,
     jumpToBookingForTest,
     jumpToWalkFreeForTest,
+    cycleEvidenceForTest,
   };
 }
