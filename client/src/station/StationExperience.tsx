@@ -72,6 +72,7 @@ export function StationExperience({
   const [doorDistance, setDoorDistance] = useState<number>(99);
   const [caseFileExpanded, setCaseFileExpanded] = useState(false);
   const [interrogationStoryOpen, setInterrogationStoryOpen] = useState(false);
+  const [transitionSubtitle, setTransitionSubtitle] = useState<string | null>(null);
   const [spawnRequest, setSpawnRequest] = useState<{ id: number; x: number; z: number } | null>(
     null
   );
@@ -116,7 +117,6 @@ export function StationExperience({
   const nearbyRef = useRef<StationInteractable | null>(null);
   const eavesdropRef = useRef(eavesdrop);
   const machineRef = useRef(machineState);
-  const lockedTimerRef = useRef<number | null>(null);
   const transitionTimerRef = useRef<number | null>(null);
   const spawnCounterRef = useRef(0);
 
@@ -127,19 +127,8 @@ export function StationExperience({
   useEffect(() => {
     logStationLayoutReady();
     return () => {
-      if (lockedTimerRef.current !== null) window.clearTimeout(lockedTimerRef.current);
       if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
     };
-  }, []);
-
-  const showLockedToast = useCallback((message: string) => {
-    machineDispatch({ type: 'SHOW_LOCKED_MESSAGE', message });
-    if (lockedTimerRef.current !== null) {
-      window.clearTimeout(lockedTimerRef.current);
-    }
-    lockedTimerRef.current = window.setTimeout(() => {
-      machineDispatch({ type: 'CLEAR_LOCKED_MESSAGE' });
-    }, CONFIG.STATION.LOCKED_TOAST_MS);
   }, []);
 
   const handleCloseMap = useCallback(() => {
@@ -171,14 +160,17 @@ export function StationExperience({
   const handleEnterInterrogation = useCallback(() => {
     const knockCost = eavesdropRef.current.knockSuspicionPenalty;
     const vouchCost = eavesdropRef.current.vouchingSuspicionPenalty;
+    const suspectName = gameState.suspects.suspect1.trim() || CONFIG.DEFAULTS.SUSPECT_1_PLACEHOLDER;
     logCall('StationExperience.handleEnterInterrogation', {
       knockSucceeded: eavesdropRef.current.knockSucceeded,
       leoVouched: eavesdropRef.current.leoVouched,
       knockCost,
       vouchCost,
+      suspectName,
     });
     setCaseFileExpanded(false);
     setInterrogationStoryOpen(false);
+    setTransitionSubtitle(`Moreau: "${suspectName}. Entrez."`);
     machineDispatch({ type: 'START_ENTER_INTERROGATION' });
 
     if (transitionTimerRef.current !== null) {
@@ -201,9 +193,10 @@ export function StationExperience({
         });
       }
       gameDispatch({ type: 'SET_SCREEN', screen: 'interrogation' });
+      setTransitionSubtitle(null);
       machineDispatch({ type: 'COMPLETE_ENTER_INTERROGATION' });
-    }, CONFIG.STATION.TRANSITION_FADE_MS);
-  }, [gameDispatch]);
+    }, CONFIG.EAVESDROP.AUTO_ENTER_SUBTITLE_MS);
+  }, [gameDispatch, gameState.suspects.suspect1]);
 
   const handleLeaveRoom = useCallback(() => {
     logCall('StationExperience.handleLeaveRoom', {});
@@ -251,15 +244,7 @@ export function StationExperience({
       }
       return;
     }
-
-    if (target.id === 'interrogation-door') {
-      if (ev.phase !== 'unlocked') {
-        showLockedToast('Wait for your turn — Leo is inside.');
-        return;
-      }
-      handleEnterInterrogation();
-    }
-  }, [handleEnterInterrogation, showLockedToast]);
+  }, []);
 
   const handleRestart = useCallback(() => {
     logCall('StationExperience.handleRestart', {});
@@ -290,11 +275,6 @@ export function StationExperience({
   if (nearby) {
     if (nearby.id === 'glass-wall') {
       nearbyPrompt = eavesdrop.isKnockWindowOpen ? '[E] Knock on the glass' : null;
-    } else if (nearby.id === 'interrogation-door') {
-      nearbyPrompt =
-        eavesdrop.phase === 'unlocked'
-          ? '[E] Your turn'
-          : '[E] Interrogation room (wait your turn)';
     } else {
       nearbyPrompt = nearby.prompt;
     }
@@ -317,6 +297,7 @@ export function StationExperience({
               : null
           }
           isKnockWindowOpen={eavesdrop.isKnockWindowOpen}
+          isDoorUnlocked={eavesdrop.phase === 'unlocked'}
           rohanEnterProgress={eavesdrop.rohanEnterProgress}
           rohanExitProgress={eavesdrop.rohanExitProgress}
           cctvBlackAndWhite={
@@ -330,6 +311,7 @@ export function StationExperience({
           leoAudioRef={leoAudioRef}
           onNearbyChange={setNearby}
           onDoorDistanceChange={setDoorDistance}
+          onAutoEnterDoor={handleEnterInterrogation}
         />
       )}
 
@@ -384,8 +366,9 @@ export function StationExperience({
           onToggleInterrogationStory={handleToggleCaseFile}
           nearbyPrompt={alibiPrep.isActive ? null : nearbyPrompt}
           unlockNotice={
-            eavesdrop.unlockNoticeVisible ? 'Your turn. Press [E] at the door to enter.' : null
+            eavesdrop.unlockNoticeVisible ? 'Your turn. Walk to the door to enter.' : null
           }
+          transitionSubtitle={transitionSubtitle}
           agreedStory={alibiPrep.agreedStory}
           isExtractingStory={alibiPrep.isExtracting}
           isStoryFrozen={alibiPrep.isFrozen}

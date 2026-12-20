@@ -703,11 +703,11 @@ export function StationArchitecture({
   const corkBoardTexture = useMemo(() => createCorkBoardTexture(), []);
   const clockTexture = useMemo(() => createWallClockTexture(), []);
   const doorOccupiedSign = useMemo(
-    () => createSignTexture('INTERROGATION', 'OCCUPIED · WAIT YOUR TURN', '#F2B33D'),
+    () => createSignTexture('INTERROGATION', 'OCCUPIED', '#E5484D'),
     []
   );
   const doorYourTurnSign = useMemo(
-    () => createSignTexture('INTERROGATION', 'YOUR TURN · PRESS [E]', '#F2B33D'),
+    () => createSignTexture('INTERROGATION', 'YOUR TURN · WALK IN', '#F2B33D'),
     []
   );
   const exitSignTexture = useMemo(
@@ -840,7 +840,7 @@ export function StationArchitecture({
         <DoorFrame
           width={1.16}
           height={2.24}
-          highlighted={nearbyInteractableId === 'interrogation-door'}
+          highlighted={isDoorUnlocked}
         />
         {/* Door leaf swings slightly ajar while Rohan walks through */}
         <group

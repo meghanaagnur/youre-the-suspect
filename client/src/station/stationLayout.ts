@@ -21,8 +21,7 @@ import { logCall } from '../utils/logger.js';
 export type StationInteractableId =
   | 'town-map'
   | 'hall-bench'
-  | 'glass-wall'
-  | 'interrogation-door';
+  | 'glass-wall';
 
 /** Axis-aligned 2D rectangle on the XZ floor plane. */
 export interface FloorBounds {
@@ -99,13 +98,23 @@ export const STATION_INTERACTABLES: readonly StationInteractable[] = [
     minX: -3.3,
     maxX: 2.1,
   },
-  {
-    id: 'interrogation-door',
-    prompt: '[E] Your turn',
-    x: CONFIG.EAVESDROP.DOOR_POSITION.x,
-    z: 0.55,
-  },
 ] as const;
+
+/**
+ * Computes horizontal distance in meters from `(x, z)` to the huge 6 m glass wall segment.
+ * Used for proximity eavesdrop subtitles anywhere within ~3 m of the glass.
+ *
+ * @param x - Player world X coordinate.
+ * @param z - Player world Z coordinate.
+ * @returns Euclidean distance in meters to the nearest point on the glass wall.
+ */
+export function distanceToGlassWall(x: number, z: number): number {
+  const halfW = CONFIG.MIRROR.PANE_WIDTH / 2;
+  const minX = CONFIG.MIRROR.PANE_CENTER_X - halfW;
+  const maxX = CONFIG.MIRROR.PANE_CENTER_X + halfW;
+  const clampedX = Math.max(minX, Math.min(maxX, x));
+  return Math.hypot(clampedX - x, 0 - z);
+}
 
 /**
  * Computes horizontal distance in meters from `(x, z)` to the single Interrogation Room door.

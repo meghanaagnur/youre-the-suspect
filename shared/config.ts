@@ -304,13 +304,13 @@ export const CONFIG = {
     /** Third-person follow camera distance behind the player in meters. */
     CAMERA_DISTANCE: 3.6,
     /** Third-person follow camera elevation above floor in meters. */
-    CAMERA_HEIGHT: 2.28,
+    CAMERA_HEIGHT: 2.05,
     /** Slight over-the-shoulder X offset so the player sits lower-left of center. */
     CAMERA_SHOULDER_OFFSET_X: 0.65,
     /** Horizontal look-ahead offset so the hall & glass wall ahead are clearly framed. */
     CAMERA_LOOK_OFFSET_X: 0.25,
     /** Vertical look-at height target ahead of the player character. */
-    CAMERA_LOOK_AHEAD_Y: 1.52,
+    CAMERA_LOOK_AHEAD_Y: 1.55,
     /** Forward (-Z) look-at distance ahead of the player character. */
     CAMERA_LOOK_AHEAD_Z: 3.4,
     /** Exponential smoothing factor for the third-person camera follow. */
@@ -335,10 +335,10 @@ export const CONFIG = {
     ALIBI_BENCH_CAMERA_TARGET: { x: -0.45, y: 1.08, z: 3.55 },
     /** Player seated coordinates on the right half of the long wooden Hall bench. */
     BENCH_PLAYER_SIT_POSITION: { x: 0.35, z: 3.55 },
-    /** Fixed seated camera viewing the interrogation room through the raised glass window. */
-    BENCH_WATCH_CAMERA_POSITION: { x: 0.72, y: 2.08, z: 4.35 },
+    /** Fixed seated camera viewing the interrogation room through the glass window (waist up + lamp). */
+    BENCH_WATCH_CAMERA_POSITION: { x: 0.72, y: 1.9, z: 4.35 },
     /** Target point inside the interrogation room from the seated bench camera. */
-    BENCH_WATCH_CAMERA_TARGET: { x: -0.6, y: 1.52, z: -2.75 },
+    BENCH_WATCH_CAMERA_TARGET: { x: -0.6, y: 1.55, z: -2.75 },
     /** Exact top Y surface of the Hall wooden bench seat (center 0.45 + thickness/2 0.06). */
     BENCH_SEAT_TOP_Y: 0.51,
     /** Exact top Y surface of the interrogation suspect chair (center 0.44 + thickness/2 0.035). */
@@ -365,11 +365,15 @@ export const CONFIG = {
    * Checkpoint 2 eavesdrop, knock, and dual-room door settings.
    */
   EAVESDROP: {
-    /** Distance from Door 01 (meters) inside which subtitles render at full opacity. */
-    FULL_OPACITY_DISTANCE: 2.5,
-    /** Distance from Door 01 (meters) at which subtitles fade completely out. */
-    FADE_OUT_DISTANCE: 4.0,
-    /** Team suspicion penalty added when the Inspector hears a knock at the door. */
+    /** Distance from the 6 m glass wall (meters) inside which subtitles render at full opacity. */
+    FULL_OPACITY_DISTANCE: 2.2,
+    /** Distance from the 6 m glass wall (meters) at which subtitles fade completely out (~3 m). */
+    FADE_OUT_DISTANCE: 3.2,
+    /** Distance from the unlocked Interrogation Room door (meters) that triggers auto-enter. */
+    AUTO_ENTER_DISTANCE: 1.2,
+    /** Duration (ms) to hold Moreau's "Name. Entrez." subtitle on the fade curtain before starting. */
+    AUTO_ENTER_SUBTITLE_MS: 1800,
+    /** Team suspicion penalty added when the Inspector hears a knock at the glass. */
     KNOCK_SUSPICION_COST: 5,
     /** Duration to show `*knock*` subtitle on screen (ms). */
     KNOCK_FLASH_MS: 1200,
@@ -593,14 +597,14 @@ export const CONFIG = {
   MIRROR: {
     /** Width of the huge dividing glass/mirror wall in meters (~6 m across the room). */
     PANE_WIDTH: 6.0,
-    /** Raised bottom sill height (meters) so Hall views show only heads, shoulders & lamp. */
-    SILL_HEIGHT: 1.48,
-    /** Top edge height (meters) of the dividing glass window. */
-    TOP_HEIGHT: 4.05,
-    /** Height of the glass/mirror wall in meters (TOP_HEIGHT - SILL_HEIGHT = 2.57 m). */
-    PANE_HEIGHT: 2.57,
-    /** Vertical center height of the pane (1.48 + 2.57 / 2 = 2.765 m). */
-    PANE_CENTER_Y: 2.765,
+    /** Bottom sill height (meters) framing waist-up bodies and arms resting on the table. */
+    SILL_HEIGHT: 1.18,
+    /** Top edge height (meters) sitting just above the hanging lamp shade to hide the ceiling. */
+    TOP_HEIGHT: 2.94,
+    /** Height of the glass/mirror wall in meters (TOP_HEIGHT - SILL_HEIGHT = 1.76 m). */
+    PANE_HEIGHT: 1.76,
+    /** Vertical center height of the pane (1.18 + 1.76 / 2 = 2.06 m). */
+    PANE_CENTER_Y: 2.06,
     /** Horizontal center X of the glass wall (spans X = -3.6 .. +2.4). */
     PANE_CENTER_X: -0.6,
     /** Period (seconds) of the dim officer silhouette appearing behind the mirror in CCTV mode. */

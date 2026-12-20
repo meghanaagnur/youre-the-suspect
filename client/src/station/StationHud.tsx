@@ -29,6 +29,7 @@ interface StationHudProps {
   onToggleInterrogationStory: () => void;
   nearbyPrompt: string | null;
   unlockNotice: string | null;
+  transitionSubtitle?: string | null;
   agreedStory: AgreedStoryData;
   isExtractingStory: boolean;
   isStoryFrozen: boolean;
@@ -56,6 +57,7 @@ export function StationHud({
   onToggleInterrogationStory,
   nearbyPrompt,
   unlockNotice,
+  transitionSubtitle = null,
   agreedStory,
   isExtractingStory,
   isStoryFrozen,
@@ -177,7 +179,13 @@ export function StationHud({
         className={`station-fade-curtain ${machineState.fadeVisible ? 'visible' : ''}`}
         style={{ transitionDuration: `${CONFIG.STATION.TRANSITION_FADE_MS}ms` }}
         aria-hidden={!machineState.fadeVisible}
-      />
+      >
+        {transitionSubtitle && (
+          <div className="station-fade-subtitle" role="status">
+            {transitionSubtitle}
+          </div>
+        )}
+      </div>
     </>
   );
 }

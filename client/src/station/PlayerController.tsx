@@ -24,6 +24,7 @@ import { buildCharacter } from '../characters/buildCharacter.js';
 import type { CharacterSpec } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
 import {
+  distanceToGlassWall,
   distanceToInterrogationDoor,
   findNearestInteractable,
   resolvePlayerMovement,
@@ -41,11 +42,13 @@ interface PlayerControllerProps {
   machineState: StationMachineState;
   alibiPrepActive: boolean;
   isKnockWindowOpen: boolean;
+  isDoorUnlocked: boolean;
   fileSlamTrigger: number;
   keysRef: MutableRefObject<MovementKeysState>;
   spawnRequest: { id: number; x: number; z: number } | null;
   onNearbyChange: (interactable: StationInteractable | null) => void;
   onDoorDistanceChange?: (distance: number) => void;
+  onAutoEnterDoor?: () => void;
 }
 
 const _desiredCamPos = new THREE.Vector3();
@@ -92,11 +95,13 @@ export function PlayerController({
   machineState,
   alibiPrepActive,
   isKnockWindowOpen,
+  isDoorUnlocked,
   fileSlamTrigger,
   keysRef,
   spawnRequest,
   onNearbyChange,
   onDoorDistanceChange,
+  onAutoEnterDoor,
 }: PlayerControllerProps) {
   const { camera } = useThree();
   const groupRef = useRef<THREE.Group | null>(null);
@@ -106,11 +111,19 @@ export function PlayerController({
   });
   const facingRef = useRef(Math.PI); // Facing north (-Z) toward the glass wall
   const lastNearbyIdRef = useRef<string | null>(null);
-  const lastDoorDistRef = useRef<number>(-1);
+  const lastGlassDistRef = useRef<number>(-1);
   const initializedCamRef = useRef(false);
   const lastPoseKeyRef = useRef<string | null>(null);
   const shakeRemainingRef = useRef(0);
   const lastSlamTriggerRef = useRef(fileSlamTrigger);
+  const autoEnterFiredRef = useRef(false);
+
+  // Re-arm auto-enter whenever the player returns to EXPLORING mode outside the door.
+  useEffect(() => {
+    if (machineState.mode === 'EXPLORING') {
+      autoEnterFiredRef.current = false;
+    }
+  }, [machineState.mode]);
 
   useEffect(() => {
     if (fileSlamTrigger !== lastSlamTriggerRef.current) {
@@ -244,13 +257,13 @@ export function PlayerController({
       if (onDoorDistanceChange) {
         const dist =
           Math.round(
-            distanceToInterrogationDoor(
+            distanceToGlassWall(
               CONFIG.STATION.BENCH_PLAYER_SIT_POSITION.x,
               CONFIG.STATION.BENCH_PLAYER_SIT_POSITION.z
             ) * 10
           ) / 10;
-        if (dist !== lastDoorDistRef.current) {
-          lastDoorDistRef.current = dist;
+        if (dist !== lastGlassDistRef.current) {
+          lastGlassDistRef.current = dist;
           onDoorDistanceChange(dist);
         }
       }
@@ -347,14 +360,27 @@ export function PlayerController({
       onNearbyChange(nearby);
     }
 
-    // Report quantized distance to the single Interrogation Room door for proximity eavesdropping.
+    // Report quantized distance to the 6 m glass wall for proximity eavesdropping (~3 m range).
     if (onDoorDistanceChange) {
       const dist =
-        Math.round(distanceToInterrogationDoor(posRef.current.x, posRef.current.z) * 10) / 10;
-      if (dist !== lastDoorDistRef.current) {
-        lastDoorDistRef.current = dist;
+        Math.round(distanceToGlassWall(posRef.current.x, posRef.current.z) * 10) / 10;
+      if (dist !== lastGlassDistRef.current) {
+        lastGlassDistRef.current = dist;
         onDoorDistanceChange(dist);
       }
+    }
+
+    // Auto-enter Interrogation Room once unlocked when player walks within 1.2 m of the door.
+    if (
+      isDoorUnlocked &&
+      canMove(machineState) &&
+      !autoEnterFiredRef.current &&
+      onAutoEnterDoor &&
+      distanceToInterrogationDoor(posRef.current.x, posRef.current.z) <=
+        CONFIG.EAVESDROP.AUTO_ENTER_DISTANCE
+    ) {
+      autoEnterFiredRef.current = true;
+      onAutoEnterDoor();
     }
   });
 

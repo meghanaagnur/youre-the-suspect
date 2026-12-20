@@ -2,14 +2,14 @@
  * Proximity Eavesdrop Subtitles (`client/src/station/EavesdropSubtitles.tsx`)
  *
  * Feature:
- *   Renders muffled-looking bottom subtitles when the player stands near the
- *   Interrogation Room door, fading smoothly by distance from central config
- *   and pulsing amber during the 6-second glass-knock window.
+ *   Renders muffled-looking bottom subtitles when the player stands within ~3 m
+ *   of the 6 m glass wall, fading smoothly by distance from central config and
+ *   pulsing amber during the 6-second glass-knock window.
  *
  * Use cases:
- *   - Full opacity inside `CONFIG.EAVESDROP.FULL_OPACITY_DISTANCE` (2.5 m) of the door.
- *   - Smooth fade out between `2.5 m` and `CONFIG.EAVESDROP.FADE_OUT_DISTANCE` (4.0 m).
- *   - Hidden completely beyond `4.0 m` (zero spoken sound passes through the glass wall).
+ *   - Full opacity inside `CONFIG.EAVESDROP.FULL_OPACITY_DISTANCE` (2.2 m) of the glass.
+ *   - Smooth fade out between `2.2 m` and `CONFIG.EAVESDROP.FADE_OUT_DISTANCE` (3.2 m).
+ *   - Hidden completely beyond `3.2 m`.
  */
 
 import { CONFIG } from '../../../shared/config.js';

@@ -37,6 +37,7 @@ interface StationSceneProps {
   eavesdropPhase: EavesdropPhase;
   eavesdropSpeaker: 'INSPECTOR' | 'LEO' | null;
   isKnockWindowOpen: boolean;
+  isDoorUnlocked: boolean;
   rohanEnterProgress: number;
   rohanExitProgress: number;
   cctvBlackAndWhite: boolean;
@@ -47,6 +48,7 @@ interface StationSceneProps {
   leoAudioRef?: MutableRefObject<LiveAudioBridge>;
   onNearbyChange: (interactable: StationInteractable | null) => void;
   onDoorDistanceChange?: (distance: number) => void;
+  onAutoEnterDoor?: () => void;
 }
 
 /**
@@ -65,6 +67,7 @@ export function StationScene({
   eavesdropPhase,
   eavesdropSpeaker,
   isKnockWindowOpen,
+  isDoorUnlocked,
   rohanEnterProgress,
   rohanExitProgress,
   cctvBlackAndWhite,
@@ -75,6 +78,7 @@ export function StationScene({
   leoAudioRef,
   onNearbyChange,
   onDoorDistanceChange,
+  onAutoEnterDoor,
 }: StationSceneProps) {
   logCall('StationScene.render', {
     mode: machineState.mode,
@@ -145,11 +149,13 @@ export function StationScene({
           machineState={machineState}
           alibiPrepActive={alibiPrepActive}
           isKnockWindowOpen={isKnockWindowOpen}
+          isDoorUnlocked={isDoorUnlocked}
           fileSlamTrigger={fileSlamTrigger}
           keysRef={keysRef}
           spawnRequest={spawnRequest}
           onNearbyChange={onNearbyChange}
           onDoorDistanceChange={onDoorDistanceChange}
+          onAutoEnterDoor={onAutoEnterDoor}
         />
       </Canvas>
     </div>

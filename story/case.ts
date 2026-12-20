@@ -98,7 +98,7 @@ export const STORY_CASE = {
   coSuspectName: 'Leo',
   agreedStoryTitle: 'YOUR COVER PLAN',
   doorLockedToast: 'Wait for your turn — Leo is inside.',
-  doorUnlockedNotice: 'Your turn. Press [E] at the door to enter.',
+  doorUnlockedNotice: 'Your turn. Walk to the door to enter.',
   knockLine: '*knock*',
   knockReactionLine: {
     speaker: 'INSPECTOR' as StorySpeaker,
