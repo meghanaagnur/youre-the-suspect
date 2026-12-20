@@ -1300,11 +1300,15 @@
 
 .final-clip-date {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 14px;
+  padding-right: 140px;
   font-family: 'Special Elite', monospace;
   font-size: 0.62rem;
   letter-spacing: 0.08em;
   color: #464136;
+  white-space: nowrap;
 }
 
 .final-clip-rule {
