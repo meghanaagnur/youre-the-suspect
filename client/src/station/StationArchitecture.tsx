@@ -1143,6 +1143,29 @@ export function StationArchitecture({
           <boxGeometry args={[0.62, 0.64, 0.08]} />
           <meshStandardMaterial color="#181c26" roughness={0.82} flatShading />
         </mesh>
+        {/* Beige trench coat draped naturally on the back of Moreau's chair (local z <= -0.28) */}
+        <group position={[0, 0, -0.32]}>
+          {/* Draped main coat back */}
+          <mesh position={[0, 0.68, -0.035]} castShadow>
+            <boxGeometry args={[0.56, 0.72, 0.09]} />
+            <meshStandardMaterial color="#c4af8a" roughness={0.9} metalness={0} flatShading />
+          </mesh>
+          {/* Folded coat collar / shoulder drape over top rail */}
+          <mesh position={[0, 1.07, 0.04]} castShadow>
+            <boxGeometry args={[0.6, 0.11, 0.16]} />
+            <meshStandardMaterial color="#b09a75" roughness={0.9} metalness={0} flatShading />
+          </mesh>
+          {/* Two soft draped side sleeves */}
+          <mesh position={[-0.3, 0.76, -0.02]} rotation={[0, 0, 0.12]} castShadow>
+            <boxGeometry args={[0.14, 0.52, 0.1]} />
+            <meshStandardMaterial color="#bca682" roughness={0.9} metalness={0} flatShading />
+          </mesh>
+          <mesh position={[0.3, 0.76, -0.02]} rotation={[0, 0, -0.12]} castShadow>
+            <boxGeometry args={[0.14, 0.52, 0.1]} />
+            <meshStandardMaterial color="#bca682" roughness={0.9} metalness={0} flatShading />
+          </mesh>
+        </group>
+
         {[-0.24, 0.24].map((lx) =>
           [-0.22, 0.22].map((lz) => (
             <mesh key={`ic-${lx}-${lz}`} position={[lx, 0.2, lz]} castShadow>

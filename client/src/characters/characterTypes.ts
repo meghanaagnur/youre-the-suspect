@@ -90,6 +90,16 @@ export interface CharacterAccessoriesSpec {
   longCoatHem?: boolean;
   /** Formal catering waiter waistcoat with white shirt + bow tie. */
   waiterVest?: boolean;
+  /** Three-piece suit waistcoat colour layered inside an open jacket over the shirt. */
+  waistcoatColor?: string;
+  /** Small gold pocket-watch chain colour draped across the waistcoat front. */
+  pocketWatchChainColor?: string;
+  /** Loosened necktie colour hanging slightly askew beneath the shirt collar. */
+  loosenedTieColor?: string;
+  /** Police shield badge clipped to the waist belt. */
+  beltBadge?: boolean;
+  /** Salt-and-pepper grey hair flecks blended through the crown, sides, and back. */
+  saltAndPepperHair?: boolean;
   /** Bottom garment geometry mode (`trousers`, `jeans`, `skirt`). */
   bottomStyle?: CustomBottomStyle;
   /** Leather waist belt with small brass buckle. */

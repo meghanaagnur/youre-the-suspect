@@ -231,9 +231,40 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   // Optional open jacket / coat / waistcoat layered over inner shirt
   if (spec.accessories.outerLayerColor && spec.accessories.innerShirtColor) {
     torso.add(makeBox(0.22, 0.5, 0.03, spec.accessories.innerShirtColor, [0, 0.26, 0.135]));
+    // Optional three-piece waistcoat front panel with buttons beneath open jacket lapels
+    if (spec.accessories.waistcoatColor) {
+      const wc = spec.accessories.waistcoatColor;
+      torso.add(makeBox(0.23, 0.34, 0.034, wc, [0, 0.18, 0.139]));
+      torso.add(makeBox(0.068, 0.085, 0.035, wc, [-0.082, 0.375, 0.139], [0, 0, -0.2]));
+      torso.add(makeBox(0.068, 0.085, 0.035, wc, [0.082, 0.375, 0.139], [0, 0, 0.2]));
+      torso.add(makeBox(0.022, 0.022, 0.018, '#1a1d24', [0, 0.285, 0.158]));
+      torso.add(makeBox(0.022, 0.022, 0.018, '#1a1d24', [0, 0.205, 0.158]));
+      torso.add(makeBox(0.022, 0.022, 0.018, '#1a1d24', [0, 0.125, 0.158]));
+    }
     // Subtle collar/lapel ridges framing the open outer layer
-    torso.add(makeBox(0.08, 0.5, 0.035, spec.accessories.outerLayerColor, [-0.15, 0.26, 0.138]));
-    torso.add(makeBox(0.08, 0.5, 0.035, spec.accessories.outerLayerColor, [0.15, 0.26, 0.138]));
+    torso.add(makeBox(0.085, 0.5, 0.04, spec.accessories.outerLayerColor, [-0.152, 0.26, 0.141]));
+    torso.add(makeBox(0.085, 0.5, 0.04, spec.accessories.outerLayerColor, [0.152, 0.26, 0.141]));
+  }
+
+  // Optional gold pocket-watch chain curving across lower-left waistcoat pocket
+  if (spec.accessories.pocketWatchChainColor) {
+    const gc = spec.accessories.pocketWatchChainColor;
+    torso.add(makeBox(0.052, 0.014, 0.018, gc, [-0.022, 0.215, 0.162], [0, 0, 0.36]));
+    torso.add(makeBox(0.056, 0.014, 0.018, gc, [-0.064, 0.194, 0.162], [0, 0, 0.1]));
+    torso.add(makeBox(0.052, 0.014, 0.018, gc, [-0.104, 0.206, 0.162], [0, 0, -0.34]));
+    torso.add(makeBox(0.028, 0.032, 0.02, gc, [-0.12, 0.175, 0.163]));
+  }
+
+  // Optional crisp white shirt collar & loosened burgundy tie
+  if (spec.accessories.loosenedTieColor) {
+    const tc = spec.accessories.loosenedTieColor;
+    const sc = spec.accessories.innerShirtColor ?? '#f2eee6';
+    torso.add(makeBox(0.095, 0.05, 0.038, sc, [-0.068, 0.505, 0.142], [0, 0, -0.28]));
+    torso.add(makeBox(0.095, 0.05, 0.038, sc, [0.068, 0.505, 0.142], [0, 0, 0.28]));
+    // Slightly lowered loosened knot + slightly tilted tie blade
+    torso.add(makeBox(0.048, 0.046, 0.028, tc, [0.004, 0.435, 0.156]));
+    torso.add(makeBox(0.052, 0.19, 0.024, tc, [0.012, 0.325, 0.154], [0, 0, -0.09]));
+    torso.add(makeBox(0.038, 0.036, 0.024, tc, [0.022, 0.225, 0.154], [0, 0, Math.PI / 4]));
   }
 
   // Formal waiter waistcoat V-neck collar + bow tie + buttons
@@ -281,15 +312,16 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     torso.add(makeBox(0.48, 0.12, 0.29, hemColor, [0, -0.03, 0]));
   }
 
-  // Optional leather belt & brass buckle (Inspector Deshmukh)
+  // Optional leather belt & brass buckle (Inspector Moreau)
   if (spec.accessories.beltColor) {
     torso.add(makeBox(0.485, 0.065, 0.305, spec.accessories.beltColor, [0, 0.04, 0]));
-    torso.add(
-      makeBox(0.095, 0.075, 0.04, '#f2b33d', [0, 0.04, 0.15], undefined, {
-        roughness: 0.35,
-        metalness: 0.65,
-      })
-    );
+    torso.add(makeBox(0.095, 0.075, 0.04, '#d8ab43', [0, 0.04, 0.15]));
+  }
+
+  // Optional gold police shield badge clipped to right hip on belt
+  if (spec.accessories.beltBadge) {
+    torso.add(makeBox(0.078, 0.095, 0.032, '#d8ab43', [0.175, 0.04, 0.162]));
+    torso.add(makeBox(0.044, 0.056, 0.036, '#1f3a6d', [0.175, 0.046, 0.164]));
   }
 
   // Optional amber dupatta draped over one shoulder and across chest/back
@@ -392,10 +424,18 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     case 'inspector-grey-temples': {
       hair.add(makeHairBox(0.44, 0.14, 0.42, spec.hairColor, [0, 0.36, -0.01]));
       hair.add(makeHairBox(0.44, 0.22, 0.12, spec.hairColor, [0, 0.24, -0.17]));
-      const grey = spec.templeGreyColor ?? '#a3aab5';
+      const grey = spec.templeGreyColor ?? '#b8c0cc';
       // Signature grey hair blocks at both temples
       hair.add(makeHairBox(0.05, 0.13, 0.15, grey, [-0.215, 0.24, 0.02]));
       hair.add(makeHairBox(0.05, 0.13, 0.15, grey, [0.215, 0.24, 0.02]));
+      // Salt-and-pepper crown, side, and back flecks
+      if (spec.accessories.saltAndPepperHair) {
+        hair.add(makeHairBox(0.14, 0.04, 0.12, '#9ca5b3', [-0.11, 0.425, 0.05]));
+        hair.add(makeHairBox(0.12, 0.04, 0.1, grey, [0.09, 0.425, -0.02]));
+        hair.add(makeHairBox(0.11, 0.036, 0.11, '#8c95a3', [0.02, 0.422, 0.11]));
+        hair.add(makeHairBox(0.12, 0.07, 0.04, grey, [-0.11, 0.29, -0.225]));
+        hair.add(makeHairBox(0.1, 0.06, 0.04, '#9ca5b3', [0.1, 0.22, -0.225]));
+      }
       break;
     }
     case 'messy-blocks': {

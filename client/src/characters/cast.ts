@@ -17,26 +17,31 @@ import { CONFIG } from '../../../shared/config.js';
 import { logCall } from '../utils/logger.js';
 import type { CharacterSpec, PlayerPresetId } from './characterTypes.js';
 
-/** Inspector Moreau (50s, Préfecture de Police Paris — charcoal suit/trench, grey temples, moustache, glasses). */
+/** Inspector Moreau (50s, Préfecture de Police Paris — charcoal three-piece suit, burgundy tie, salt-and-pepper hair, belt badge, moustache & glasses). */
 export const INSPECTOR_SPEC: CharacterSpec = {
   id: 'inspector-moreau',
   displayName: 'Inspector Moreau',
-  outfitSummary: 'Charcoal detective suit, grey temples, moustache & glasses',
-  signatureColor: '#3a4559',
-  skinColor: '#d9b293',
-  hairColor: '#25262c',
-  templeGreyColor: '#b4bcc8',
+  outfitSummary: 'Charcoal three-piece suit, burgundy tie, watch chain, belt badge, moustache & glasses',
+  signatureColor: '#721f2d',
+  skinColor: '#d9ac8a',
+  hairColor: '#2a2e36',
+  templeGreyColor: '#b8c0cc',
   hairStyle: 'inspector-grey-temples',
-  torsoColor: '#2d3442',
-  sleeveColor: '#2d3442',
-  trousersColor: '#1e232e',
+  torsoColor: '#2d333e',
+  sleeveColor: '#2d333e',
+  trousersColor: '#222731',
   shoeColor: '#181617',
   accessories: {
-    outerLayerColor: '#2d3442',
-    innerShirtColor: '#ede9df',
+    outerLayerColor: '#2d333e',
+    waistcoatColor: '#3d4554',
+    innerShirtColor: '#f2eee6',
+    pocketWatchChainColor: '#d8ab43',
+    loosenedTieColor: '#721f2d',
+    beltColor: '#261d17',
+    beltBadge: true,
+    saltAndPepperHair: true,
     moustache: true,
     foreheadGlasses: true,
-    beltColor: '#241b16',
   },
 };
 
