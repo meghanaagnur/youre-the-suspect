@@ -57,6 +57,14 @@ export const CONFIG = {
     NEW_SESSION_TTL_MS: 2 * 60 * 1000,
     /** Push-to-talk AudioWorklet target chunk duration in milliseconds. */
     MIC_CHUNK_MS: 100,
+    /** Max automatic reconnection attempts before showing "Connection lost: Retry / End interrogation". */
+    MAX_RECONNECT_ATTEMPTS: 3,
+    /** Base delay (ms) between automatic Live reconnection attempts (scales per attempt). */
+    RECONNECT_BASE_DELAY_MS: 1200,
+    /** Context window compression trigger threshold (tokens) for long Gemini 4 Live audio sessions. */
+    CONTEXT_COMPRESSION_TRIGGER_TOKENS: '24000',
+    /** Target sliding-window token count retained after compression. */
+    CONTEXT_COMPRESSION_TARGET_TOKENS: '12000',
   },
 
   /**
@@ -191,7 +199,7 @@ export const CONFIG = {
         hesitationMs: 3000,
         cctvActive: false,
         inspectorCue:
-          '[ESCALATION TIER 4 — FINAL WARNING (75-99): Say "Let\'s talk off the record." The CCTV camera has just been switched off, the room lights have dimmed to only the hanging lamp, and you have slid the handcuffs right in front of them. Drop your voice cold and move straight to your final question.]',
+          '[ESCALATION TIER 4 — FINAL WARNING (75-99): Say "Let\'s talk off the record." The CCTV camera has just been switched off, the room lights have dimmed to only the hanging lamp, and you have slid the handcuffs right in front of them. Drop your voice ice-cold and press harder — do NOT call end_interrogation() yet; continue questioning until Round 5 is finished or suspicion reaches 100.]',
       },
       {
         id: 'arrest' as const,

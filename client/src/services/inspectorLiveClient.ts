@@ -32,15 +32,18 @@ export interface InspectorLiveHandlers {
   onInterrupted?: () => void;
   onTurnComplete?: () => void;
   onToolCall?: (calls: FunctionCall[]) => void;
+  onSessionResumptionUpdate?: (update: { newHandle?: string; resumable?: boolean }) => void;
   onGoAway?: (timeLeft?: string) => void;
   onError?: (error: Error) => void;
-  onClose?: (reason: string, code?: number) => void;
+  onClose?: (reason: string, code?: number, wasManual?: boolean) => void;
 }
 
 /** Options required to connect using a server-minted ephemeral token. */
 export interface ConnectLiveOptions {
   token: string;
   model: string;
+  /** Optional resumption handle received from a previous `SessionResumptionUpdate`. */
+  resumptionHandle?: string;
   handlers: InspectorLiveHandlers;
 }
 
@@ -50,19 +53,22 @@ export interface ConnectLiveOptions {
 export class InspectorLiveClient {
   private session: Session | null = null;
   private model: string = CONFIG.MODELS.INSPECTOR;
+  private manualClose = false;
 
   /**
    * Opens a `v1beta` Gemini Live API WebSocket session using an ephemeral token.
-   * All persona, tool, voice, and VAD constraints are locked server-side in the token.
+   * All persona, tool, voice, compression, and VAD constraints are locked server-side in the token.
    *
-   * @param options - Ephemeral token, model ID, and event handlers.
+   * @param options - Ephemeral token, model ID, optional resumption handle, and event handlers.
    */
   public async connect(options: ConnectLiveOptions): Promise<void> {
     this.model = options.model;
+    this.manualClose = false;
     logCall('InspectorLiveClient.connect', {
       model: options.model,
       apiVersion: CONFIG.LIVE_API.API_VERSION,
       tokenPresent: Boolean(options.token),
+      hasResumptionHandle: Boolean(options.resumptionHandle),
     });
 
     const ai = new GoogleGenAI({
@@ -74,6 +80,9 @@ export class InspectorLiveClient {
       model: options.model,
       config: {
         responseModalities: [Modality.AUDIO],
+        sessionResumption: options.resumptionHandle
+          ? { handle: options.resumptionHandle }
+          : {},
       },
       callbacks: {
         onopen: () => {
@@ -88,12 +97,14 @@ export class InspectorLiveClient {
           options.handlers.onError?.(err);
         },
         onclose: (event: CloseEvent) => {
+          const wasManual = this.manualClose;
           logInfo('Inspector Live API session closed', {
             code: event.code,
             reason: event.reason || 'Session closed',
+            wasManual,
           });
           this.session = null;
-          options.handlers.onClose?.(event.reason || 'Session closed', event.code);
+          options.handlers.onClose?.(event.reason || 'Session closed', event.code, wasManual);
         },
       },
     });
@@ -165,6 +176,17 @@ export class InspectorLiveClient {
         })),
       });
       handlers.onToolCall?.(message.toolCall.functionCalls);
+    }
+
+    if (message.sessionResumptionUpdate) {
+      logInfo('Inspector Live API sessionResumptionUpdate received', {
+        resumable: Boolean(message.sessionResumptionUpdate.resumable),
+        hasNewHandle: Boolean(message.sessionResumptionUpdate.newHandle),
+      });
+      handlers.onSessionResumptionUpdate?.({
+        newHandle: message.sessionResumptionUpdate.newHandle,
+        resumable: message.sessionResumptionUpdate.resumable,
+      });
     }
 
     if (message.goAway) {
@@ -291,6 +313,7 @@ export class InspectorLiveClient {
    * Cleanly closes the active Live API WebSocket session.
    */
   public close(): void {
+    this.manualClose = true;
     logCall('InspectorLiveClient.close', { hadSession: Boolean(this.session) });
     if (this.session) {
       try {

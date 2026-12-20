@@ -155,9 +155,11 @@ export function InterrogationScreen({
       ? 'Closing case file...'
       : state.connectionStatus === 'connecting'
         ? 'Connecting to Préfecture de Police...'
-        : state.connectionStatus === 'error'
-          ? 'Desk line disconnected'
-          : state.isInspectorSpeaking
+        : state.connectionStatus === 'reconnecting'
+          ? 'Reconnecting…'
+          : state.connectionStatus === 'error'
+            ? 'Desk line disconnected'
+            : state.isInspectorSpeaking
             ? 'Speaking...'
             : state.isInspectorThinking
               ? 'Studying your story...'
@@ -199,10 +201,17 @@ export function InterrogationScreen({
           {state.isAnalystChecking && (
             <span className="analyst-badge">ANALYST...</span>
           )}
-          <div className="conn-badge">
-            <span className={`status-dot ${connDotClass}`} />
-            <span>{state.connectionStatus.toUpperCase()}</span>
-          </div>
+          {state.connectionStatus === 'reconnecting' ? (
+            <div className="conn-badge reconnecting" role="status" aria-live="polite">
+              <span className="status-dot warn pulsing" />
+              <span>Reconnecting…</span>
+            </div>
+          ) : (
+            <div className="conn-badge">
+              <span className={`status-dot ${connDotClass}`} />
+              <span>{state.connectionStatus.toUpperCase()}</span>
+            </div>
+          )}
           {onLeaveRoom && (
             <button
               type="button"
@@ -221,6 +230,7 @@ export function InterrogationScreen({
           <button
             type="button"
             className="btn-secondary topbar-action-btn"
+            disabled={state.isClosingForArrest || state.isEndingInterrogation}
             onClick={controller.triggerEmergencyExit}
           >
             End Early
@@ -252,19 +262,43 @@ export function InterrogationScreen({
             statusLabel={statusLabel}
           />
 
-          {state.connectionError && (
-            <div className="error-banner" role="alert">
-              <span>{state.connectionError}</span>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ padding: '0.35rem 0.7rem', fontSize: '0.72rem', whiteSpace: 'nowrap' }}
-                onClick={controller.retryConnection}
-              >
-                Retry
-              </button>
+          {controller.connectionLostExhausted && (
+            <div className="error-banner connection-lost-banner" role="alert">
+              <span>Connection lost</span>
+              <div className="connection-lost-actions">
+                <button
+                  type="button"
+                  className="btn-primary connection-lost-btn"
+                  onClick={controller.retryConnection}
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary connection-lost-btn"
+                  onClick={controller.endAfterConnectionLost}
+                >
+                  End interrogation
+                </button>
+              </div>
             </div>
           )}
+
+          {!controller.connectionLostExhausted &&
+            state.connectionStatus !== 'reconnecting' &&
+            state.connectionError && (
+              <div className="error-banner" role="alert">
+                <span>{state.connectionError}</span>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ padding: '0.35rem 0.7rem', fontSize: '0.72rem', whiteSpace: 'nowrap' }}
+                  onClick={controller.retryConnection}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
         </div>
 
         <SuspicionMeter

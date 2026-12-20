@@ -25,16 +25,22 @@ import { buildLeoLiveConfig } from './leoPromptBuilder.js';
  *
  * @param suspect1 - Display name of Suspect 1.
  * @param suspect2 - Display name of Suspect 2.
+ * @param resumptionHandle - Optional previous session resumption handle to restore context.
  * @returns Ephemeral token payload (`token`, `model`, `expiresAt`).
  */
 export async function mintLiveEphemeralToken(
   suspect1: string,
-  suspect2: string
+  suspect2: string,
+  resumptionHandle?: string
 ): Promise<LiveTokenResponse> {
-  logCall('ephemeralTokenService.mintLiveEphemeralToken', { suspect1, suspect2 });
+  logCall('ephemeralTokenService.mintLiveEphemeralToken', {
+    suspect1,
+    suspect2,
+    hasResumptionHandle: Boolean(resumptionHandle),
+  });
 
   const startedAt = Date.now();
-  const liveConfig = buildInspectorLiveConfig(suspect1, suspect2);
+  const liveConfig = buildInspectorLiveConfig(suspect1, suspect2, resumptionHandle);
   const expireTime = new Date(Date.now() + CONFIG.LIVE_API.EPHEMERAL_TOKEN_TTL_MS).toISOString();
   const newSessionExpireTime = new Date(Date.now() + CONFIG.LIVE_API.NEW_SESSION_TTL_MS).toISOString();
 

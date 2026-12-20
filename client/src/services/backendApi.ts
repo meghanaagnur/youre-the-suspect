@@ -90,23 +90,32 @@ export async function fetchHealth(): Promise<HealthResponse> {
  *
  * @param suspect1 - Display name of Suspect 1.
  * @param suspect2 - Display name of Suspect 2.
+ * @param resumptionHandle - Optional previous session resumption handle to restore context.
  * @returns `LiveTokenResponse` containing `{ token, model, expiresAt }`.
  */
 export async function requestLiveToken(
   suspect1: string,
-  suspect2: string
+  suspect2: string,
+  resumptionHandle?: string
 ): Promise<LiveTokenResponse> {
-  logCall('backendApi.requestLiveToken', { suspect1, suspect2 });
+  logCall('backendApi.requestLiveToken', {
+    suspect1,
+    suspect2,
+    hasResumptionHandle: Boolean(resumptionHandle),
+  });
+  const body = resumptionHandle
+    ? { suspect1, suspect2, resumptionHandle }
+    : { suspect1, suspect2 };
   const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/live/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ suspect1, suspect2 }),
+    body: JSON.stringify(body),
   });
   const payload = await parseJsonOrThrow<LiveTokenResponse>(response);
   logGeminiCall({
     scope: 'backend.liveToken',
     model: payload.model,
-    prompt: { suspect1, suspect2 },
+    prompt: { suspect1, suspect2, hasResumptionHandle: Boolean(resumptionHandle) },
     output: { tokenIssued: true, expiresAt: payload.expiresAt },
   });
   return payload;

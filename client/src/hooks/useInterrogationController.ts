@@ -25,6 +25,7 @@ import type {
   EscalationTierId,
   EvidenceId,
   GameState,
+  InterrogationEndReason,
   SuspectSlot,
 } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
@@ -44,9 +45,13 @@ import { logCall, logError, logInfo } from '../utils/logger.js';
 export interface InterrogationController {
   inspectorAudioLevel: number;
   micAudioLevel: number;
+  reconnectAttempt: number;
+  maxReconnectAttempts: number;
+  connectionLostExhausted: boolean;
   startTalking: (slot: SuspectSlot) => void;
   stopTalking: (slot: SuspectSlot) => void;
   retryConnection: () => void;
+  endAfterConnectionLost: () => void;
   dismissEvidenceCard: () => void;
   triggerEmergencyExit: () => void;
   jumpSuspicionForTest: (value: number) => void;
@@ -101,7 +106,8 @@ export function useInterrogationController(
 ): InterrogationController {
   const [inspectorAudioLevel, setInspectorAudioLevel] = useState(0);
   const [micAudioLevel, setMicAudioLevel] = useState(0);
-  const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
+  const [connectionLostExhausted, setConnectionLostExhausted] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -142,6 +148,42 @@ export function useInterrogationController(
   const concludingRef = useRef(false);
   const pendingTravelFollowUpRef = useRef(false);
   const lastEscalationTierIdRef = useRef<EscalationTierId>(getEscalationTier(state.suspicion).id);
+  const endReasonLoggedRef = useRef(false);
+  const resumptionHandleRef = useRef<string | null>(null);
+  const hasOpenedOnceRef = useRef(false);
+  const reconnectFailuresRef = useRef(0);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const pendingGoAwayReconnectRef = useRef(false);
+  const socketEpochRef = useRef(0);
+  const handledFailureEpochRef = useRef(-1);
+  const micWarningRef = useRef<string | null>(null);
+  const openLiveConnectionRef = useRef<
+    ((opts: { isReconnect: boolean; forceFreshWithoutHandle?: boolean }) => Promise<void>) | null
+  >(null);
+
+  /** Clears any scheduled automatic Live reconnection timer. */
+  const clearReconnectTimer = useCallback(() => {
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+  }, []);
+
+  /**
+   * Emits a single clean console line explaining why the interrogation ended.
+   * Strictly omits transcript text, quotes, API keys, tokens, and resumption handles.
+   */
+  const logInterrogationEndReason = useCallback(
+    (endReason: InterrogationEndReason, outcome: ClosingOutcome) => {
+      if (endReasonLoggedRef.current) return;
+      endReasonLoggedRef.current = true;
+      const snap = stateRef.current;
+      console.info(
+        `[INTERROGATION_ENDED] reason=${endReason} outcome=${outcome} round=${snap.round}/${CONFIG.GAME_RULES.TOTAL_ROUNDS} roundsAnswered=${snap.roundsAnswered} suspicion=${snap.suspicion}/100 contradictions=${snap.contradictions.length}`
+      );
+    },
+    []
+  );
 
   /** Clears the active 5-second hesitation countdown timer. */
   const clearHesitationTimer = useCallback(() => {
@@ -274,21 +316,26 @@ export function useInterrogationController(
 
   /** Fetches the Gemini closing line matched to game logic's outcome and concludes smoothly. */
   const concludeWithAccusation = useCallback(
-    async (reason: string, immediate = false) => {
+    async (endReason: InterrogationEndReason, displayReason: string) => {
       if (concludingRef.current || stateRef.current.screen !== 'interrogation') {
         return;
       }
       concludingRef.current = true;
+      clearReconnectTimer();
+      pendingGoAwayReconnectRef.current = false;
+      setConnectionLostExhausted(false);
+
       const snapshot = stateRef.current;
       const outcome: ClosingOutcome =
         snapshot.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD ? 'ARRESTED' : 'WALK FREE';
       const fallbackLine = buildImmediateClosingFallback(outcome);
 
+      logInterrogationEndReason(endReason, outcome);
       logCall('useInterrogationController.concludeWithAccusation', {
-        reason,
+        endReason,
+        displayReason,
         outcome,
         suspicion: snapshot.suspicion,
-        immediate,
       });
 
       clearHesitationTimer();
@@ -296,11 +343,6 @@ export function useInterrogationController(
       closingAudioReceivedRef.current = false;
       closingTransitionStartedRef.current = false;
       dispatch({ type: outcome === 'ARRESTED' ? 'BEGIN_ARREST_SEQUENCE' : 'BEGIN_END_SEQUENCE' });
-
-      if (immediate) {
-        finalizeVerdict(reason, fallbackLine);
-        return;
-      }
 
       // Flush any pending/in-flight Analyst check (max 2.5 s) so the final contradiction count is exact.
       if (analystDebounceRef.current !== null && pendingAnalystSlotRef.current !== null) {
@@ -348,14 +390,14 @@ export function useInterrogationController(
 
       pendingClosingLineRef.current = closingLine;
       const canSpeakClosing =
-        stateRef.current.connectionStatus === 'connected' && Boolean(liveClientRef.current);
+        stateRef.current.connectionStatus === 'connected' && Boolean(liveClientRef.current?.isConnected());
 
       if (!canSpeakClosing) {
-        runClosingSubtitleFallback(reason, closingLine);
+        runClosingSubtitleFallback(displayReason, closingLine);
         return;
       }
 
-      pendingVerdictAfterAudioRef.current = reason;
+      pendingVerdictAfterAudioRef.current = displayReason;
       const verdictToolArg = outcome === 'ARRESTED' ? 'arrest' : 'release';
       liveClientRef.current?.sendContextText(
         `[VERDICT DECIDED BY GAME LOGIC: ${outcome}. Deliver this exact closing line dramatically as your final statement and call end_interrogation(verdict="${verdictToolArg}", closing_line="${closingLine.replace(/"/g, '\\"')}"), then stop: "${closingLine}"]`,
@@ -365,10 +407,10 @@ export function useInterrogationController(
       clearClosingTimers();
       fallbackVerdictTimerRef.current = window.setTimeout(() => {
         if (!closingAudioReceivedRef.current) {
-          runClosingSubtitleFallback(reason, pendingClosingLineRef.current ?? closingLine);
+          runClosingSubtitleFallback(displayReason, pendingClosingLineRef.current ?? closingLine);
         } else if (!playerRef.current?.isPlaying()) {
           postAudioTimerRef.current = window.setTimeout(() => {
-            runFadeToVerdict(reason, pendingClosingLineRef.current ?? closingLine);
+            runFadeToVerdict(displayReason, pendingClosingLineRef.current ?? closingLine);
           }, CONFIG.GAME_RULES.CLOSING_POST_AUDIO_HOLD_MS);
         }
       }, CONFIG.GAME_RULES.CLOSING_NO_AUDIO_TIMEOUT_MS);
@@ -377,9 +419,10 @@ export function useInterrogationController(
       buildImmediateClosingFallback,
       clearClosingTimers,
       clearHesitationTimer,
+      clearReconnectTimer,
       collectAllStatements,
       dispatch,
-      finalizeVerdict,
+      logInterrogationEndReason,
       runClosingSubtitleFallback,
       runFadeToVerdict,
     ]
@@ -460,18 +503,14 @@ export function useInterrogationController(
     [collectAllStatements, collectRevealedEvidence, dispatch]
   );
 
-  /** Triggers immediate arrest sequence when shared suspicion reaches 100. */
+  /** Triggers immediate arrest sequence via the unified closing-line pipeline when suspicion hits 100. */
   const triggerArrestSequence = useCallback(
     (sourceReason: string) => {
       const current = stateRef.current;
-      if (current.isClosingForArrest || current.screen !== 'interrogation') {
+      if (current.isClosingForArrest || concludingRef.current || current.screen !== 'interrogation') {
         return;
       }
       logCall('useInterrogationController.triggerArrestSequence', { sourceReason });
-      concludingRef.current = true;
-      clearHesitationTimer();
-      micRef.current?.stopTransmitting();
-      dispatch({ type: 'BEGIN_ARREST_SEQUENCE' });
       dispatch({
         type: 'ADD_NOTEBOOK_ENTRY',
         entry: {
@@ -481,80 +520,9 @@ export function useInterrogationController(
           isFinal: true,
         },
       });
-
-      closingAudioReceivedRef.current = false;
-      closingTransitionStartedRef.current = false;
-      const immediateLine = buildImmediateClosingFallback('ARRESTED');
-      pendingClosingLineRef.current = immediateLine;
-      pendingVerdictAfterAudioRef.current = 'Shared suspicion hit 100 — ARRESTED.';
-
-      const canSpeak =
-        current.connectionStatus === 'connected' && Boolean(liveClientRef.current);
-
-      void requestClosingLine({
-        outcome: 'ARRESTED',
-        suspicion: CONFIG.GAME_RULES.MAX_SUSPICION,
-        suspects: current.suspects,
-        statements: collectAllStatements(),
-        contradictions: current.contradictions.map((c) => ({
-          earlier_quote: c.earlier_quote,
-          new_quote: c.new_quote,
-          explanation: c.explanation,
-          severity: c.severity,
-        })),
-      })
-        .then((resp) => {
-          if (resp.line.trim()) {
-            pendingClosingLineRef.current = resolveConsistentClosingLine(
-              'ARRESTED',
-              resp.line,
-              immediateLine
-            );
-          }
-        })
-        .catch((error) => {
-          logError('Arrest closing line request failed; using fallback quote', error);
-        });
-
-      if (!canSpeak) {
-        runClosingSubtitleFallback(
-          'Shared suspicion hit 100 — ARRESTED.',
-          pendingClosingLineRef.current ?? immediateLine
-        );
-        return;
-      }
-
-      liveClientRef.current?.sendContextText(
-        `[Suspicion reached 100. Deliver ONE short, theatrical closing arrest line naming the contradiction that sank ${current.suspects.suspect1} (e.g. "${immediateLine}") and call end_interrogation(verdict="arrest", closing_line="...").]`,
-        true
-      );
-
-      clearClosingTimers();
-      fallbackVerdictTimerRef.current = window.setTimeout(() => {
-        if (!closingAudioReceivedRef.current) {
-          runClosingSubtitleFallback(
-            'Shared suspicion hit 100 — ARRESTED.',
-            pendingClosingLineRef.current ?? immediateLine
-          );
-        } else if (!playerRef.current?.isPlaying()) {
-          postAudioTimerRef.current = window.setTimeout(() => {
-            runFadeToVerdict(
-              'Shared suspicion hit 100 — ARRESTED.',
-              pendingClosingLineRef.current ?? immediateLine
-            );
-          }, CONFIG.GAME_RULES.CLOSING_POST_AUDIO_HOLD_MS);
-        }
-      }, CONFIG.GAME_RULES.CLOSING_NO_AUDIO_TIMEOUT_MS);
+      void concludeWithAccusation('suspicion_100', 'Shared suspicion hit 100 — ARRESTED.');
     },
-    [
-      buildImmediateClosingFallback,
-      clearClosingTimers,
-      clearHesitationTimer,
-      collectAllStatements,
-      dispatch,
-      runClosingSubtitleFallback,
-      runFadeToVerdict,
-    ]
+    [concludeWithAccusation, dispatch]
   );
 
   /** Sends a behaviour context note to Inspector Deshmukh whenever suspicion crosses a tier boundary. */
@@ -591,12 +559,7 @@ export function useInterrogationController(
         },
       });
 
-      if (nextTier.id === 'tier4' && !fromTestJump && finalFollowUpPhaseRef.current === 'idle') {
-        void triggerFinalFollowUp(true);
-        return;
-      }
-
-      if (!stateRef.current.isClosingForArrest && liveClientRef.current) {
+      if (!stateRef.current.isClosingForArrest && liveClientRef.current?.isConnected()) {
         if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
           queuedAnalystNoteRef.current = nextTier.inspectorCue;
         } else {
@@ -604,7 +567,7 @@ export function useInterrogationController(
         }
       }
     },
-    [dispatch, triggerFinalFollowUp]
+    [dispatch]
   );
 
   /** Applies suspicion delta, handles escalation tier shifts, and triggers arrest at 100. */
@@ -725,6 +688,13 @@ export function useInterrogationController(
       queuedAnalystNoteRef.current = null;
       dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
       liveClientRef.current?.sendContextText(note, true);
+      return;
+    }
+
+    if (pendingGoAwayReconnectRef.current && !concludingRef.current) {
+      pendingGoAwayReconnectRef.current = false;
+      logInfo('Executing deferred GoAway seamless reconnect after Inspector turn');
+      void openLiveConnectionRef.current?.({ isReconnect: true });
       return;
     }
 
@@ -989,6 +959,30 @@ export function useInterrogationController(
               typeof args.closing_line === 'string' && args.closing_line.trim()
                 ? args.closing_line.trim()
                 : '';
+
+            // Strict guard: only Round 5 complete, suspicion 100, or an already-active closing flow may end.
+            const endingAuthorized =
+              concludingRef.current ||
+              snapshot.isClosingForArrest ||
+              snapshot.isEndingInterrogation ||
+              snapshot.suspicion >= CONFIG.GAME_RULES.ARREST_THRESHOLD ||
+              (suspectAnswersCountRef.current >= CONFIG.GAME_RULES.TOTAL_ROUNDS &&
+                finalFollowUpPhaseRef.current === 'completed');
+
+            if (!endingAuthorized) {
+              logInfo('Blocked premature end_interrogation tool call', {
+                round: snapshot.round,
+                roundsAnswered: suspectAnswersCountRef.current,
+                suspicion: snapshot.suspicion,
+              });
+              client?.sendToolResponse(call.id, call.name, {
+                ok: false,
+                error:
+                  'Cannot end interrogation yet. Continue questioning until Round 5 is finished or suspicion reaches 100.',
+              });
+              break;
+            }
+
             if (
               toolVerdictMatches &&
               doesClosingLineMatchVerdict(expectedOutcome, toolClosingLine)
@@ -996,27 +990,19 @@ export function useInterrogationController(
               pendingClosingLineRef.current = toolClosingLine;
             }
 
-            if (
-              finalFollowUpPhaseRef.current === 'idle' &&
-              snapshot.suspicion < CONFIG.GAME_RULES.ARREST_THRESHOLD &&
-              !snapshot.closingDramaActive
-            ) {
-              client?.sendToolResponse(call.id, call.name, {
-                ok: false,
-                note: 'One final follow-up question is required before ending.',
-              });
-              void triggerFinalFollowUp();
-              break;
-            }
-
-            if (snapshot.isClosingForArrest || snapshot.isEndingInterrogation) {
+            if (concludingRef.current || snapshot.isClosingForArrest || snapshot.isEndingInterrogation) {
               client?.sendToolResponse(call.id, call.name, { ok: true });
               break;
             }
 
             client?.sendToolResponse(call.id, call.name, { ok: true });
+            const endReason: InterrogationEndReason =
+              snapshot.suspicion >= CONFIG.GAME_RULES.ARREST_THRESHOLD
+                ? 'suspicion_100'
+                : 'round_5_complete';
             void concludeWithAccusation(
-              snapshot.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD
+              endReason,
+              endReason === 'suspicion_100'
                 ? `Final suspicion ${snapshot.suspicion}/100 — ARRESTED.`
                 : `All ${CONFIG.GAME_RULES.TOTAL_ROUNDS} rounds and final follow-up completed.`
             );
@@ -1031,7 +1017,7 @@ export function useInterrogationController(
         }
       }
     },
-    [applySuspicion, concludeWithAccusation, dispatch, triggerFinalFollowUp]
+    [applySuspicion, concludeWithAccusation, dispatch]
   );
 
   /** Handles Push-to-Talk button/key press for the chosen suspect. */
@@ -1120,8 +1106,13 @@ export function useInterrogationController(
       micRef.current?.stopTransmitting();
       setMicAudioLevel(0);
       dispatch({ type: 'SET_ACTIVE_SPEAKER', slot: null });
+
+      if (stateRef.current.connectionStatus !== 'connected' || !liveClientRef.current?.isConnected()) {
+        return;
+      }
+
       dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
-      liveClientRef.current?.endPushToTalk();
+      liveClientRef.current.endPushToTalk();
 
       suspectAnswersCountRef.current += 1;
       dispatch({ type: 'INCREMENT_ROUNDS_ANSWERED' });
@@ -1162,7 +1153,7 @@ export function useInterrogationController(
           if (finalFollowUpPhaseRef.current === 'awaiting_answer') {
             finalFollowUpPhaseRef.current = 'completed';
             dispatch({ type: 'SET_FINAL_FOLLOWUP', active: false });
-            void concludeWithAccusation('Final follow-up answered.');
+            void concludeWithAccusation('round_5_complete', 'Final follow-up answered.');
           } else if (
             finalFollowUpPhaseRef.current === 'idle' &&
             suspectAnswersCountRef.current >= answersRequiredForRound5
@@ -1175,11 +1166,17 @@ export function useInterrogationController(
     [concludeWithAccusation, dispatch, runAnalystCheck, triggerFinalFollowUp]
   );
 
-  /** Retries connecting to the backend token endpoint and Live API. */
+  /** Manually retries the Live API connection without losing round, suspicion, or notebook state. */
   const retryConnection = useCallback(() => {
-    logCall('useInterrogationController.retryConnection', {});
-    setConnectionAttempt((n) => n + 1);
-  }, []);
+    logCall('useInterrogationController.retryConnection', {
+      hasOpenedOnce: hasOpenedOnceRef.current,
+    });
+    clearReconnectTimer();
+    reconnectFailuresRef.current = 0;
+    setReconnectAttempt(0);
+    setConnectionLostExhausted(false);
+    void openLiveConnectionRef.current?.({ isReconnect: hasOpenedOnceRef.current });
+  }, [clearReconnectTimer]);
 
   /** Dismisses the dramatic evidence overlay card early. */
   const dismissEvidenceCard = useCallback(() => {
@@ -1187,10 +1184,19 @@ export function useInterrogationController(
     dispatch({ type: 'DISMISS_EVIDENCE_CARD' });
   }, [dispatch]);
 
-  /** Ends the session manually and fetches Gemini's outcome-matched closing line. */
+  /** Ends the session manually via Moreau's closing-line step (never cuts abruptly to verdict). */
   const triggerEmergencyExit = useCallback(() => {
     logCall('useInterrogationController.triggerEmergencyExit', {});
-    void concludeWithAccusation('Interrogation concluded early.', true);
+    void concludeWithAccusation('end_early', 'Interrogation ended early by player.');
+  }, [concludeWithAccusation]);
+
+  /** Ends the interrogation after auto-reconnect failed 3 times, via Moreau's closing line. */
+  const endAfterConnectionLost = useCallback(() => {
+    logCall('useInterrogationController.endAfterConnectionLost', {});
+    void concludeWithAccusation(
+      'connection_lost_user_ended',
+      'Interrogation ended after connection loss.'
+    );
   }, [concludeWithAccusation]);
 
   /** `?test=1` helper: jumps suspicion directly to a tier preset and triggers escalation effects. */
@@ -1246,11 +1252,12 @@ export function useInterrogationController(
       dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: 'E2' });
     }
     dispatch({ type: 'SET_SUSPICION', value: CONFIG.GAME_RULES.MAX_SUSPICION, reason: 'test -> booking' });
+    logInterrogationEndReason('test_jump_booking', 'ARRESTED');
     finalizeVerdict(
       'Test mode jump to booking sequence.',
       buildImmediateClosingFallback('ARRESTED')
     );
-  }, [buildImmediateClosingFallback, dispatch, finalizeVerdict]);
+  }, [buildImmediateClosingFallback, dispatch, finalizeVerdict, logInterrogationEndReason]);
 
   /** `?test=1` helper: reveals the next unrevealed evidence item (`E1 -> E5`) for visual QA. */
   const cycleEvidenceForTest = useCallback(() => {
@@ -1276,13 +1283,15 @@ export function useInterrogationController(
       dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: 'E2' });
     }
     dispatch({ type: 'SET_SUSPICION', value: 45, reason: 'test -> walk free' });
+    logInterrogationEndReason('test_jump_walk_free', 'WALK FREE');
     finalizeVerdict(
       'Test mode jump to walk free ending.',
       buildImmediateClosingFallback('WALK FREE')
     );
-  }, [buildImmediateClosingFallback, dispatch, finalizeVerdict]);
+  }, [buildImmediateClosingFallback, dispatch, finalizeVerdict, logInterrogationEndReason]);
 
-  // Connect microphone, audio player, and Gemini 4 Live when entering Interrogation screen.
+  // Connect microphone, audio player, and Gemini 4 Live ONCE per interrogation mount.
+  // Reconnections run imperatively via `openLiveConnectionRef` so round, suspicion, and notebook survive intact.
   useEffect(() => {
     if (state.screen !== 'interrogation') {
       return;
@@ -1290,11 +1299,7 @@ export function useInterrogationController(
 
     let cancelled = false;
     const { suspect1, suspect2 } = stateRef.current.suspects;
-    logCall('useInterrogationController.connectLifecycle', {
-      suspect1,
-      suspect2,
-      attempt: connectionAttempt,
-    });
+    logCall('useInterrogationController.connectLifecycle', { suspect1, suspect2 });
 
     suspectAnswersCountRef.current = 0;
     pendingVerdictAfterAudioRef.current = null;
@@ -1305,7 +1310,15 @@ export function useInterrogationController(
     finalFollowUpPhaseRef.current = 'idle';
     concludingRef.current = false;
     pendingTravelFollowUpRef.current = false;
+    endReasonLoggedRef.current = false;
+    resumptionHandleRef.current = null;
+    hasOpenedOnceRef.current = false;
+    reconnectFailuresRef.current = 0;
+    pendingGoAwayReconnectRef.current = false;
+    handledFailureEpochRef.current = -1;
     lastEscalationTierIdRef.current = getEscalationTier(stateRef.current.suspicion).id;
+    setReconnectAttempt(0);
+    setConnectionLostExhausted(false);
 
     dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connecting', error: null });
 
@@ -1335,54 +1348,164 @@ export function useInterrogationController(
     const mic = new PcmMicCapture();
     micRef.current = mic;
 
-    const liveClient = new InspectorLiveClient();
-    liveClientRef.current = liveClient;
+    /** Builds a concise continuity recap when resuming without a valid server handle. */
+    const buildContinuityRecap = (): string => {
+      const snap = stateRef.current;
+      const evidenceList =
+        snap.revealedEvidence.length > 0 ? snap.revealedEvidence.join(', ') : 'none yet';
+      const recentDialogue = snap.transcript
+        .filter((e) => e.kind === 'dialogue' && e.text.trim().length > 0)
+        .slice(-6)
+        .map((e) => `${e.speaker}: "${e.text.trim()}"`)
+        .join(' | ');
+      return `[CONNECTION RESTORED — DO NOT restart Round 1. Continue seamlessly at Round ${snap.round} of ${CONFIG.GAME_RULES.TOTAL_ROUNDS} (suspect answers so far: ${suspectAnswersCountRef.current}). Current suspicion: ${snap.suspicion}/100. Evidence already revealed: ${evidenceList}.${recentDialogue ? ` Recent exchange: ${recentDialogue}.` : ''} Briefly acknowledge the brief line interruption in character (one short phrase) and continue questioning ${snap.suspects.suspect1}.]`;
+    };
 
-    const boot = async (): Promise<void> => {
-      let micWarning: string | null = null;
-      try {
-        await player.init();
-      } catch (playerError) {
-        logError('Audio playback init warning (will retry on first chunk)', playerError);
+    /** Schedules an automatic reconnect up to `MAX_RECONNECT_ATTEMPTS`, preserving all state. */
+    const scheduleAutoReconnect = (dropReason: string, epoch: number): void => {
+      if (cancelled || concludingRef.current || stateRef.current.screen !== 'interrogation') {
+        return;
+      }
+      if (epoch !== socketEpochRef.current || handledFailureEpochRef.current === epoch) {
+        return;
+      }
+      handledFailureEpochRef.current = epoch;
+
+      clearHesitationTimer();
+      mic.stopTransmitting();
+      setMicAudioLevel(0);
+      dispatch({ type: 'SET_ACTIVE_SPEAKER', slot: null });
+      dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: false });
+
+      const nextAttempt = reconnectFailuresRef.current + 1;
+      const maxAttempts = CONFIG.LIVE_API.MAX_RECONNECT_ATTEMPTS;
+
+      if (nextAttempt > maxAttempts) {
+        logError('Live API auto-reconnect exhausted all attempts', new Error(dropReason), {
+          attempts: maxAttempts,
+        });
+        setReconnectAttempt(maxAttempts);
+        setConnectionLostExhausted(true);
+        dispatch({ type: 'SET_CONNECTION_STATUS', status: 'error', error: 'Connection lost' });
+        return;
       }
 
-      try {
-        await mic.init();
-      } catch (micError) {
-        logError('Microphone init failed (continuing Live API connection without mic)', micError);
-        micWarning =
-          'Microphone unavailable or permission denied — Inspector can speak, but allow mic access to answer.';
+      reconnectFailuresRef.current = nextAttempt;
+      setReconnectAttempt(nextAttempt);
+      setConnectionLostExhausted(false);
+      dispatch({
+        type: 'SET_CONNECTION_STATUS',
+        status: 'reconnecting',
+        error: null,
+      });
+
+      const delayMs = CONFIG.LIVE_API.RECONNECT_BASE_DELAY_MS * nextAttempt;
+      const forceFreshWithoutHandle = nextAttempt >= maxAttempts;
+      logInfo('Scheduling Live API auto-reconnect', {
+        attempt: nextAttempt,
+        maxAttempts,
+        delayMs,
+        forceFreshWithoutHandle,
+        hasHandle: Boolean(resumptionHandleRef.current),
+      });
+
+      clearReconnectTimer();
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        void openLiveConnection({ isReconnect: true, forceFreshWithoutHandle });
+      }, delayMs);
+    };
+
+    /** Opens or resumes the Live API WebSocket without touching round/suspicion/notebook state. */
+    const openLiveConnection = async ({
+      isReconnect,
+      forceFreshWithoutHandle = false,
+    }: {
+      isReconnect: boolean;
+      forceFreshWithoutHandle?: boolean;
+    }): Promise<void> => {
+      if (cancelled || concludingRef.current || stateRef.current.screen !== 'interrogation') {
+        return;
       }
 
+      clearReconnectTimer();
+      const myEpoch = socketEpochRef.current + 1;
+      socketEpochRef.current = myEpoch;
+
+      // Cleanly retire any previous socket (manualClose=true prevents spurious reconnect events).
+      if (liveClientRef.current) {
+        liveClientRef.current.close();
+        liveClientRef.current = null;
+      }
+
+      const liveClient = new InspectorLiveClient();
+      liveClientRef.current = liveClient;
+
+      if (forceFreshWithoutHandle) {
+        resumptionHandleRef.current = null;
+      }
+      const handleToUse = isReconnect ? (resumptionHandleRef.current ?? undefined) : undefined;
+
+      dispatch({
+        type: 'SET_CONNECTION_STATUS',
+        status: isReconnect ? 'reconnecting' : 'connecting',
+        error: null,
+      });
+
       try {
-        const tokenResp = await requestLiveToken(suspect1, suspect2);
-        if (cancelled) {
+        const tokenResp = await requestLiveToken(suspect1, suspect2, handleToUse);
+        if (cancelled || myEpoch !== socketEpochRef.current || concludingRef.current) {
           return;
         }
 
         await liveClient.connect({
           token: tokenResp.token,
           model: tokenResp.model,
+          resumptionHandle: handleToUse,
           handlers: {
             onOpen: () => {
-              if (cancelled) {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
-              dispatch({ type: 'SET_CONNECTION_STATUS', status: 'connected', error: micWarning });
-              dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
-              const priorContext =
-                priorStatementsRef.current.length > 0
-                  ? ` Earlier, your co-suspect told me: ${priorStatementsRef.current
-                      .map((entry) => `${entry.speaker}: "${entry.text}"`)
-                      .join(' ')}`
-                  : '';
-              liveClient.sendContextText(
-                `[Begin interrogation. Round 1 of ${CONFIG.GAME_RULES.TOTAL_ROUNDS}. Suspect 1 is ${suspect1} and Suspect 2 is ${suspect2}.${priorContext} Call set_current_suspect and ask your sharp opening question now.]`,
-                true
-              );
+              const wasFirstOpen = !hasOpenedOnceRef.current;
+              hasOpenedOnceRef.current = true;
+              reconnectFailuresRef.current = 0;
+              setReconnectAttempt(0);
+              setConnectionLostExhausted(false);
+              pendingGoAwayReconnectRef.current = false;
+
+              dispatch({
+                type: 'SET_CONNECTION_STATUS',
+                status: 'connected',
+                error: micWarningRef.current,
+              });
+
+              if (wasFirstOpen) {
+                dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+                const priorContext =
+                  priorStatementsRef.current.length > 0
+                    ? ` Earlier, your co-suspect told me: ${priorStatementsRef.current
+                        .map((entry) => `${entry.speaker}: "${entry.text}"`)
+                        .join(' ')}`
+                    : '';
+                liveClient.sendContextText(
+                  `[Begin interrogation. Round 1 of ${CONFIG.GAME_RULES.TOTAL_ROUNDS}. Suspect 1 is ${suspect1} and Suspect 2 is ${suspect2}.${priorContext} Call set_current_suspect and ask your sharp opening question now.]`,
+                  true
+                );
+              } else if (!handleToUse) {
+                // Reconnected fresh without a server handle: inject continuity recap so round & story continue.
+                dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+                liveClient.sendContextText(buildContinuityRecap(), true);
+              } else {
+                // Resumed seamlessly with server handle: keep exact round, suspicion, and notebook intact.
+                logInfo('Resumed Live API session seamlessly with handle', {
+                  round: stateRef.current.round,
+                  suspicion: stateRef.current.suspicion,
+                });
+              }
             },
             onAudioChunk: (base64Pcm) => {
-              if (cancelled) {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
               inspectorSpokeThisTurnRef.current = true;
@@ -1393,7 +1516,7 @@ export function useInterrogationController(
               player.enqueueBase64(base64Pcm);
             },
             onInputTranscription: (text) => {
-              if (cancelled) {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
               const speakerName = stateRef.current.suspects[lastSpeakerRef.current].toUpperCase();
@@ -1405,7 +1528,7 @@ export function useInterrogationController(
               });
             },
             onOutputTranscription: (text) => {
-              if (cancelled) {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
               inspectorSpokeThisTurnRef.current = true;
@@ -1417,7 +1540,7 @@ export function useInterrogationController(
               });
             },
             onInterrupted: () => {
-              if (cancelled) {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
               player.clear();
@@ -1425,7 +1548,7 @@ export function useInterrogationController(
               dispatch({ type: 'FINALIZE_TRANSCRIPT_TURN', speaker: 'INSPECTOR' });
             },
             onTurnComplete: () => {
-              if (cancelled) {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
               if (player.isPlaying()) {
@@ -1435,22 +1558,57 @@ export function useInterrogationController(
               }
             },
             onToolCall: (calls) => {
-              if (cancelled) {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
               handleToolCalls(calls);
             },
-            onError: (err) => {
-              if (!cancelled) {
-                dispatch({
-                  type: 'SET_CONNECTION_STATUS',
-                  status: 'error',
-                  error: err.message,
-                });
+            onSessionResumptionUpdate: (update) => {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
+                return;
+              }
+              if (update.resumable && update.newHandle) {
+                resumptionHandleRef.current = update.newHandle;
               }
             },
-            onClose: (reason, code) => {
-              if (!cancelled && stateRef.current.screen === 'interrogation') {
+            onGoAway: (timeLeft) => {
+              if (cancelled || myEpoch !== socketEpochRef.current || concludingRef.current) {
+                return;
+              }
+              logInfo('Inspector GoAway received; preparing seamless reconnect', {
+                timeLeft: timeLeft ?? 'unknown',
+              });
+              if (
+                !stateRef.current.isInspectorSpeaking &&
+                stateRef.current.activeSpeaker === null
+              ) {
+                pendingGoAwayReconnectRef.current = false;
+                clearReconnectTimer();
+                reconnectTimerRef.current = window.setTimeout(() => {
+                  reconnectTimerRef.current = null;
+                  void openLiveConnection({ isReconnect: true });
+                }, 150);
+              } else {
+                pendingGoAwayReconnectRef.current = true;
+              }
+            },
+            onError: (err) => {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
+                return;
+              }
+              if (pendingVerdictAfterAudioRef.current || concludingRef.current) {
+                return;
+              }
+              scheduleAutoReconnect(err.message, myEpoch);
+            },
+            onClose: (reason, code, wasManual) => {
+              if (cancelled || myEpoch !== socketEpochRef.current) {
+                return;
+              }
+              if (wasManual) {
+                return;
+              }
+              if (pendingVerdictAfterAudioRef.current || concludingRef.current) {
                 if (pendingVerdictAfterAudioRef.current) {
                   runClosingSubtitleFallback(
                     pendingVerdictAfterAudioRef.current,
@@ -1461,35 +1619,54 @@ export function useInterrogationController(
                           : 'WALK FREE'
                       )
                   );
-                  return;
                 }
-                const codeSuffix = code ? ` [code ${code}]` : '';
-                dispatch({
-                  type: 'SET_CONNECTION_STATUS',
-                  status: 'closed',
-                  error: `Live session closed (${reason})${codeSuffix}.`,
-                });
+                return;
               }
+              const codeSuffix = code ? ` [code ${code}]` : '';
+              scheduleAutoReconnect(`Live session closed (${reason})${codeSuffix}`, myEpoch);
             },
           },
         });
       } catch (error) {
-        if (cancelled) {
+        if (cancelled || myEpoch !== socketEpochRef.current || concludingRef.current) {
           return;
         }
         const message =
           error instanceof Error
             ? error.message
-            : 'Unable to start voice interrogation session.';
-        logError('Failed to start interrogation session', error);
-        dispatch({ type: 'SET_CONNECTION_STATUS', status: 'error', error: message });
+            : 'Unable to connect voice interrogation session.';
+        logError('Failed to connect/resume interrogation session', error, { isReconnect });
+        scheduleAutoReconnect(message, myEpoch);
       }
+    };
+
+    openLiveConnectionRef.current = openLiveConnection;
+
+    const boot = async (): Promise<void> => {
+      micWarningRef.current = null;
+      try {
+        await player.init();
+      } catch (playerError) {
+        logError('Audio playback init warning (will retry on first chunk)', playerError);
+      }
+
+      try {
+        await mic.init();
+      } catch (micError) {
+        logError('Microphone init failed (continuing Live API connection without mic)', micError);
+        micWarningRef.current =
+          'Microphone unavailable or permission denied — Inspector can speak, but allow mic access to answer.';
+      }
+
+      await openLiveConnection({ isReconnect: false });
     };
 
     void boot();
 
     return () => {
       cancelled = true;
+      openLiveConnectionRef.current = null;
+      clearReconnectTimer();
       clearHesitationTimer();
       if (analystDebounceRef.current !== null) window.clearTimeout(analystDebounceRef.current);
       if (suspicionEventTimerRef.current !== null) window.clearTimeout(suspicionEventTimerRef.current);
@@ -1497,21 +1674,20 @@ export function useInterrogationController(
       if (evidenceToastTimerRef.current !== null) window.clearTimeout(evidenceToastTimerRef.current);
       if (fallbackVerdictTimerRef.current !== null) window.clearTimeout(fallbackVerdictTimerRef.current);
       clearClosingTimers();
-      liveClient.close();
+      liveClientRef.current?.close();
+      liveClientRef.current = null;
       mic.dispose();
       player.dispose();
-      liveClientRef.current = null;
       micRef.current = null;
       playerRef.current = null;
     };
   }, [
     state.screen,
-    connectionAttempt,
     buildImmediateClosingFallback,
     clearClosingTimers,
     clearHesitationTimer,
+    clearReconnectTimer,
     dispatch,
-    finalizeVerdict,
     handleInspectorFullyIdle,
     handleToolCalls,
     runClosingSubtitleFallback,
@@ -1520,9 +1696,13 @@ export function useInterrogationController(
   return {
     inspectorAudioLevel,
     micAudioLevel,
+    reconnectAttempt,
+    maxReconnectAttempts: CONFIG.LIVE_API.MAX_RECONNECT_ATTEMPTS,
+    connectionLostExhausted,
     startTalking,
     stopTalking,
     retryConnection,
+    endAfterConnectionLost,
     dismissEvidenceCard,
     triggerEmergencyExit,
     jumpSuspicionForTest,

@@ -33,8 +33,16 @@ async function handleCreateLiveToken(
 ): Promise<void> {
   const suspect1 = typeof req.body?.suspect1 === 'string' ? req.body.suspect1.trim() : '';
   const suspect2 = typeof req.body?.suspect2 === 'string' ? req.body.suspect2.trim() : '';
+  const resumptionHandle =
+    typeof req.body?.resumptionHandle === 'string' && req.body.resumptionHandle.trim()
+      ? req.body.resumptionHandle.trim()
+      : undefined;
 
-  logCall('liveRoutes.handleCreateLiveToken', { suspect1, suspect2 });
+  logCall('liveRoutes.handleCreateLiveToken', {
+    suspect1,
+    suspect2,
+    hasResumptionHandle: Boolean(resumptionHandle),
+  });
 
   if (!suspect1 || !suspect2) {
     res.status(400).json({
@@ -44,7 +52,7 @@ async function handleCreateLiveToken(
   }
 
   try {
-    const tokenPayload = await mintLiveEphemeralToken(suspect1, suspect2);
+    const tokenPayload = await mintLiveEphemeralToken(suspect1, suspect2, resumptionHandle);
     res.json(tokenPayload);
   } catch (error) {
     if (error instanceof MissingApiKeyError) {

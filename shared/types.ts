@@ -41,7 +41,22 @@ export type EscalationTierId = 'tier1' | 'tier2' | 'tier3' | 'tier4' | 'arrest';
 export type ClosingOutcome = 'ARRESTED' | 'WALK FREE';
 
 /** Connection lifecycle state for the Gemini Live API Inspector session. */
-export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error' | 'closed';
+export type ConnectionStatus =
+  | 'idle'
+  | 'connecting'
+  | 'reconnecting'
+  | 'connected'
+  | 'error'
+  | 'closed';
+
+/** Canonical machine-readable reason why an interrogation ended (logged cleanly with zero transcript text). */
+export type InterrogationEndReason =
+  | 'round_5_complete'
+  | 'suspicion_100'
+  | 'end_early'
+  | 'connection_lost_user_ended'
+  | 'test_jump_booking'
+  | 'test_jump_walk_free';
 
 /** Final verdict categories displayed on the Verdict screen. */
 export type VerdictOutcome = 'ARRESTED' | 'WALK FREE (BARELY)' | 'WALK FREE';
@@ -152,6 +167,8 @@ export interface GameState {
 export interface LiveTokenRequest {
   suspect1: string;
   suspect2: string;
+  /** Optional Gemini Live session resumption handle from `SessionResumptionUpdate`. */
+  resumptionHandle?: string;
 }
 
 /** Response returned by `POST /api/live/token` (never includes `GEMINI_API_KEY`). */

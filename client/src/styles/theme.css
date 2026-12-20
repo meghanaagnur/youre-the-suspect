@@ -862,6 +862,16 @@ body {
   color: var(--text-body);
 }
 
+.conn-badge.reconnecting {
+  border-color: rgba(242, 179, 61, 0.58);
+  color: var(--amber);
+  background: rgba(242, 179, 61, 0.12);
+}
+
+.status-dot.pulsing {
+  animation: pulseOpacity 0.9s infinite ease-in-out;
+}
+
 .analyst-badge {
   font-family: var(--font-typewriter);
   font-size: 0.72rem;
@@ -1256,6 +1266,27 @@ body {
   gap: 0.8rem;
   font-size: 0.82rem;
   color: #ffd7d8;
+}
+
+.connection-lost-banner {
+  background: rgba(26, 30, 39, 0.95);
+  border-color: rgba(229, 72, 77, 0.72);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+  color: var(--text-light);
+  font-family: var(--font-typewriter);
+  letter-spacing: 0.04em;
+}
+
+.connection-lost-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.connection-lost-btn {
+  padding: 0.38rem 0.8rem;
+  font-size: 0.74rem;
+  white-space: nowrap;
 }
 
 /* Right edge: Slim vertical suspicion meter */

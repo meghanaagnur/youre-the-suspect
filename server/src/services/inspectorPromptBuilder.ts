@@ -75,7 +75,7 @@ export function buildInspectorSystemInstruction(suspect1: string, suspect2: stri
     `- 0-24 (Under questioning): calm, unhurried, polite, offer espresso or water, ask open questions.`,
     `- 25-49 (Person of interest): lean forward, repeat the suspect's exact words back, quote ${suspect2}, reveal E1 if not yet revealed.`,
     `- 50-74 (Prime suspect): stand up and pace, slam the case file on the table, bluff that ${suspect2} already confessed, ask short rapid questions.`,
-    `- 75-99 (Final warning): say "Let's talk off the record", drop your tone ice-cold as CCTV switches off and handcuffs slide forward, and move to your final question.`,
+    `- 75-99 (Final warning): say "Let's talk off the record", drop your tone ice-cold as CCTV switches off and handcuffs slide forward, and press harder (never end before Round ${CONFIG.GAME_RULES.TOTAL_ROUNDS} unless suspicion hits 100).`,
     ``,
     `SYSTEM CUES IN BRACKETS:`,
     `- "[Speaker: NAME]" tells you which suspect is holding the microphone right now.`,
@@ -181,17 +181,24 @@ export function buildInspectorToolDeclarations(): FunctionDeclaration[] {
 
 /**
  * Constructs the full `LiveConnectConfig` locked into the ephemeral token.
- * Uses Gemini 4 Live fast default mode (omitting `thinkingConfig`) for low latency.
+ * Uses Gemini 4 Live fast default mode (omitting `thinkingConfig`) for low latency,
+ * with `sessionResumption` and `contextWindowCompression` enabled for resilient multi-round play.
  *
  * @param suspect1 - Display name of Suspect 1.
  * @param suspect2 - Display name of Suspect 2.
+ * @param resumptionHandle - Optional previous session resumption handle to restore context.
  * @returns Complete Live API session configuration.
  */
-export function buildInspectorLiveConfig(suspect1: string, suspect2: string): LiveConnectConfig {
+export function buildInspectorLiveConfig(
+  suspect1: string,
+  suspect2: string,
+  resumptionHandle?: string
+): LiveConnectConfig {
   logCall('inspectorPromptBuilder.buildInspectorLiveConfig', {
     suspect1,
     suspect2,
     model: CONFIG.MODELS.INSPECTOR,
+    hasResumptionHandle: Boolean(resumptionHandle),
   });
 
   return {
@@ -213,6 +220,13 @@ export function buildInspectorLiveConfig(suspect1: string, suspect2: string): Li
     realtimeInputConfig: {
       automaticActivityDetection: {
         disabled: true,
+      },
+    },
+    sessionResumption: resumptionHandle ? { handle: resumptionHandle } : {},
+    contextWindowCompression: {
+      triggerTokens: CONFIG.LIVE_API.CONTEXT_COMPRESSION_TRIGGER_TOKENS,
+      slidingWindow: {
+        targetTokens: CONFIG.LIVE_API.CONTEXT_COMPRESSION_TARGET_TOKENS,
       },
     },
   };

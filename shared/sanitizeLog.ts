@@ -12,7 +12,8 @@
  */
 
 /** Regex identifying sensitive object keys that must always be redacted. */
-const SENSITIVE_KEY_PATTERN = /api[-_]?key|token|secret|authorization|password|credential/i;
+const SENSITIVE_KEY_PATTERN =
+  /api[-_]?key|token|secret|authorization|password|credential|resumptionHandle|newHandle/i;
 
 /** Regex identifying raw inline binary/media data keys. */
 const BINARY_DATA_KEY_PATTERN =
