@@ -31,6 +31,12 @@ import { buildCharacter } from '../characters/buildCharacter.js';
 import { INSPECTOR_SPEC, LEO_SPEC } from '../characters/cast.js';
 import { CharacterFigure, type LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { logCall } from '../utils/logger.js';
+import {
+  createMoreauWalkerState,
+  MOREAU_FINAL_STAND_SPOT,
+  stepMoreauWalker,
+  type MoreauWalkerState,
+} from './moreauPath.js';
 import { OneWayMirror } from './OneWayMirror.js';
 import type { StationInteractableId } from './stationLayout.js';
 import {
@@ -363,7 +369,7 @@ function InterrogationInspector({
   const built = useMemo(() => buildCharacter(INSPECTOR_SPEC), []);
   const groupRef = useRef<THREE.Group | null>(null);
   const lastSeatedRef = useRef<boolean | null>(null);
-  const paceZRef = useRef(-2.65);
+  const walkerRef = useRef<MoreauWalkerState>(createMoreauWalkerState());
 
   useEffect(() => {
     return () => {
@@ -398,59 +404,50 @@ function InterrogationInspector({
     let rotY = Math.PI / 2;
     let mode: 'sit' | 'talk' | 'walk' | 'idle' = isSeated ? 'sit' : 'idle';
     let speed = 0;
-    let leanIn = effectiveTier === 'tier2' || isFinalStance || isRohanSceneTalking;
+    let leanIn = effectiveTier === 'tier2' || isRohanSceneTalking;
+    let tableLean = false;
 
-    if (isPacing) {
-      // Stand up and pace back & forth behind the West side of the table
-      posX = -1.78;
-      posY = 0;
-      const paceCycle = Math.sin(state.clock.elapsedTime * 1.05);
-      const paceVel = Math.cos(state.clock.elapsedTime * 1.05);
-      const targetZ = -2.65 + paceCycle * 0.92;
-      paceZRef.current += (targetZ - paceZRef.current) * Math.min(1, dt * 8);
-      posZ = paceZRef.current;
-
-      if (isLiveTalking) {
-        rotY = Math.PI / 2;
-        mode = 'talk';
-        leanIn = true;
-      } else if (Math.abs(paceVel) > 0.22) {
-        rotY = paceVel > 0 ? 0.25 : Math.PI - 0.25;
-        mode = 'walk';
-        speed = 2.1;
-      } else {
-        rotY = Math.PI / 2;
-        mode = 'idle';
+    if (isPacing || isFinalStance) {
+      if (snap) {
+        // Initialize standing right beside his chair before turning to walk.
+        walkerRef.current = createMoreauWalkerState();
       }
-    } else if (isFinalStance) {
-      // Stand close at the table edge over the handcuffs, staring straight at the player
-      posX = -1.32;
+      const step = stepMoreauWalker(
+        walkerRef.current,
+        dt,
+        isFinalStance
+          ? { x: MOREAU_FINAL_STAND_SPOT.x, z: MOREAU_FINAL_STAND_SPOT.z, leanOnTable: true }
+          : null,
+        isLiveTalking
+      );
+      posX = step.x;
       posY = 0;
-      posZ = -2.75;
-      rotY = Math.PI / 2;
-      mode = isLiveTalking ? 'talk' : 'idle';
-      leanIn = true;
-    } else {
-      // Seated in chair (Tier 1 calm, Tier 2 leaning forward)
-      if (isLiveTalking || isRohanSceneTalking) {
-        mode = 'talk';
-      } else {
-        mode = 'sit';
-      }
-    }
+      posZ = step.z;
+      rotY = step.rotY;
+      mode = step.mode;
+      speed = step.speed;
+      tableLean = step.tableLean;
+      leanIn = tableLean;
 
-    if (snap) {
+      // Apply exact turn-walk-turn heading & position with zero strafing drift.
       group.position.set(posX, posY, posZ);
       group.rotation.y = rotY;
     } else {
-      const pAlpha = 1 - Math.exp(-7.5 * dt);
-      group.position.x += (posX - group.position.x) * pAlpha;
-      group.position.y += (posY - group.position.y) * pAlpha;
-      group.position.z += (posZ - group.position.z) * pAlpha;
-      let yawDiff = rotY - group.rotation.y;
-      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
-      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-      group.rotation.y += yawDiff * Math.min(1, dt * 9);
+      // Seated in chair (Tier 1 calm, Tier 2 leaning forward)
+      mode = isLiveTalking || isRohanSceneTalking ? 'talk' : 'sit';
+      if (snap) {
+        group.position.set(posX, posY, posZ);
+        group.rotation.y = rotY;
+      } else {
+        const pAlpha = 1 - Math.exp(-7.5 * dt);
+        group.position.x += (posX - group.position.x) * pAlpha;
+        group.position.y += (posY - group.position.y) * pAlpha;
+        group.position.z += (posZ - group.position.z) * pAlpha;
+        let yawDiff = rotY - group.rotation.y;
+        while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+        group.rotation.y += yawDiff * Math.min(1, dt * 9);
+      }
     }
 
     const audioLevel = isLiveTalking
@@ -467,6 +464,7 @@ function InterrogationInspector({
         audioLevel,
         seated: isSeated,
         leanIn,
+        tableLean,
         glanceAtMirror: !inInterrogationMode && eavesdropPhase === 'running',
         snap,
       },

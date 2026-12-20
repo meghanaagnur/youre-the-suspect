@@ -161,6 +161,8 @@ export interface CharacterAnimationState {
   snap?: boolean;
   /** Optional Checkpoint 5B hint: leans torso forward while speaking/questioning. */
   leanIn?: boolean;
+  /** Optional Polish Pass 2 hint: braces both hands forward onto the interrogation table edge. */
+  tableLean?: boolean;
   /** Optional Checkpoint 5B hint: periodically glances toward the one-way mirror (`-X`). */
   glanceAtMirror?: boolean;
 }

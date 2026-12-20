@@ -170,6 +170,16 @@ export function updateCharacterAnimation(
     }
   }
 
+  // Optional table-lean stance: torso pitched forward, both hands braced on the table edge.
+  if (state.tableLean && state.mode !== 'walk') {
+    torsoRotX = 0.34;
+    headRotX = -0.22;
+    armLRotX = state.mode === 'talk' ? -0.95 + Math.sin(elapsedTime * 5.2) * 0.14 : -1.02;
+    armRRotX = state.mode === 'talk' ? -0.95 + Math.cos(elapsedTime * 4.8) * 0.14 : -1.02;
+    armLRotZ = 0.18;
+    armRRotZ = -0.18;
+  }
+
   // Optional Checkpoint 5B detail: Inspector occasionally glances straight at the West mirror.
   if (state.glanceAtMirror && state.mode !== 'walk') {
     const mirrorPhase = elapsedTime % 11;
