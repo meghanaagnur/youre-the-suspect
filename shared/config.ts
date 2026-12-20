@@ -369,12 +369,12 @@ export const CONFIG = {
     INTERROGATION_LAMP_INTENSITY: 58,
     /** Hanging overhead lamp intensity inside the Interrogation Room (Tier 4 lamp-only). */
     INTERROGATION_LAMP_TIER4_INTENSITY: 48,
-    /** Slightly raised cord length so the lamp warms faces evenly without blowing them out. */
-    INTERROGATION_LAMP_CORD_LENGTH: 0.88,
+    /** Lowered cord length so shade & bulb sit inside the glass top and CCTV frame top. */
+    INTERROGATION_LAMP_CORD_LENGTH: 1.66,
     /** SpotLight shadow bias preventing striped shadow acne on blocky hair. */
     SHADOW_BIAS: -0.0005,
-    /** SpotLight shadow normalBias softening edge self-shadowing. */
-    SHADOW_NORMAL_BIAS: 0.02,
+    /** SpotLight shadow normalBias eliminating self-shadow banding across flat heads. */
+    SHADOW_NORMAL_BIAS: 0.045,
   },
 
   /**

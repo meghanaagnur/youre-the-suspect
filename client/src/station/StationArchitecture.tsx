@@ -135,6 +135,7 @@ function OverheadLamp({
   angle = 0.62,
   poolOpacity = 0.14,
   cordLength = 0.7,
+  lightDropY,
   flicker = false,
   flickerOnceTrigger = 0,
 }: {
@@ -145,6 +146,7 @@ function OverheadLamp({
   angle?: number;
   poolOpacity?: number;
   cordLength?: number;
+  lightDropY?: number;
   flicker?: boolean;
   flickerOnceTrigger?: number;
 }) {
@@ -219,7 +221,7 @@ function OverheadLamp({
       <primitive object={target} />
       <spotLight
         ref={spotRef}
-        position={[0, bulbY - 0.04, 0]}
+        position={[0, lightDropY ?? bulbY - 0.04, 0]}
         target={target}
         color={CONFIG.STATION.LIGHT_COLOR}
         intensity={intensity}
@@ -230,6 +232,8 @@ function OverheadLamp({
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
+        shadow-camera-near={0.8}
+        shadow-camera-far={9.5}
         shadow-bias={CONFIG.STATION.SHADOW_BIAS}
         shadow-normalBias={CONFIG.STATION.SHADOW_NORMAL_BIAS}
       />
@@ -1054,6 +1058,7 @@ export function StationArchitecture({
         angle={isLampOnlyMode ? 0.68 : 0.76}
         poolOpacity={isLampOnlyMode ? 0.24 : 0.18}
         cordLength={CONFIG.STATION.INTERROGATION_LAMP_CORD_LENGTH}
+        lightDropY={-1.05}
         flicker={shouldLampFlicker && !closingDramaActive}
         flickerOnceTrigger={closingFlickerTrigger}
       />

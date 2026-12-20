@@ -58,11 +58,11 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     color: string,
     opts?: { roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number }
   ): THREE.MeshStandardMaterial => {
-    // Strictly matte character finish (roughness 0.9, metalness 0) so faces/clothes never blow out.
+    // Strictly matte character finish (default roughness 0.9, metalness 0) so faces/clothes never blow out.
     const mat = new THREE.MeshStandardMaterial({
       color,
       flatShading: true,
-      roughness: 0.9,
+      roughness: opts?.roughness ?? 0.9,
       metalness: 0,
       emissive: opts?.emissive ?? '#000000',
       emissiveIntensity: opts?.emissiveIntensity ?? 0,
@@ -71,12 +71,12 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     return mat;
   };
 
-  /** Strictly matte material for hair so dark/black hair never gets shiny highlights under warm lamps. */
+  /** Fully matte material for hair so dark/black hair never shows shiny highlights or banding under lamps. */
   const makeMatteHairMat = (color: string): THREE.MeshStandardMaterial => {
     const mat = new THREE.MeshStandardMaterial({
       color,
       flatShading: true,
-      roughness: 0.9,
+      roughness: 1,
       metalness: 0,
     });
     materials.push(mat);
@@ -100,7 +100,8 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
       mesh.rotation.set(rot[0], rot[1], rot[2]);
     }
     mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    // Disable receiveShadow on flat hair blocks so overhead lamps never create acne stripes on top of the head.
+    mesh.receiveShadow = false;
     return mesh;
   };
 
@@ -122,7 +123,7 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
       mesh.rotation.set(rot[0], rot[1], rot[2]);
     }
     mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = false;
     return mesh;
   };
 
@@ -401,17 +402,24 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   head.name = 'head';
   head.position.set(0, 0.56, 0);
 
-  // Main head cube
-  head.add(makeBox(0.42, 0.42, 0.4, spec.skinColor, [0, 0.21, 0]));
+  // Main head cube (fully matte roughness 1, metalness 0; no receiveShadow to prevent acne striping)
+  const headCube = makeBox(0.42, 0.42, 0.4, spec.skinColor, [0, 0.21, 0], undefined, {
+    roughness: 1,
+  });
+  headCube.receiveShadow = false;
+  head.add(headCube);
   // Ears
-  head.add(makeBox(0.06, 0.11, 0.09, spec.skinColor, [-0.23, 0.2, 0]));
-  head.add(makeBox(0.06, 0.11, 0.09, spec.skinColor, [0.23, 0.2, 0]));
+  const earL = makeBox(0.06, 0.11, 0.09, spec.skinColor, [-0.23, 0.2, 0], undefined, { roughness: 1 });
+  const earR = makeBox(0.06, 0.11, 0.09, spec.skinColor, [0.23, 0.2, 0], undefined, { roughness: 1 });
+  earL.receiveShadow = false;
+  earR.receiveShadow = false;
+  head.add(earL, earR);
   // Eyes, eyebrows, small nose & subtle mouth block facing +Z
-  head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [-0.09, 0.23, 0.205]));
-  head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [0.09, 0.23, 0.205]));
+  head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [-0.09, 0.23, 0.205], undefined, { roughness: 1 }));
+  head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [0.09, 0.23, 0.205], undefined, { roughness: 1 }));
   head.add(makeHairBox(0.088, 0.026, 0.028, spec.hairColor, [-0.09, 0.285, 0.206]));
   head.add(makeHairBox(0.088, 0.026, 0.028, spec.hairColor, [0.09, 0.285, 0.206]));
-  head.add(makeBox(0.065, 0.07, 0.055, spec.skinColor, [0, 0.17, 0.215]));
+  head.add(makeBox(0.065, 0.07, 0.055, spec.skinColor, [0, 0.17, 0.215], undefined, { roughness: 1 }));
   if (!spec.accessories.moustache) {
     head.add(makeBox(0.115, 0.024, 0.028, '#6a3f37', [0, 0.105, 0.206]));
   }
@@ -428,13 +436,20 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
       // Signature grey hair blocks at both temples
       hair.add(makeHairBox(0.05, 0.13, 0.15, grey, [-0.215, 0.24, 0.02]));
       hair.add(makeHairBox(0.05, 0.13, 0.15, grey, [0.215, 0.24, 0.02]));
-      // Salt-and-pepper crown, side, and back flecks
+      // Salt-and-pepper crown, side, and back flecks (muted slate greys + no self-shadowing)
       if (spec.accessories.saltAndPepperHair) {
-        hair.add(makeHairBox(0.14, 0.04, 0.12, '#9ca5b3', [-0.11, 0.425, 0.05]));
-        hair.add(makeHairBox(0.12, 0.04, 0.1, grey, [0.09, 0.425, -0.02]));
-        hair.add(makeHairBox(0.11, 0.036, 0.11, '#8c95a3', [0.02, 0.422, 0.11]));
-        hair.add(makeHairBox(0.12, 0.07, 0.04, grey, [-0.11, 0.29, -0.225]));
-        hair.add(makeHairBox(0.1, 0.06, 0.04, '#9ca5b3', [0.1, 0.22, -0.225]));
+        const flecks = [
+          makeHairBox(0.14, 0.025, 0.12, '#626975', [-0.11, 0.422, 0.05]),
+          makeHairBox(0.12, 0.025, 0.1, '#717987', [0.09, 0.422, -0.02]),
+          makeHairBox(0.11, 0.022, 0.11, '#585f6b', [0.02, 0.421, 0.11]),
+          makeHairBox(0.12, 0.07, 0.04, '#6d7582', [-0.11, 0.29, -0.225]),
+          makeHairBox(0.1, 0.06, 0.04, '#5e6572', [0.1, 0.22, -0.225]),
+        ];
+        for (const fleck of flecks) {
+          fleck.castShadow = false;
+          fleck.receiveShadow = false;
+          hair.add(fleck);
+        }
       }
       break;
     }
