@@ -1341,8 +1341,7 @@
 
 .final-clip-svg {
   width: 100%;
-  height: auto;
-  max-height: 170px;
+  height: 170px;
   display: block;
   border: 1px solid #2b2923;
 }
@@ -1359,16 +1358,16 @@
 /* Bold corner stamps */
 .final-corner-stamp {
   position: absolute;
-  top: 14px;
-  right: -10px;
+  top: -16px;
+  right: -16px;
   z-index: 5;
   padding: 5px 14px;
   font-family: 'Oswald', sans-serif;
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   transform: rotate(9deg);
-  background: rgba(16, 18, 24, 0.88);
+  background: rgba(16, 18, 24, 0.92);
   border: 3px solid;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }

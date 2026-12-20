@@ -58,6 +58,7 @@ function StreetlampClipIllustration() {
     <svg
       className="final-clip-svg"
       viewBox="0 0 420 155"
+      preserveAspectRatio="xMidYMid slice"
       role="img"
       aria-label="Two silhouettes leaving the Préfecture de Police under a warm Paris streetlamp"
     >

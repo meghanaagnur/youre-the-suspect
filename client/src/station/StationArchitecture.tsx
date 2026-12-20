@@ -982,8 +982,8 @@ export function StationArchitecture({
         </mesh>
       </group>
 
-      {/* Precinct Water Cooler on the East Wall (grounded at y = 0) */}
-      <group position={[3.82, 0, 1.66]} rotation={[0, -Math.PI / 2, 0]}>
+      {/* Precinct Water Cooler on the East Wall (grounded at y = 0, clear of door threshold) */}
+      <group position={[3.82, 0, 2.65]} rotation={[0, -Math.PI / 2, 0]}>
         <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.46, 1.04, 0.46]} />
           <meshStandardMaterial color="#87919e" roughness={0.62} metalness={0.18} flatShading />

@@ -66,12 +66,12 @@ export const HALL_BENCH_OBSTACLE: FloorBounds = {
   maxZ: 3.92,
 };
 
-/** Precinct water cooler tucked against the East Hall wall. */
+/** Precinct water cooler tucked against the East Hall wall, clear of the interrogation door threshold. */
 export const WATER_COOLER_OBSTACLE: FloorBounds = {
   minX: 3.45,
   maxX: 4.2,
-  minZ: 1.35,
-  maxZ: 1.98,
+  minZ: 2.34,
+  maxZ: 2.97,
 };
 
 /** Interactive Station V2 objects in world XZ coordinates. */

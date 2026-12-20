@@ -135,18 +135,19 @@ export function captureCharacterBookingPhotos(
     built.group.position.set(0, 0, 0);
     scene.add(built.group);
 
-    // Physical 3D booking placard held in hands at chest height (0.54 × 0.24 × 0.025 m).
+    // Physical 3D booking placard held in hands at chest height (0.46 × 0.21 × 0.025 m).
+    // Total width w/ grips (0.575 m) fits comfortably inside each 640×1080 panel with margin.
     placardTex = createBookingPlacardTexture(subject.name, subject.caseCode, subject.dateStr);
-    const boardGeo = new THREE.BoxGeometry(0.54, 0.24, 0.025);
+    const boardGeo = new THREE.BoxGeometry(0.46, 0.21, 0.025);
     const boardSideMat = new THREE.MeshStandardMaterial({ color: '#141922', roughness: 0.7 });
     const boardFaceMat = new THREE.MeshBasicMaterial({ map: placardTex });
-    const gripGeo = new THREE.BoxGeometry(0.105, 0.095, 0.075);
+    const gripGeo = new THREE.BoxGeometry(0.085, 0.082, 0.068);
     const gripMat = new THREE.MeshStandardMaterial({
       color: subject.spec.skinColor,
       flatShading: true,
       roughness: 0.85,
     });
-    const cuffGeo = new THREE.BoxGeometry(0.11, 0.09, 0.14);
+    const cuffGeo = new THREE.BoxGeometry(0.095, 0.08, 0.13);
     const cuffMat = new THREE.MeshStandardMaterial({
       color: subject.spec.sleeveColor,
       flatShading: true,
@@ -166,15 +167,15 @@ export function captureCharacterBookingPhotos(
     ]);
     // Matching skin-tone blocky hands gripping both side edges (never occluding text).
     const gripL = new THREE.Mesh(gripGeo, gripMat);
-    gripL.position.set(-0.285, 0, 0.008);
+    gripL.position.set(-0.245, 0, 0.008);
     const gripR = new THREE.Mesh(gripGeo, gripMat);
-    gripR.position.set(0.285, 0, 0.008);
+    gripR.position.set(0.245, 0, 0.008);
     // Short angled sleeve cuffs visible behind grips on profile shots.
     const cuffL = new THREE.Mesh(cuffGeo, cuffMat);
-    cuffL.position.set(-0.285, -0.022, -0.082);
+    cuffL.position.set(-0.245, -0.02, -0.075);
     cuffL.rotation.x = 0.22;
     const cuffR = new THREE.Mesh(cuffGeo, cuffMat);
-    cuffR.position.set(0.285, -0.022, -0.082);
+    cuffR.position.set(0.245, -0.02, -0.075);
     cuffR.rotation.x = 0.22;
     placardGroup.add(boardBody, gripL, gripR, cuffL, cuffR);
     placardGroup.position.set(0, 0.8, 0.34);
@@ -190,19 +191,19 @@ export function captureCharacterBookingPhotos(
     outCanvas.width = width;
     outCanvas.height = height;
 
-    // 1. Left Profile (rotY = -Math.PI / 2): body turns, hands hold placard toward camera cleanly.
-    built.parts.armL.rotation.set(-0.38, 0, 0.06);
-    built.parts.armR.rotation.set(-0.38, 0, -0.06);
+    // 1. Left Profile (rotY = -Math.PI / 2): torso turns; arms stay tucked behind placard (ZERO clipping).
+    built.parts.armL.rotation.set(-0.08, 0, 0.04);
+    built.parts.armR.rotation.set(-0.08, 0, -0.04);
     built.group.rotation.y = -Math.PI / 2;
     cuffL.visible = true;
     cuffR.visible = true;
-    placardGroup.position.set(0, 0.8, 0.38);
+    placardGroup.position.set(0, 0.8, 0.44);
     renderer.render(scene, camera);
     const leftProfile = copyWithBookingGrade(glCanvas, outCanvas, width, height);
 
     // 2. Front Face (rotY = 0): arms raised forward meeting the placard side grips.
-    built.parts.armL.rotation.set(-1.16, 0, 0.08);
-    built.parts.armR.rotation.set(-1.16, 0, -0.08);
+    built.parts.armL.rotation.set(-1.12, 0, 0.1);
+    built.parts.armR.rotation.set(-1.12, 0, -0.1);
     built.group.rotation.y = 0;
     cuffL.visible = false;
     cuffR.visible = false;
@@ -210,13 +211,13 @@ export function captureCharacterBookingPhotos(
     renderer.render(scene, camera);
     const front = copyWithBookingGrade(glCanvas, outCanvas, width, height);
 
-    // 3. Right Profile (rotY = +Math.PI / 2): body turns, hands hold placard toward camera cleanly.
-    built.parts.armL.rotation.set(-0.38, 0, 0.06);
-    built.parts.armR.rotation.set(-0.38, 0, -0.06);
+    // 3. Right Profile (rotY = +Math.PI / 2): torso turns; arms stay tucked behind placard (ZERO clipping).
+    built.parts.armL.rotation.set(-0.08, 0, 0.04);
+    built.parts.armR.rotation.set(-0.08, 0, -0.04);
     built.group.rotation.y = Math.PI / 2;
     cuffL.visible = true;
     cuffR.visible = true;
-    placardGroup.position.set(0, 0.8, 0.38);
+    placardGroup.position.set(0, 0.8, 0.44);
     renderer.render(scene, camera);
     const rightProfile = copyWithBookingGrade(glCanvas, outCanvas, width, height);
 
