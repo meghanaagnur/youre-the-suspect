@@ -67,127 +67,68 @@ export async function renderLandscapeMugshotSheetCanvas(
     return canvas;
   }
 
-  // Light grey-white archival sheet background.
-  ctx.fillStyle = '#dcd9d1';
+  // Seamless edge-to-edge height-chart paper background (no header, no captions, no borders).
+  ctx.fillStyle = '#dddad2';
   ctx.fillRect(0, 0, width, height);
 
-  const marginX = 56;
-  const headerBottom = 104;
-  const captionH = 68;
-  const footerPad = 42;
-  const gridX = marginX;
-  const gridY = headerBottom + 24;
-  const gridW = width - marginX * 2;
-  const gridH = height - gridY - footerPad;
-  const photoH = gridH - captionH;
-  const panelW = gridW / 3;
-
-  // Header metadata rule.
-  ctx.fillStyle = '#1b1e25';
-  ctx.font = '400 28px "Special Elite", monospace';
-  ctx.textAlign = 'left';
-  ctx.fillText(CONFIG.ENDINGS.PLACARD_DEPARTMENT, marginX, 74);
-
-  ctx.font = '700 34px "Oswald", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`${subject.name.toUpperCase()}  ·  ${subject.caseCode}`, width / 2, 74);
-
-  ctx.font = '400 26px "Special Elite", monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText(subject.dateStr, width - marginX, 74);
-
-  ctx.strokeStyle = '#1b1e25';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(marginX, headerBottom);
-  ctx.lineTo(width - marginX, headerBottom);
-  ctx.stroke();
-
-  // Load all 3 booking photos in parallel.
+  // Load all 3 chest-up booking photos (each exact 640×1080) in parallel.
   const [leftImg, frontImg, rightImg] = await Promise.all([
     loadImage(photos.leftProfile),
     loadImage(photos.front),
     loadImage(photos.rightProfile),
   ]);
 
-  const panels: Array<{ img: HTMLImageElement | null; caption: string }> = [
-    { img: leftImg, caption: 'PROFIL G.' },
-    { img: frontImg, caption: 'FACE' },
-    { img: rightImg, caption: 'PROFIL D.' },
-  ];
+  const panelW = width / 3; // 640 px exact
+  const panels = [leftImg, frontImg, rightImg];
 
-  // Draw all 3 panels flush side-by-side (0px vertical offset so height-chart lines stay continuous!).
-  panels.forEach((panel, idx) => {
-    const px = gridX + idx * panelW;
-
-    ctx.fillStyle = '#c8c4ba';
-    ctx.fillRect(px, gridY, panelW, photoH);
-
-    if (panel.img) {
-      const imgRatio = panel.img.width / Math.max(1, panel.img.height);
-      const boxRatio = panelW / Math.max(1, photoH);
+  panels.forEach((img, idx) => {
+    const px = idx * panelW;
+    if (img) {
+      const imgRatio = img.width / Math.max(1, img.height);
+      const boxRatio = panelW / Math.max(1, height);
       let sx = 0;
       let sy = 0;
-      let sw = panel.img.width;
-      let sh = panel.img.height;
+      let sw = img.width;
+      let sh = img.height;
       if (imgRatio > boxRatio) {
-        sw = panel.img.height * boxRatio;
-        sx = (panel.img.width - sw) / 2;
+        sw = img.height * boxRatio;
+        sx = (img.width - sw) / 2;
       } else {
-        sh = panel.img.width / boxRatio;
-        sy = (panel.img.height - sh) / 2;
+        sh = img.width / boxRatio;
+        sy = (img.height - sh) / 2;
       }
-      ctx.drawImage(panel.img, sx, sy, sw, sh, px, gridY, panelW, photoH);
+      ctx.drawImage(img, sx, sy, sw, sh, px, 0, panelW, height);
     }
 
-    // Subtle hairline divider between poses.
+    // Ultra-subtle join hairline so the three poses read as ONE continuous height-chart sheet.
     if (idx > 0) {
-      ctx.strokeStyle = 'rgba(20, 24, 30, 0.45)';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(20, 24, 30, 0.22)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(px, gridY);
-      ctx.lineTo(px, gridY + gridH);
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, height);
       ctx.stroke();
     }
-
-    // Dark caption bar beneath each frame.
-    ctx.fillStyle = '#141922';
-    ctx.fillRect(px, gridY + photoH, panelW, captionH);
-    ctx.fillStyle = '#f2efe6';
-    ctx.font = '400 28px "Special Elite", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(panel.caption, px + panelW / 2, gridY + photoH + 44);
   });
 
-  // Outer frame border wrapping all three panels as one archival sheet.
-  ctx.strokeStyle = '#1b1e25';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(gridX, gridY, gridW, gridH);
-
-  // Exact linear projection matching captureBookingPhotos camera (y=1.24, visibleH=1.904 at z=-0.58).
-  // Height chart maps 80 cm -> Y=0.45 m and 200 cm -> Y=2.05 m.
+  // Outer left/right height-chart cm numbers aligned to the exact camera projection
+  // (y=1.18 m, visibleH=1.586 m at z=-0.58 m; 80 cm -> 0.45 m, 200 cm -> 2.05 m).
   const { CHART_MIN_CM, CHART_MAX_CM, CHART_STEP_CM } = CONFIG.BOOKING;
   ctx.textBaseline = 'bottom';
   for (let cm = CHART_MIN_CM; cm <= CHART_MAX_CM; cm += CHART_STEP_CM) {
     const worldY = 0.45 + ((cm - CHART_MIN_CM) / (CHART_MAX_CM - CHART_MIN_CM)) * 1.6;
-    const yPx = gridY + photoH * (0.5 - (worldY - 1.24) / 1.904);
-    if (yPx < gridY + 18 || yPx > gridY + photoH - 6) {
+    const yPx = height * (0.5 - (worldY - 1.18) / 1.586);
+    if (yPx < 24 || yPx > height - 12) {
       continue;
     }
     const isMajor = cm % 20 === 0;
-    ctx.fillStyle = '#14171d';
-    ctx.font = `700 ${isMajor ? 28 : 24}px "Oswald", sans-serif`;
+    ctx.fillStyle = '#181b22';
+    ctx.font = `700 ${isMajor ? 30 : 26}px "Oswald", sans-serif`;
     ctx.textAlign = 'left';
-    ctx.fillText(String(cm), gridX + 18, yPx - 4);
+    ctx.fillText(String(cm), 18, yPx - 4);
     ctx.textAlign = 'right';
-    ctx.fillText(String(cm), gridX + gridW - 18, yPx - 4);
+    ctx.fillText(String(cm), width - 18, yPx - 4);
   }
-
-  // Subtle archival watermark footer strip.
-  ctx.fillStyle = '#4a4e57';
-  ctx.font = '400 18px "Special Elite", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('ARCHIVES JUDICIAIRES · MUSÉE LUMIÈRE · DOSSIER ML-1503', width / 2, height - 12);
 
   return canvas;
 }

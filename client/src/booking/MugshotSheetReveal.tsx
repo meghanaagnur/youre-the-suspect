@@ -1,15 +1,14 @@
 /**
- * 3-Panel Landscape Mugshot Sheet Reveal (`client/src/booking/MugshotSheetReveal.tsx`)
+ * Seamless 3-Panel Mugshot Sheet Slide Transition (`client/src/booking/MugshotSheetReveal.tsx`)
  *
  * Feature:
- *   Plays immediately after the third booking flash: the three captured 3D photos
- *   (`leftProfile | front | rightProfile`) slide smoothly together into one unified
- *   landscape booking sheet with continuous height-chart lines behind all three and
- *   `"PROFIL G."` / `"FACE"` / `"PROFIL D."` captions. Holds for ~3 seconds with a
- *   subtle camera push-in, then continues automatically. `Space` or click skips.
+ *   Plays immediately after the third booking flash: the three chest-up photos
+ *   (`leftProfile | front | rightProfile`) slide quickly together (`~0.65 s`) into ONE
+ *   seamless continuous height-chart sheet with zero header, captions, or separate frames,
+ *   then transitions straight into the Final Screen.
  *
  * Use cases:
- *   - Bridge the 3D booking room scene seamlessly into the Step 1 `BOOKED` screen.
+ *   - Seamless visual handoff from the 3D booking room directly into `FinalCaseScreen`.
  */
 
 import { useEffect } from 'react';
@@ -24,10 +23,10 @@ interface MugshotSheetRevealProps {
 }
 
 /**
- * Renders the 3-second animated triptych mugshot sheet reveal with subtle push-in.
+ * Renders the quick seamless 3-up slide-together transition straight into the Final Screen.
  *
  * @param props - Booking subject, 3 captured photo URLs, and completion callback.
- * @returns Full-viewport mugshot sheet reveal JSX.
+ * @returns Seamless triptych transition JSX.
  */
 export function MugshotSheetReveal({
   subject,
@@ -55,37 +54,22 @@ export function MugshotSheetReveal({
     <div
       className="mugshot-sheet-reveal-shell"
       role="dialog"
-      aria-label="Composite landscape mugshot sheet"
+      aria-label="Seamless landscape mugshot sheet"
       onClick={onContinue}
     >
-      <div className="mugshot-sheet-stage">
-        <div className="mugshot-sheet-header">
-          <span>{CONFIG.ENDINGS.PLACARD_DEPARTMENT}</span>
-          <span>
-            {subject.name.toUpperCase()} · {subject.caseCode}
-          </span>
-          <span>{subject.dateStr}</span>
-        </div>
-
-        <div className="mugshot-sheet-triptych">
-          <div className="mugshot-sheet-panel from-left">
+      <div className="mugshot-sheet-stage seamless">
+        <div className="mugshot-sheet-triptych seamless">
+          <div className="mugshot-sheet-panel from-left seamless">
             <img src={photos.leftProfile} alt={`${subject.name} left profile mugshot`} />
-            <div className="mugshot-sheet-caption">PROFIL G.</div>
           </div>
-
-          <div className="mugshot-sheet-panel from-center">
+          <div className="mugshot-sheet-panel from-center seamless">
             <img src={photos.front} alt={`${subject.name} front mugshot`} />
-            <div className="mugshot-sheet-caption">FACE</div>
           </div>
-
-          <div className="mugshot-sheet-panel from-right">
+          <div className="mugshot-sheet-panel from-right seamless">
             <img src={photos.rightProfile} alt={`${subject.name} right profile mugshot`} />
-            <div className="mugshot-sheet-caption">PROFIL D.</div>
           </div>
         </div>
       </div>
-
-      <div className="booking-skip-hint">Click or press SPACE to continue</div>
     </div>
   );
 }

@@ -585,11 +585,11 @@ export const CONFIG = {
     TURN_RIGHT_MS: 2200,
     /** Crisp white camera flash peak duration (ms). */
     FLASH_MS: 220,
-    /** Hold duration for the 3-panel landscape mugshot sheet reveal (~3 s). */
-    SHEET_HOLD_MS: 3000,
-    /** Per-pose render-to-texture capture dimensions matching the 3-up 1920×1080 panel aspect (602.67×842). */
-    CAPTURE_WIDTH: 604,
-    CAPTURE_HEIGHT: 844,
+    /** Fast slide-together transition for the seamless 3-panel sheet before Final Screen (~0.65 s). */
+    SHEET_HOLD_MS: 650,
+    /** Exact 1:1 per-pose render-to-texture dimensions (3 × 640 = 1920×1080 landscape sheet). */
+    CAPTURE_WIDTH: 640,
+    CAPTURE_HEIGHT: 1080,
     /** Final landscape downloadable mugshot sheet PNG dimensions. */
     SHEET_WIDTH: 1920,
     SHEET_HEIGHT: 1080,

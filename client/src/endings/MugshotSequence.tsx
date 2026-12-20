@@ -2,15 +2,12 @@
  * ARRESTED Ending Sequence (`client/src/endings/MugshotSequence.tsx`)
  *
  * Feature:
- *   Complete four-stage cinematic arrest ending:
- *   1. `booking`: live 3D booking room animation capturing `leftProfile | front | rightProfile`.
- *   2. `sheet`: 3-second landscape mugshot sheet slide-together reveal with subtle push-in.
- *   3. `booked` (Step 1): zero-scroll `ARRESTED` stamp, newspaper headline, medium landscape
- *      mugshot sheet, Moreau's closing quote, slim 3-stat row (`rounds answered`), and
- *      `"What really happened →"` button.
- *   4. `truth` (Step 2): shared zero-scroll `"THE TRUTH"` screen with 5-line timeline,
- *      side-by-side `"YOU SAID"` vs `"EVIDENCE E1"` cards, Leo's fate, `"Download mugshot"`
- *      (`1920×1080` landscape PNG), and `"Play again"`.
+ *   Streamlined three-stage arrest ending:
+ *   1. `booking`: live 3D booking room animation capturing chest-up `leftProfile | front | rightProfile`
+ *      with the 3D placard physically held in the suspect's hands.
+ *   2. `sheet`: fast seamless slide-together (`~0.65 s`) into ONE continuous height-chart sheet.
+ *   3. `final`: single zero-scroll closed case-file screen with Download Mugshot (`1920×1080` PNG)
+ *      and Play Again.
  *
  * Use cases:
  *   - Deliver high-suspicion (`>= 70`) endings cleanly with zero scrollbars at 1280×720 and 1920×1080.
@@ -27,7 +24,6 @@ import {
 } from '../booking/mugshotSheetComposer.js';
 import { MugshotSheetReveal } from '../booking/MugshotSheetReveal.js';
 import type { CharacterSpec } from '../characters/characterTypes.js';
-import { STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 import { formatPlacardDate } from './endingExport.js';
 import { TruthPanelContent } from './TruthPanelContent.js';
@@ -47,10 +43,10 @@ interface MugshotSequenceProps {
   onPlayAgain: () => void;
 }
 
-type MugshotStage = 'booking' | 'sheet' | 'booked' | 'truth';
+type MugshotStage = 'booking' | 'sheet' | 'final';
 
 /**
- * Orchestrates the Arrested ending: 3D booking room -> 3 s sheet reveal -> Step 1 BOOKED -> Step 2 THE TRUTH.
+ * Orchestrates the Arrested ending: 3D booking room -> seamless 1-sheet slide -> final screen.
  *
  * @param props - Player info, closing line, stats, contradictions, evidence, transcript, and replay handler.
  * @returns Active ending stage JSX.
@@ -109,99 +105,26 @@ export function MugshotSequence({
       <MugshotSheetReveal
         subject={subject}
         photos={capturedPhotos}
-        onContinue={() => setStage('booked')}
+        onContinue={() => setStage('final')}
       />
     );
   }
 
-  if (stage === 'truth') {
-    return (
-      <TruthPanelContent
-        variant="arrested"
-        playerName={playerName}
-        closingLine={closingLine}
-        roundsSurvived={roundsSurvived}
-        totalRounds={CONFIG.GAME_RULES.TOTAL_ROUNDS}
-        contradictions={contradictions}
-        revealedEvidence={revealedEvidence}
-        transcript={transcript}
-        knockSucceeded={knockSucceeded}
-        knockUsed={knockUsed}
-        downloadLabel="Download mugshot"
-        onDownload={handleDownload}
-        onBack={() => setStage('booked')}
-        onPlayAgain={onPlayAgain}
-      />
-    );
-  }
-
-  // Step 1: "BOOKED" (fits cleanly at 1280×720 and 1920×1080 with zero scrolling)
   return (
-    <div className="booked-step-screen ending-slide-in" role="dialog" aria-label="Suspect booked">
-      <div className="booked-step-container">
-        <div className="booked-header-group">
-          <div className="ending-stamp-arrested booked-stamp">ARRESTED</div>
-          <div className="booked-headline">
-            {CONFIG.ENDINGS.NEWSPAPER_NAME} · {CONFIG.ENDINGS.NEWSPAPER_ARREST_HEADLINE}
-          </div>
-        </div>
-
-        <div className="booked-sheet-frame">
-          {sheetDataUrl ? (
-            <img
-              src={sheetDataUrl}
-              alt={`${playerName} landscape booking mugshot sheet`}
-              className="booked-sheet-img"
-            />
-          ) : capturedPhotos ? (
-            <div className="mugshot-sheet-triptych compact-inline">
-              <div className="mugshot-sheet-panel">
-                <img src={capturedPhotos.leftProfile} alt="Left profile" />
-                <div className="mugshot-sheet-caption">PROFIL G.</div>
-              </div>
-              <div className="mugshot-sheet-panel">
-                <img src={capturedPhotos.front} alt="Front" />
-                <div className="mugshot-sheet-caption">FACE</div>
-              </div>
-              <div className="mugshot-sheet-panel">
-                <img src={capturedPhotos.rightProfile} alt="Right profile" />
-                <div className="mugshot-sheet-caption">PROFIL D.</div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        <p className="booked-closing-quote">
-          &ldquo;{closingLine}&rdquo; <span>— {STORY_CASE.inspectorName}</span>
-        </p>
-
-        <div className="booked-slim-stats">
-          <div className="booked-stat-pill">
-            <strong>
-              {roundsSurvived} / {CONFIG.GAME_RULES.TOTAL_ROUNDS}
-            </strong>
-            <span>rounds answered</span>
-          </div>
-          <div className="booked-stat-pill red">
-            <strong>{contradictions.length}</strong>
-            <span>{contradictions.length === 1 ? 'contradiction caught' : 'contradictions caught'}</span>
-          </div>
-          <div className="booked-stat-pill amber">
-            <strong>{knockUsed ? 1 : 0} / 1</strong>
-            <span>knock used</span>
-          </div>
-        </div>
-
-        <div className="booked-action-row">
-          <button
-            type="button"
-            className="ending-btn-amber booked-next-btn"
-            onClick={() => setStage('truth')}
-          >
-            What really happened →
-          </button>
-        </div>
-      </div>
-    </div>
+    <TruthPanelContent
+      variant="arrested"
+      playerName={playerName}
+      closingLine={closingLine}
+      roundsSurvived={roundsSurvived}
+      totalRounds={CONFIG.GAME_RULES.TOTAL_ROUNDS}
+      contradictions={contradictions}
+      revealedEvidence={revealedEvidence}
+      transcript={transcript}
+      knockSucceeded={knockSucceeded}
+      knockUsed={knockUsed}
+      downloadLabel="Download mugshot"
+      onDownload={handleDownload}
+      onPlayAgain={onPlayAgain}
+    />
   );
 }

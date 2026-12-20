@@ -92,18 +92,46 @@
   cursor: pointer;
 }
 
-.mugshot-sheet-stage {
+.mugshot-sheet-stage.seamless {
   width: min(1180px, 92vw);
-  max-height: 82vh;
+  max-height: 86vh;
   aspect-ratio: 16 / 9;
-  background: #dcd9d1;
-  border: 2px solid #2b2f38;
-  border-radius: 3px;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
-  display: flex;
-  flex-direction: column;
-  padding: 18px 26px 16px;
-  animation: mugshotPushIn 3s ease-out forwards;
+  background: #dddad2;
+  border: none;
+  border-radius: 2px;
+  padding: 0;
+  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.78);
+  animation: mugshotQuickSettle 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes mugshotQuickSettle {
+  0% { transform: scale(1.04); opacity: 0.92; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.mugshot-sheet-triptych.seamless {
+  border: none;
+  background: #dddad2;
+}
+
+.mugshot-sheet-panel.seamless {
+  border-right: 1px solid rgba(20, 24, 30, 0.16);
+}
+
+.mugshot-sheet-panel.seamless:last-child {
+  border-right: none;
+}
+
+.mugshot-sheet-panel.from-left.seamless {
+  animation: sheetSlideLeft 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mugshot-sheet-panel.from-center.seamless {
+  animation: sheetSlideCenter 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mugshot-sheet-panel.from-right.seamless {
+  animation: sheetSlideRight 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes mugshotPushIn {

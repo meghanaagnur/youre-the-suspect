@@ -56,10 +56,10 @@ function BookingStage3D({
   const { camera } = useThree();
   const built = useMemo(() => buildCharacter(subject.spec), [subject.spec]);
 
-  // Keep camera strictly level aimed at chest/head height (1.24 m) so head, hair & 80–200 cm chart fit cleanly.
+  // Chest-up horizontal booking camera so head, hair, placard & height-chart lines fill the frame.
   useEffect(() => {
-    camera.position.set(0, 1.24, 3.05);
-    camera.lookAt(0, 1.24, 0);
+    camera.position.set(0, 1.18, 2.55);
+    camera.lookAt(0, 1.18, 0);
   }, [camera]);
   const wallTex = useMemo(
     () => createHeightChartWallTexture({ includeEdgeLabels: true, labelInsetPx: 130 }),
@@ -72,6 +72,8 @@ function BookingStage3D({
 
   const rootRef = useRef<THREE.Group | null>(null);
   const placardRef = useRef<THREE.Group | null>(null);
+  const cuffLRef = useRef<THREE.Mesh | null>(null);
+  const cuffRRef = useRef<THREE.Mesh | null>(null);
   const cueEnteredAtRef = useRef(0);
   const posXRef = useRef(-2.2);
   const yawRef = useRef(Math.PI / 2);
@@ -142,23 +144,27 @@ function BookingStage3D({
       dt
     );
 
+    const isProfile =
+      cue === 'turn-left' ||
+      cue === 'flash-left' ||
+      cue === 'turn-right' ||
+      cue === 'flash-right';
+
     if (showPlacard) {
-      const isProfile =
-        cue === 'turn-left' ||
-        cue === 'flash-left' ||
-        cue === 'turn-right' ||
-        cue === 'flash-right';
       if (isProfile) {
-        built.parts.armL.rotation.set(-0.22, 0, 0.06);
-        built.parts.armR.rotation.set(-0.22, 0, -0.06);
+        built.parts.armL.rotation.set(-0.38, 0, 0.06);
+        built.parts.armR.rotation.set(-0.38, 0, -0.06);
       } else {
-        built.parts.armL.rotation.set(-0.78, 0, -0.18);
-        built.parts.armR.rotation.set(-0.78, 0, 0.18);
+        built.parts.armL.rotation.set(-1.16, 0, 0.08);
+        built.parts.armR.rotation.set(-1.16, 0, -0.08);
       }
     }
 
+    if (cuffLRef.current) cuffLRef.current.visible = showPlacard && isProfile;
+    if (cuffRRef.current) cuffRRef.current.visible = showPlacard && isProfile;
+
     placard.visible = showPlacard;
-    placard.position.set(posXRef.current, 0.78, 0.44);
+    placard.position.set(posXRef.current, 0.8, isProfile ? 0.38 : 0.34);
     placard.rotation.set(0, 0, 0);
   });
 
@@ -208,15 +214,33 @@ function BookingStage3D({
         <primitive object={built.group} />
       </group>
 
-      {/* Camera-facing dark booking placard held cleanly at chest height */}
-      <group ref={placardRef} visible={false} position={[0, 0.82, 0.36]}>
+      {/* Physical 3D booking placard held in both hands at chest height */}
+      <group ref={placardRef} visible={false} position={[0, 0.8, 0.34]}>
         <mesh>
-          <boxGeometry args={[0.68, 0.305, 0.028]} />
+          <boxGeometry args={[0.54, 0.24, 0.025]} />
           <meshStandardMaterial color="#141922" roughness={0.7} />
         </mesh>
-        <mesh position={[0, 0, 0.016]}>
-          <planeGeometry args={[0.66, 0.285]} />
+        <mesh position={[0, 0, 0.014]}>
+          <planeGeometry args={[0.52, 0.22]} />
           <meshBasicMaterial map={placardTex} />
+        </mesh>
+        {/* Matching skin-tone hand grips on left/right edges */}
+        <mesh position={[-0.285, 0, 0.008]}>
+          <boxGeometry args={[0.105, 0.095, 0.075]} />
+          <meshStandardMaterial color={subject.spec.skinColor} flatShading roughness={0.85} />
+        </mesh>
+        <mesh position={[0.285, 0, 0.008]}>
+          <boxGeometry args={[0.105, 0.095, 0.075]} />
+          <meshStandardMaterial color={subject.spec.skinColor} flatShading roughness={0.85} />
+        </mesh>
+        {/* Short angled sleeve cuffs tucked behind grips on profile poses */}
+        <mesh ref={cuffLRef} position={[-0.285, -0.022, -0.082]} rotation={[0.22, 0, 0]} visible={false}>
+          <boxGeometry args={[0.11, 0.09, 0.14]} />
+          <meshStandardMaterial color={subject.spec.sleeveColor} flatShading roughness={0.86} />
+        </mesh>
+        <mesh ref={cuffRRef} position={[0.285, -0.022, -0.082]} rotation={[0.22, 0, 0]} visible={false}>
+          <boxGeometry args={[0.11, 0.09, 0.14]} />
+          <meshStandardMaterial color={subject.spec.sleeveColor} flatShading roughness={0.86} />
         </mesh>
       </group>
     </>
@@ -338,7 +362,7 @@ export function BookingRoomScene({ subject, onComplete }: BookingRoomSceneProps)
     >
       <div className="booking-canvas-wrap">
         <Canvas
-          camera={{ position: [0, 1.24, 3.05], fov: 36, near: 0.1, far: 20 }}
+          camera={{ position: [0, 1.18, 2.55], fov: 32, near: 0.1, far: 20 }}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
         >
           <BookingStage3D subject={subject} cue={cue} />
