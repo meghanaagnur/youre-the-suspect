@@ -263,6 +263,66 @@ export function createGlassStreakTexture(): THREE.CanvasTexture {
 }
 
 /**
+ * Generates a smooth, softly blurred dark tinted-glass texture for the interior
+ * one-way mirror face, avoiding pixelated real-time reflector artifacts while still
+ * conveying a faint ambient room glow across the dark glass.
+ *
+ * @returns Smooth `THREE.CanvasTexture` for the interrogation room one-way mirror.
+ */
+export function createBlurredMirrorTexture(): THREE.CanvasTexture {
+  logCall('stationTextures.createBlurredMirrorTexture', {});
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    // Deep cool slate-navy gradient base
+    const base = ctx.createLinearGradient(0, 0, w, h);
+    base.addColorStop(0, '#0f1520');
+    base.addColorStop(0.52, '#192232');
+    base.addColorStop(1, '#0d121b');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, w, h);
+
+    // Very soft blurred warm hint of the overhead hanging lamp
+    const lampGlow = ctx.createRadialGradient(w * 0.56, h * 0.24, 6, w * 0.56, h * 0.34, 175);
+    lampGlow.addColorStop(0, 'rgba(242, 190, 105, 0.14)');
+    lampGlow.addColorStop(0.45, 'rgba(180, 150, 96, 0.055)');
+    lampGlow.addColorStop(1, 'rgba(15, 21, 32, 0)');
+    ctx.fillStyle = lampGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Faint blurred horizontal desk-plane sheen along the lower band
+    const tableSheen = ctx.createLinearGradient(0, h * 0.58, 0, h);
+    tableSheen.addColorStop(0, 'rgba(120, 145, 180, 0)');
+    tableSheen.addColorStop(0.55, 'rgba(120, 145, 180, 0.065)');
+    tableSheen.addColorStop(1, 'rgba(12, 16, 24, 0.22)');
+    ctx.fillStyle = tableSheen;
+    ctx.fillRect(0, h * 0.58, w, h * 0.42);
+
+    // Wide soft diagonal glass reflection band
+    ctx.save();
+    ctx.translate(w * 0.28, h * 0.5);
+    ctx.rotate(-0.36);
+    const band = ctx.createLinearGradient(-110, 0, 110, 0);
+    band.addColorStop(0, 'rgba(200, 220, 245, 0)');
+    band.addColorStop(0.5, 'rgba(200, 220, 245, 0.07)');
+    band.addColorStop(1, 'rgba(200, 220, 245, 0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(-110, -h, 220, h * 2);
+    ctx.restore();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
  * Generates a vintage round police-station wall clock dial texture (`10:15`).
  *
  * @returns `THREE.CanvasTexture` for the Hall wall clock face.

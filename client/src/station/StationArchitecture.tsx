@@ -226,8 +226,12 @@ function OverheadLamp({
         distance={distance}
         angle={angle}
         penumbra={0.62}
-        decay={1.15}
+        decay={1.6}
         castShadow
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
+        shadow-bias={CONFIG.STATION.SHADOW_BIAS}
+        shadow-normalBias={CONFIG.STATION.SHADOW_NORMAL_BIAS}
       />
       {/* Floor light pool disc directly beneath the fixture */}
       <mesh position={[0, -WALL_HEIGHT + 0.115, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -1037,11 +1041,15 @@ export function StationArchitecture({
       <OverheadLamp
         x={-0.6}
         z={-2.8}
-        intensity={isLampOnlyMode ? 96 : 125}
+        intensity={
+          isLampOnlyMode
+            ? CONFIG.STATION.INTERROGATION_LAMP_TIER4_INTENSITY
+            : CONFIG.STATION.INTERROGATION_LAMP_INTENSITY
+        }
         distance={isLampOnlyMode ? 9.5 : 13}
         angle={isLampOnlyMode ? 0.68 : 0.76}
-        poolOpacity={isLampOnlyMode ? 0.28 : 0.22}
-        cordLength={1.05}
+        poolOpacity={isLampOnlyMode ? 0.24 : 0.18}
+        cordLength={CONFIG.STATION.INTERROGATION_LAMP_CORD_LENGTH}
         flicker={shouldLampFlicker && !closingDramaActive}
         flickerOnceTrigger={closingFlickerTrigger}
       />
@@ -1050,7 +1058,7 @@ export function StationArchitecture({
         <pointLight
           position={[-0.85, 1.15, -2.65]}
           color="#f2b33d"
-          intensity={10}
+          intensity={6}
           distance={3.6}
           decay={1.8}
         />
@@ -1058,9 +1066,9 @@ export function StationArchitecture({
         <pointLight
           position={[-0.6, 2.55, -2.1]}
           color="#ffe1a8"
-          intensity={34}
+          intensity={12}
           distance={9.5}
-          decay={1.2}
+          decay={1.6}
         />
       )}
 

@@ -15,6 +15,7 @@
 
 import type { MutableRefObject } from 'react';
 import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
 import type { EscalationTierId } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
@@ -109,6 +110,11 @@ export function StationScene({
       )}
       <Canvas
         shadows
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: CONFIG.STATION.TONE_MAPPING_EXPOSURE,
+        }}
         camera={{
           fov: 52,
           near: 0.1,
@@ -125,10 +131,10 @@ export function StationScene({
           attach="fog"
           args={[CONFIG.STATION.FOG_COLOR, CONFIG.STATION.FOG_NEAR, CONFIG.STATION.FOG_FAR]}
         />
-        {/* Restrained cool blue-grey ambient fill; drops to near-zero in Tier 4 so only the hanging lamp lights the room */}
-        <hemisphereLight args={['#8ba6d1', '#252f42', isLampOnlyMode ? 0.14 : 1.25]} />
-        <ambientLight intensity={isLampOnlyMode ? 0.08 : 0.56} color="#7f96be" />
-        <directionalLight position={[2.5, 9, 5]} intensity={isLampOnlyMode ? 0 : 0.44} color="#a0b8e0" />
+        {/* Restrained cool blue-grey ambient fill keeping skin tones natural under ACES Filmic */}
+        <hemisphereLight args={['#8ba6d1', '#252f42', isLampOnlyMode ? 0.14 : 0.85]} />
+        <ambientLight intensity={isLampOnlyMode ? 0.08 : 0.36} color="#7f96be" />
+        <directionalLight position={[2.5, 9, 5]} intensity={isLampOnlyMode ? 0 : 0.28} color="#a0b8e0" />
 
         <StationArchitecture
           eavesdropPhase={eavesdropPhase}

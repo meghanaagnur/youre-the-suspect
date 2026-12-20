@@ -18,10 +18,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { CONFIG } from '../../../shared/config.js';
 import { logCall } from '../utils/logger.js';
-import { createGlassStreakTexture } from './stationTextures.js';
+import { createBlurredMirrorTexture, createGlassStreakTexture } from './stationTextures.js';
 
 interface OneWayMirrorProps {
   /** `'hall'` = crystal-clear glass looking into the room; `'mirror'` = dark one-way mirror inside the room. */
@@ -62,48 +61,14 @@ export function OneWayMirror({
   const rimMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
 
   const glassStreakTexture = useMemo(() => createGlassStreakTexture(), []);
-
-  // Build lightweight Three.js Reflector strictly when inside the interrogation room (mirror side).
-  const reflectorObj = useMemo(() => {
-    if (side !== 'mirror') {
-      return null;
-    }
-    try {
-      const geo = new THREE.PlaneGeometry(width, height);
-      const reflector = new Reflector(geo, {
-        clipBias: 0.003,
-        textureWidth: CONFIG.MIRROR.REFLECTOR_TEXTURE_WIDTH,
-        textureHeight: CONFIG.MIRROR.REFLECTOR_TEXTURE_HEIGHT,
-        color: 0x3b4454,
-      });
-      // Face -Z into the Interrogation Room interior.
-      reflector.rotation.y = Math.PI;
-      const mat = reflector.material as THREE.ShaderMaterial;
-      mat.transparent = true;
-      mat.opacity = 0.56;
-      mat.depthWrite = false;
-      return reflector;
-    } catch {
-      return null;
-    }
-  }, [side, width, height]);
+  const blurredMirrorTexture = useMemo(() => createBlurredMirrorTexture(), []);
 
   useEffect(() => {
     return () => {
       glassStreakTexture.dispose();
+      blurredMirrorTexture.dispose();
     };
-  }, [glassStreakTexture]);
-
-  useEffect(() => {
-    return () => {
-      if (reflectorObj) {
-        reflectorObj.geometry.dispose();
-        const mat = reflectorObj.material as THREE.Material;
-        mat.dispose();
-        reflectorObj.getRenderTarget()?.dispose();
-      }
-    };
-  }, [reflectorObj]);
+  }, [glassStreakTexture, blurredMirrorTexture]);
 
   // Periodically fade a dim observing officer silhouette behind the mirror in CCTV view.
   useFrame((state) => {
@@ -189,7 +154,7 @@ export function OneWayMirror({
           {/* Dark opaque backing facing -Z so the Hall never bleeds through the one-way mirror */}
           <mesh position={[0, 0, 0.42]} rotation={[0, Math.PI, 0]}>
             <planeGeometry args={[width + 0.2, height + 0.2]} />
-            <meshBasicMaterial color="#10151f" />
+            <meshBasicMaterial color="#0e131c" />
           </mesh>
           {/* Subtle cool rim backlight behind watching officer silhouette */}
           <mesh position={[-0.35, -0.35, 0.36]} rotation={[0, Math.PI, 0]}>
@@ -218,21 +183,19 @@ export function OneWayMirror({
             </mesh>
           </group>
 
-          {/* Dark glossy tinted glass overlay facing -Z into the Interrogation Room */}
+          {/* Dark glossy tinted glass with faint blurred room sheen (no pixelated reflector blob) */}
           <mesh position={[0, 0, -0.02]} rotation={[0, Math.PI, 0]}>
             <planeGeometry args={[width, height]} />
             <meshStandardMaterial
-              color="#18202c"
-              roughness={0.08}
-              metalness={0.86}
+              map={blurredMirrorTexture}
+              color="#1c2534"
+              roughness={0.14}
+              metalness={0.55}
               transparent
-              opacity={reflectorObj ? 0.38 : 0.78}
+              opacity={0.78}
               depthWrite={false}
             />
           </mesh>
-
-          {/* Real lightweight Three.js Reflector facing -Z giving a genuine dim room reflection */}
-          {reflectorObj && <primitive object={reflectorObj} position={[0, 0, -0.032]} />}
         </>
       )}
     </group>

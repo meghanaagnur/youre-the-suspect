@@ -363,6 +363,18 @@ export const CONFIG = {
     WALL_COLOR: '#1A1E27',
     FLOOR_COLOR: '#12141A',
     LIGHT_COLOR: '#F2B33D',
+    /** ACES Filmic tone-mapping exposure keeping character skin natural under lamps. */
+    TONE_MAPPING_EXPOSURE: 0.9,
+    /** Hanging overhead lamp intensity inside the Interrogation Room (normal tiers). */
+    INTERROGATION_LAMP_INTENSITY: 58,
+    /** Hanging overhead lamp intensity inside the Interrogation Room (Tier 4 lamp-only). */
+    INTERROGATION_LAMP_TIER4_INTENSITY: 48,
+    /** Slightly raised cord length so the lamp warms faces evenly without blowing them out. */
+    INTERROGATION_LAMP_CORD_LENGTH: 0.88,
+    /** SpotLight shadow bias preventing striped shadow acne on blocky hair. */
+    SHADOW_BIAS: -0.0005,
+    /** SpotLight shadow normalBias softening edge self-shadowing. */
+    SHADOW_NORMAL_BIAS: 0.02,
   },
 
   /**

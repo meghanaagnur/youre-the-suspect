@@ -58,11 +58,12 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     color: string,
     opts?: { roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number }
   ): THREE.MeshStandardMaterial => {
+    // Strictly matte character finish (roughness 0.9, metalness 0) so faces/clothes never blow out.
     const mat = new THREE.MeshStandardMaterial({
       color,
       flatShading: true,
-      roughness: opts?.roughness ?? 0.86,
-      metalness: opts?.metalness ?? 0.08,
+      roughness: 0.9,
+      metalness: 0,
       emissive: opts?.emissive ?? '#000000',
       emissiveIntensity: opts?.emissiveIntensity ?? 0,
     });
@@ -70,11 +71,13 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
     return mat;
   };
 
-  /** Zero-specular matte material for hair so dark/black hair never turns orange under warm lamps. */
-  const makeMatteHairMat = (color: string): THREE.MeshLambertMaterial => {
-    const mat = new THREE.MeshLambertMaterial({
+  /** Strictly matte material for hair so dark/black hair never gets shiny highlights under warm lamps. */
+  const makeMatteHairMat = (color: string): THREE.MeshStandardMaterial => {
+    const mat = new THREE.MeshStandardMaterial({
       color,
       flatShading: true,
+      roughness: 0.9,
+      metalness: 0,
     });
     materials.push(mat);
     return mat;
