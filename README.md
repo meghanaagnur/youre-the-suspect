@@ -3,7 +3,6 @@
 **A 3D voice interrogation game powered by Gemini.** You and your partner Leo pulled off the Mona Lisa switch. Now an AI inspector questions you by voice. Prove you were somewhere else, without ever vouching for each other.
 
 - **Play now:** [LINK TO CLOUD RUN] (live until 21 Dec 2026, on event credits)
-- **Permanent version:** [LINK TO GITHUB PAGES] (bring your own free Gemini API key)
 - **Demo video:** [LINK TO YOUTUBE]
 - **Kaggle Writeup:** [LINK TO KAGGLE]
 
@@ -48,18 +47,11 @@ Node.js + Express server (Cloud Run)
   ├─ Live API sessions: Inspector, Leo (key stays on the server)
   ├─ Analyst calls: Gemini 4 Neon, structured JSON
   └─ Game rules: truth, evidence, museum map, suspicion tiers, verdict
-
-Backup build (GitHub Pages): the same game as static files,
-calling Gemini from the browser with the player's own key.
 ```
 
 ## Tech stack
 
-React, Vite, TypeScript, Three.js (react-three-fiber), Web Audio, Node.js, Express, the Google Gen AI SDK (`@google/genai`), Google Cloud Run with Secret Manager, GitHub Pages. Built with Google Antigravity using the Gemini API skills.
-
-## Play the backup version
-
-Open [LINK TO GITHUB PAGES], paste a Gemini API key (free from [Google AI Studio](https://aistudio.google.com/apikey)) and play. The key is kept only in that browser tab (sessionStorage) and sent only to Google's API.
+React, Vite, TypeScript, Three.js (react-three-fiber), Web Audio, Node.js, Express, the Google Gen AI SDK (`@google/genai`), Google Cloud Run with Secret Manager. Built with Google Antigravity using the Gemini API skills.
 
 ## Run it locally
 
@@ -97,7 +89,7 @@ Open the local URL it prints, allow microphone access, and play. Add `?test=1` t
 ```bash
 gcloud run deploy youre-the-suspect --source . --region asia-south1 \
   --allow-unauthenticated --set-secrets GEMINI_API_KEY=gemini-api-key:latest \
-  --timeout 3600 --session-affinity --min-instances 1
+  --timeout 3600 --session-affinity --min-instances 0 --max-instances 2
 ```
 
 The API key is stored in Secret Manager as `gemini-api-key`; it is never bundled into the client.
