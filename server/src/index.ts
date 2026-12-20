@@ -3,7 +3,8 @@
  *
  * Feature:
  *   Boots the Node.js + Express backend for "You're the Suspect", reading
- *   `GEMINI_API_KEY` from the runtime environment (with local dev `.env` fallback),
+ *   `GEMINI_API_KEY` from the runtime environment (falling back to local `.env` /
+ *   `server/.env` via `dotenv` outside Cloud Run when unset),
  *   serving all `/api/*` routes and the built React client (`client/dist`) from
  *   one port (`process.env.PORT` or `8080`) bound to `0.0.0.0`.
  *
@@ -35,22 +36,49 @@ import { logCall, logError, logInfo } from './utils/logger.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// In local dev/test runs outside Cloud Run and NODE_ENV=production, fall back to server/.env
-// when GEMINI_API_KEY is not already supplied via the process environment.
-const isStrictProduction =
-  Boolean(process.env.K_SERVICE) || process.env.NODE_ENV === 'production';
+/**
+ * Loads local `.env` / `server/.env` files via `dotenv` when running outside Cloud Run
+ * (`K_SERVICE` unset) and `GEMINI_API_KEY` is not already supplied in the environment.
+ * Works identically for `npm run dev` (`server/src/index.ts`) and `npm start`
+ * (`server/dist/server/src/index.js`), including local `NODE_ENV=production` runs.
+ */
+function loadLocalEnvIfNeeded(): void {
+  const isCloudRun = Boolean(process.env.K_SERVICE);
+  const hadEnvKey = Boolean(process.env.GEMINI_API_KEY?.trim());
+  let loadedFromDotenv = false;
 
-if (!isStrictProduction && !process.env.GEMINI_API_KEY?.trim()) {
-  const envCandidates = [
-    path.resolve(__dirname, '../.env'),
-    path.resolve(__dirname, '../../.env'),
-    path.resolve(__dirname, '../../../server/.env'),
-    path.resolve(process.cwd(), 'server/.env'),
-  ];
-  for (const envPath of envCandidates) {
-    dotenv.config({ path: envPath });
+  if (!isCloudRun && !hadEnvKey) {
+    const envCandidates = Array.from(
+      new Set([
+        path.resolve(process.cwd(), '.env'),
+        path.resolve(process.cwd(), 'server/.env'),
+        path.resolve(__dirname, '../.env'),
+        path.resolve(__dirname, '../../.env'),
+        path.resolve(__dirname, '../../../.env'),
+        path.resolve(__dirname, '../../../../.env'),
+      ])
+    );
+
+    for (const envPath of envCandidates) {
+      if (!fs.existsSync(envPath)) {
+        continue;
+      }
+      dotenv.config({ path: envPath });
+      if (process.env.GEMINI_API_KEY?.trim()) {
+        loadedFromDotenv = true;
+        break;
+      }
+    }
   }
+
+  logCall('server.loadLocalEnvIfNeeded', {
+    isCloudRun,
+    hadEnvKey,
+    loadedFromDotenv,
+  });
 }
+
+loadLocalEnvIfNeeded();
 
 /**
  * Locates the built Vite frontend directory (`client/dist`) across compiled
