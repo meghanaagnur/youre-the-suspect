@@ -10,6 +10,7 @@
  *     and the ARRESTED + THE TRUTH split screen.
  */
 
+import { getSharedAudioContext } from '../audio/sharedAudioContext.js';
 import { logCall } from '../utils/logger.js';
 
 /**
@@ -19,14 +20,13 @@ import { logCall } from '../utils/logger.js';
 export function playShutterSound(): void {
   logCall('shutterAudio.playShutterSound', {});
   try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) {
+    const ctx = getSharedAudioContext();
+    if (!ctx) {
       return;
     }
-
-    const ctx = new AudioCtx();
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => {});
+    }
     const now = ctx.currentTime;
 
     // Stage 1: sharp white-noise curtain burst.
@@ -80,10 +80,6 @@ export function playShutterSound(): void {
     filter.connect(gain2);
     gain2.connect(ctx.destination);
     click2.start(now + 0.085);
-
-    window.setTimeout(() => {
-      void ctx.close().catch(() => undefined);
-    }, 350);
   } catch {
     // Autoplay or audio-device restrictions should never break the visual ending.
   }

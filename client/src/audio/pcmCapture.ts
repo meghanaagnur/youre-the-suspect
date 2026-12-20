@@ -13,6 +13,10 @@
 
 import { logCall, logError } from '../utils/logger.js';
 import { arrayBufferToBase64 } from './pcmUtils.js';
+import {
+  ensureSharedCaptureWorklet,
+  resumeSharedAudioContext,
+} from './sharedAudioContext.js';
 
 /** Callback invoked for each base64 PCM audio frame during Push-to-Talk. */
 export type PcmChunkCallback = (base64Pcm: string) => void;
@@ -28,6 +32,7 @@ export class PcmMicCapture {
   private stream: MediaStream | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private workletNode: AudioWorkletNode | null = null;
+  private silentGain: GainNode | null = null;
   private onChunk: PcmChunkCallback | null = null;
   private onLevel: AudioLevelCallback | null = null;
   private isInitialized = false;
@@ -40,9 +45,7 @@ export class PcmMicCapture {
   public async init(): Promise<void> {
     logCall('PcmMicCapture.init', { alreadyInitialized: this.isInitialized });
     if (this.isInitialized) {
-      if (this.audioContext?.state === 'suspended') {
-        await this.audioContext.resume();
-      }
+      await resumeSharedAudioContext('mic-init');
       return;
     }
 
@@ -56,12 +59,7 @@ export class PcmMicCapture {
         },
       });
 
-      this.audioContext = new AudioContext();
-      if (this.audioContext.state === 'suspended') {
-        await this.audioContext.resume();
-      }
-
-      await this.audioContext.audioWorklet.addModule('/pcm-capture-processor.js');
+      this.audioContext = await ensureSharedCaptureWorklet('/pcm-capture-processor.js');
       this.sourceNode = this.audioContext.createMediaStreamSource(this.stream);
       this.workletNode = new AudioWorkletNode(this.audioContext, 'pcm-capture-processor');
 
@@ -84,6 +82,7 @@ export class PcmMicCapture {
       this.sourceNode.connect(this.workletNode);
       this.workletNode.connect(silentGain);
       silentGain.connect(this.audioContext.destination);
+      this.silentGain = silentGain;
 
       this.isInitialized = true;
     } catch (error) {
@@ -134,19 +133,18 @@ export class PcmMicCapture {
   }
 
   /**
-   * Releases microphone tracks and closes the capture AudioContext.
+   * Releases microphone tracks and disconnects capture nodes WITHOUT closing the shared `AudioContext`.
    */
   public dispose(): void {
     logCall('PcmMicCapture.dispose', {});
     this.stopTransmitting();
     this.workletNode?.disconnect();
     this.sourceNode?.disconnect();
+    this.silentGain?.disconnect();
     this.stream?.getTracks().forEach((track) => track.stop());
-    if (this.audioContext && this.audioContext.state !== 'closed') {
-      void this.audioContext.close();
-    }
     this.workletNode = null;
     this.sourceNode = null;
+    this.silentGain = null;
     this.stream = null;
     this.audioContext = null;
     this.isInitialized = false;

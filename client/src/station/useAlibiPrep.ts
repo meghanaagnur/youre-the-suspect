@@ -24,6 +24,7 @@ import type {
 } from '../../../shared/types.js';
 import { PcmMicCapture } from '../audio/pcmCapture.js';
 import { PcmAudioPlayer } from '../audio/pcmPlayback.js';
+import { resumeSharedAudioContext } from '../audio/sharedAudioContext.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import {
   requestAlibiExtract,
@@ -383,6 +384,7 @@ export function useAlibiPrep(
     liveClientRef.current = liveClient;
 
     const boot = async (): Promise<void> => {
+      void resumeSharedAudioContext('leo-alibi-prep');
       try {
         await player.init();
       } catch {
@@ -413,6 +415,10 @@ export function useAlibiPrep(
             onOpen: () => {
               if (cancelled) return;
               setVoiceStatus('connected');
+            },
+            onSetupComplete: () => {
+              if (cancelled) return;
+              void resumeSharedAudioContext('leo-setup-complete');
               liveClient.sendContextText(
                 `[You and ${playerName} just sat down on the Préfecture bench with 90 seconds before Moreau calls you in. Speak first in 2 quick sentences: propose your wine cellar alibi, urge ${playerName} to pick a separate station far from the service corridor, and remind them not to vouch for you.]`,
                 true

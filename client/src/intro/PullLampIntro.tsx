@@ -23,6 +23,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { CONFIG } from '../../../shared/config.js';
+import { resumeSharedAudioContext } from '../audio/sharedAudioContext.js';
 import { logCall } from '../utils/logger.js';
 import { IntroAudioEngine } from './introAudio.js';
 
@@ -146,6 +147,7 @@ export function PullLampIntro({ onComplete }: PullLampIntroProps) {
       }
       finishedRef.current = true;
       logCall('PullLampIntro.finishImmediately', { reason, handoff });
+      void resumeSharedAudioContext('intro-exit');
       clearScheduledTimers();
       audioRef.current?.fadeOutAndDispose();
       onComplete(handoff);
@@ -160,6 +162,7 @@ export function PullLampIntro({ onComplete }: PullLampIntroProps) {
       }
       exitingRef.current = true;
       logCall('PullLampIntro.beginExitFade', { reason });
+      void resumeSharedAudioContext('intro-exit');
       clearScheduledTimers();
       setStage('exiting');
       audioRef.current?.fadeOutAndDispose();

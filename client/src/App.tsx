@@ -12,8 +12,12 @@
  *   - Skip the old full-screen text briefing page in favor of the Hall bench + mini card.
  */
 
-import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import type { SuspectsPair } from '../../shared/types.js';
+import {
+  installGlobalAudioUnlockListeners,
+  resumeSharedAudioContext,
+} from './audio/sharedAudioContext.js';
 import type { PlayerLook } from './characters/characterTypes.js';
 import {
   loadSavedPlayerLook,
@@ -53,6 +57,10 @@ export function App() {
 
   const playerSpec = useMemo(() => playerLookToSpec(playerLook), [playerLook]);
 
+  useEffect(() => {
+    installGlobalAudioUnlockListeners();
+  }, []);
+
   logCall('App.render', {
     screen: state.screen,
     inStation,
@@ -89,6 +97,7 @@ export function App() {
   /** Goes straight from Title Screen into the 3D Hall bench alibi prep with Leo. */
   const handleStartInHall = useCallback((suspects: SuspectsPair) => {
     logCall('App.handleStartInHall', { ...suspects });
+    void resumeSharedAudioContext('enter-hall');
     dispatch({ type: 'SET_SUSPECTS', suspects });
     dispatch({ type: 'SET_SCREEN', screen: 'briefing' });
     setSessionKey((k) => k + 1);
@@ -98,6 +107,7 @@ export function App() {
   /** Restarts cleanly back at the Hall bench 90s alibi prep (`R` or Play Again). */
   const handleRestartFromHall = useCallback(() => {
     logCall('App.handleRestartFromHall', {});
+    void resumeSharedAudioContext('enter-hall');
     dispatch({ type: 'RESET_GAME', keepNames: true });
     dispatch({ type: 'SET_SCREEN', screen: 'briefing' });
     setSessionKey((k) => k + 1);

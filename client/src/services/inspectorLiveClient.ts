@@ -27,6 +27,7 @@ import { logCall, logError, logGeminiCall, logInfo } from '../utils/logger.js';
 /** Event callbacks emitted by `InspectorLiveClient` to the game controller. */
 export interface InspectorLiveHandlers {
   onOpen?: () => void;
+  onSetupComplete?: () => void;
   onAudioChunk?: (base64Pcm: string) => void;
   onInputTranscription?: (text: string) => void;
   onOutputTranscription?: (text: string) => void;
@@ -55,6 +56,8 @@ export class InspectorLiveClient {
   private session: Session | null = null;
   private model: string = CONFIG.MODELS.INSPECTOR;
   private manualClose = false;
+  private isSetupComplete = false;
+  private onSetupCompleteSignal: (() => void) | null = null;
 
   /**
    * Opens a `v1beta` Gemini Live API WebSocket session using an ephemeral token.
@@ -65,6 +68,25 @@ export class InspectorLiveClient {
   public async connect(options: ConnectLiveOptions): Promise<void> {
     this.model = options.model;
     this.manualClose = false;
+    this.isSetupComplete = false;
+    let sawSetupComplete = false;
+    let setupCallbackFired = false;
+
+    const fireSetupCompleteIfReady = (): void => {
+      if (setupCallbackFired || this.manualClose || !this.session || !sawSetupComplete) {
+        return;
+      }
+      setupCallbackFired = true;
+      this.isSetupComplete = true;
+      logInfo('Inspector Live API setupComplete ready', { model: this.model });
+      options.handlers.onSetupComplete?.();
+    };
+
+    this.onSetupCompleteSignal = () => {
+      sawSetupComplete = true;
+      fireSetupCompleteIfReady();
+    };
+
     logCall('InspectorLiveClient.connect', {
       model: options.model,
       apiVersion: CONFIG.LIVE_API.API_VERSION,
@@ -105,16 +127,24 @@ export class InspectorLiveClient {
             wasManual,
           });
           this.session = null;
+          this.isSetupComplete = false;
+          this.onSetupCompleteSignal = null;
           options.handlers.onClose?.(event.reason || 'Session closed', event.code, wasManual);
         },
       },
     });
 
-    // Assign `this.session` BEFORE invoking `onOpen` so immediate sends (like the
-    // opening interrogation cue) never drop while `connect()` is still resolving.
+    // Assign `this.session` BEFORE invoking `onOpen` / `onSetupComplete` so immediate sends never drop.
     this.session = session;
-    logInfo('Inspector Live API session ready', { model: this.model });
+    if (Boolean((session as unknown as { setupComplete?: unknown }).setupComplete)) {
+      sawSetupComplete = true;
+    }
+    logInfo('Inspector Live API session ready', {
+      model: this.model,
+      sawSetupComplete,
+    });
     options.handlers.onOpen?.();
+    fireSetupCompleteIfReady();
   }
 
   /**
@@ -128,6 +158,10 @@ export class InspectorLiveClient {
     message: LiveServerMessage,
     handlers: InspectorLiveHandlers
   ): void {
+    if (message.setupComplete) {
+      this.onSetupCompleteSignal?.();
+    }
+
     const content = message.serverContent;
 
     if (content?.modelTurn?.parts) {
@@ -205,8 +239,12 @@ export class InspectorLiveClient {
    * @param turnComplete - If true, immediately triggers an Inspector reply.
    */
   public sendContextText(text: string, turnComplete: boolean): void {
-    logCall('InspectorLiveClient.sendContextText', { charCount: text.length, turnComplete });
-    if (!this.session) {
+    logCall('InspectorLiveClient.sendContextText', {
+      charCount: text.length,
+      turnComplete,
+      isSetupComplete: this.isSetupComplete,
+    });
+    if (!this.session || !this.isSetupComplete) {
       return;
     }
 
@@ -331,6 +369,8 @@ export class InspectorLiveClient {
    */
   public close(): void {
     this.manualClose = true;
+    this.isSetupComplete = false;
+    this.onSetupCompleteSignal = null;
     logCall('InspectorLiveClient.close', { hadSession: Boolean(this.session) });
     if (this.session) {
       try {

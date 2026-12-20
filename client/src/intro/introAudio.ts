@@ -12,10 +12,11 @@
  *   - Fade out and dispose the `AudioContext` cleanly so zero sound leaks into the game.
  */
 
+import {
+  getSharedAudioContext,
+  resumeSharedAudioContext,
+} from '../audio/sharedAudioContext.js';
 import { logCall } from '../utils/logger.js';
-
-/** AudioContext constructor type supporting standard and prefixed browsers. */
-type AudioContextCtor = typeof AudioContext;
 
 /**
  * Procedural Web Audio synthesizer powering the Pull-the-Lamp intro sequence.
@@ -66,11 +67,7 @@ export class IntroAudioEngine {
       if (!ctx) {
         return;
       }
-      if (ctx.state === 'suspended') {
-        void ctx.resume().catch(() => {
-          // Silently ignore if the browser rejects resuming audio.
-        });
-      }
+      void resumeSharedAudioContext('intro-lamp');
       this.ensureHumNodes(ctx);
       if (this.humGain) {
         this.humGain.gain.setTargetAtTime(0.016, ctx.currentTime, 0.14);
@@ -94,9 +91,7 @@ export class IntroAudioEngine {
       if (!ctx || !this.masterGain) {
         return;
       }
-      if (ctx.state === 'suspended') {
-        void ctx.resume().catch(() => {});
-      }
+      void resumeSharedAudioContext('intro-lamp');
 
       const now = ctx.currentTime;
 
@@ -222,7 +217,7 @@ export class IntroAudioEngine {
 
   /**
    * Idempotently fades out the master bus over 240 ms, stops active oscillators,
-   * and closes the `AudioContext` so zero audio bleeds into TitleScreen or gameplay.
+   * and disconnects the intro bus WITHOUT closing the shared `AudioContext`.
    */
   public fadeOutAndDispose(): void {
     if (this.disposed) {
@@ -261,45 +256,33 @@ export class IntroAudioEngine {
           // Oscillators may already be stopped.
         }
         try {
-          if (ctx.state !== 'closed') {
-            void ctx.close().catch(() => {});
-          }
+          master?.disconnect();
         } catch {
-          // Ignore close errors.
+          // Ignore disconnect errors.
         }
       }, 280);
     } catch {
       try {
-        if (ctx.state !== 'closed') {
-          void ctx.close().catch(() => {});
-        }
+        master?.disconnect();
       } catch {
-        // Ignore close errors.
+        // Ignore disconnect errors.
       }
     }
   }
 
   /**
-   * Lazily constructs the shared `AudioContext` and master `GainNode`.
+   * Reuses the singleton shared `AudioContext` and attaches a per-instance master `GainNode`.
    *
-   * @returns Active `AudioContext` or null if unsupported.
+   * @returns Shared `AudioContext` or null if unsupported.
    */
   private ensureContext(): AudioContext | null {
-    if (this.ctx) {
+    if (this.ctx && this.masterGain) {
       return this.ctx;
     }
-    if (typeof window === 'undefined') {
+    const ctx = getSharedAudioContext();
+    if (!ctx) {
       return null;
     }
-    const win = window as unknown as {
-      AudioContext?: AudioContextCtor;
-      webkitAudioContext?: AudioContextCtor;
-    };
-    const Ctor = win.AudioContext ?? win.webkitAudioContext;
-    if (!Ctor) {
-      return null;
-    }
-    const ctx = new Ctor();
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.85, ctx.currentTime);
     master.connect(ctx.destination);

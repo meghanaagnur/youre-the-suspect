@@ -11,6 +11,7 @@
  *     `[E] Knock on the glass` during Leo's interrogation.
  */
 
+import { getSharedAudioContext } from '../audio/sharedAudioContext.js';
 import { logCall, logError } from '../utils/logger.js';
 
 /**
@@ -60,13 +61,16 @@ function scheduleKnockThud(ctx: AudioContext, startTime: number, gainLevel: numb
 export function playDoorKnockSound(): void {
   logCall('knockAudio.playDoorKnockSound', { fullVolume: true, filtered: false });
   try {
-    const ctx = new AudioContext();
+    const ctx = getSharedAudioContext();
+    if (!ctx) {
+      return;
+    }
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => {});
+    }
     const now = ctx.currentTime;
     scheduleKnockThud(ctx, now + 0.01, 0.92);
     scheduleKnockThud(ctx, now + 0.21, 0.82);
-    window.setTimeout(() => {
-      void ctx.close().catch(() => {});
-    }, 650);
   } catch (error) {
     logError('Unable to synthesize knock sound', error);
   }

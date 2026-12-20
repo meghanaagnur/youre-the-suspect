@@ -19,6 +19,7 @@
 
 import { CONFIG } from '../../../shared/config.js';
 import type { TtsSpeaker } from '../../../shared/types.js';
+import { getSharedAudioContext } from '../audio/sharedAudioContext.js';
 import { requestEavesdropLineAudio } from '../services/backendApi.js';
 import { logCall, logError } from '../utils/logger.js';
 
@@ -118,7 +119,10 @@ export class EavesdropAudioEngine {
       return this.ctx;
     }
     try {
-      const ctx = new AudioContext();
+      const ctx = getSharedAudioContext();
+      if (!ctx) {
+        return null;
+      }
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = CONFIG.EAVESDROP.AUDIO_LOWPASS_HZ;
@@ -331,12 +335,12 @@ export class EavesdropAudioEngine {
       return { started: false, durationSec: buffer.duration };
     }
 
-    if (ctx.state === 'suspended') {
+    if (ctx.state !== 'running') {
       void ctx.resume().catch(() => {});
     }
 
-    // Never stall `onended` waiting for a suspended AudioContext; fall back cleanly to captions.
-    if (ctx.state !== 'running') {
+    // Only skip audio if the context is closed; otherwise schedule on the shared unlocked context.
+    if (ctx.state === 'closed') {
       return { started: false, durationSec: buffer.duration };
     }
 
@@ -413,7 +417,8 @@ export class EavesdropAudioEngine {
   }
 
   /**
-   * Permanently tears down listeners, fetches, playback, and the `AudioContext`.
+   * Permanently tears down listeners, fetches, playback, and filter nodes
+   * WITHOUT closing the shared `AudioContext`.
    */
   public dispose(): void {
     if (this.disposed) return;
@@ -421,12 +426,14 @@ export class EavesdropAudioEngine {
     window.removeEventListener('pointerdown', this.unlockBound);
     window.removeEventListener('keydown', this.unlockBound);
     this.resetCache();
-    if (this.ctx) {
-      const ctx = this.ctx;
-      this.ctx = null;
-      this.filterNode = null;
-      this.gainNode = null;
-      void ctx.close().catch(() => {});
+    try {
+      this.filterNode?.disconnect();
+      this.gainNode?.disconnect();
+    } catch {
+      // Ignore disconnect errors.
     }
+    this.ctx = null;
+    this.filterNode = null;
+    this.gainNode = null;
   }
 }

@@ -67,7 +67,7 @@ export function buildInspectorSystemInstruction(suspect1: string, suspect2: stri
     `- Once during the interrogation, you may glance toward the dark one-way mirror wall and remark: "My colleagues are watching too."`,
     ``,
     `TOOL RULES (always call tools silently in parallel with speaking):`,
-    `- Call set_current_suspect(name) every time you choose which suspect must answer next ("${suspect1}" or "${suspect2}").`,
+    `- Call set_current_suspect(name) ONLY if switching away from ${suspect1} — do NOT call it on the opening turn or in a tool-only turn without speaking.`,
     `- Call reveal_evidence(evidence_id) with "E1", "E2", "E3", "E4", or "E5" when introducing that clue.`,
     `- MANDATORY AFTER EVERY SUSPECT ANSWER: You MUST call update_suspicion(amount, reason) after every suspect reply with your own judgement from ${CONFIG.GAME_RULES.INSPECTOR_TOOL_SUSPICION_MIN_DELTA} to ${CONFIG.GAME_RULES.INSPECTOR_TOOL_SUSPICION_MAX_DELTA} (0 = calm/convincing, 1–5 = slight nerves or shaky phrasing, 6–10 = defensive, cagey, or implausible) and a very short reason (2–4 words). Never skip this tool call after a suspect speaks.`,
     `- Call end_interrogation(verdict, closing_line) ONLY after Round ${CONFIG.GAME_RULES.TOTAL_ROUNDS} is finished (use verdict="arrest" if suspicion >= 70, else "release"), OR right away if notified suspicion hit 100 ("arrest"). Always speak your exact 1–2 sentence closing_line in character naming the decisive contradiction on arrest, or a grudging release line like "Go. But don't leave Paris."`,
@@ -89,7 +89,7 @@ export function buildInspectorSystemInstruction(suspect1: string, suspect2: stri
     `- "[FINAL FOLLOW-UP QUESTION: ...]" means ask that exact final question about the weakest point in their story and wait for their answer before concluding.`,
     `- "[CLOSING VERDICT LINE: ...]" means speak that exact closing line dramatically as your final statement and call end_interrogation(verdict, closing_line), then stop.`,
     `- "[Suspicion reached 100...]" means deliver ONE short, theatrical arrest line naming the contradiction that sank them and call end_interrogation(verdict="arrest", closing_line="...").`,
-    `- "[Begin interrogation...]" means start Round 1 immediately by calling set_current_suspect and asking your first unhurried question.`,
+    `- "[Begin interrogation...]" or "The suspect has entered the room. Open the interrogation now." means speak your sharp Round 1 opening question immediately (1–2 short sentences) without calling any tools first.`,
   ].join('\n');
 }
 

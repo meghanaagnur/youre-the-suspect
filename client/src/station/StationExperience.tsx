@@ -19,6 +19,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch } f
 import { CONFIG } from '../../../shared/config.js';
 import { getEscalationTier } from '../../../shared/escalation.js';
 import type { EscalationTierId, GameState } from '../../../shared/types.js';
+import { resumeSharedAudioContext } from '../audio/sharedAudioContext.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import type { CharacterSpec } from '../characters/characterTypes.js';
 import { EndingExperience } from '../endings/EndingExperience.js';
@@ -128,6 +129,7 @@ export function StationExperience({
   machineRef.current = machineState;
 
   useEffect(() => {
+    void resumeSharedAudioContext('hall-mount');
     logStationLayoutReady();
     return () => {
       if (transitionTimerRef.current !== null) window.clearTimeout(transitionTimerRef.current);
@@ -173,6 +175,7 @@ export function StationExperience({
     });
     setCaseFileExpanded(false);
     setInterrogationStoryOpen(false);
+    void resumeSharedAudioContext('enter-interrogation');
     setTransitionSubtitle(`Moreau: "${suspectName}. Entrez."`);
     machineDispatch({ type: 'START_ENTER_INTERROGATION' });
 
@@ -180,6 +183,7 @@ export function StationExperience({
       window.clearTimeout(transitionTimerRef.current);
     }
     transitionTimerRef.current = window.setTimeout(() => {
+      void resumeSharedAudioContext('enter-interrogation');
       gameDispatch({ type: 'RESET_GAME', keepNames: true });
       if (knockCost > 0) {
         gameDispatch({

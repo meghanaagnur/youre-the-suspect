@@ -31,6 +31,7 @@ import type {
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { PcmMicCapture } from '../audio/pcmCapture.js';
 import { PcmAudioPlayer } from '../audio/pcmPlayback.js';
+import { resumeSharedAudioContext } from '../audio/sharedAudioContext.js';
 import {
   requestAnalystCheck,
   requestClosingLine,
@@ -139,6 +140,8 @@ export function useInterrogationController(
   const suppressIntermediateModelAudioRef = useRef(false);
   const lastAnalyzedSignatureRef = useRef('');
   const inInputSystemCueRef = useRef(false);
+  const openingAudioNudgedRef = useRef(false);
+  const awaitOpeningAudioRef = useRef(false);
   const analystDebounceRef = useRef<number | null>(null);
   const activeAnalystPromiseRef = useRef<Promise<void> | null>(null);
   const pendingAnalystSlotRef = useRef<SuspectSlot | null>(null);
@@ -526,7 +529,7 @@ export function useInterrogationController(
       const leadIn = isOffTheRecord
         ? 'Start by saying "Let\'s talk off the record." The CCTV is off and the handcuffs are on the table in front of them. Then ask '
         : 'Ask ';
-      const promptCue = `[FINAL FOLLOW-UP QUESTION: Call set_current_suspect("${snapshot.suspects.suspect1}"). ${leadIn}${snapshot.suspects.suspect1} this one final question about the weakest point in their story: "${question}" Do NOT call end_interrogation() yet; wait for their answer.]`;
+      const promptCue = `[FINAL FOLLOW-UP QUESTION: ${leadIn}${snapshot.suspects.suspect1} this one final question about the weakest point in their story: "${question}" Do NOT call any tools yet; wait for their answer.]`;
       if (stateRef.current.isInspectorSpeaking || Boolean(playerRef.current?.isPlaying())) {
         pendingSilentNotesRef.current.push(promptCue);
       } else {
@@ -1260,7 +1263,7 @@ export function useInterrogationController(
           },
         });
 
-        const finalNote = `[Context for your next question — FINAL FOLLOW-UP QUESTION: ${drainedNotes ? `${drainedNotes} ` : ''}Call set_current_suspect("${snap.suspects.suspect1}"). Ask ${snap.suspects.suspect1} this ONE final question about the weakest point in their story: "${finalQuestion}" Do NOT call end_interrogation() yet; wait for their answer.]`;
+        const finalNote = `[Context for your next question — FINAL FOLLOW-UP QUESTION: ${drainedNotes ? `${drainedNotes} ` : ''}Ask ${snap.suspects.suspect1} this ONE final question about the weakest point in their story: "${finalQuestion}" Do NOT call any tools yet; wait for their answer.]`;
         liveClientRef.current.endPushToTalk(finalNote);
       } else {
         const unrevealed = CONFIG.CASE_FILE.evidence
@@ -1492,6 +1495,8 @@ export function useInterrogationController(
     suppressIntermediateModelAudioRef.current = false;
     lastAnalyzedSignatureRef.current = '';
     inInputSystemCueRef.current = false;
+    openingAudioNudgedRef.current = false;
+    awaitOpeningAudioRef.current = false;
     inspectorSpokeThisTurnRef.current = false;
     finalFollowUpPhaseRef.current = 'idle';
     concludingRef.current = false;
@@ -1644,6 +1649,8 @@ export function useInterrogationController(
           return;
         }
 
+        const isInitialOpen = !hasOpenedOnceRef.current;
+
         await liveClient.connect({
           token: tokenResp.token,
           model: tokenResp.model,
@@ -1653,7 +1660,6 @@ export function useInterrogationController(
               if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
-              const wasFirstOpen = !hasOpenedOnceRef.current;
               hasOpenedOnceRef.current = true;
               reconnectFailuresRef.current = 0;
               setReconnectAttempt(0);
@@ -1667,23 +1673,7 @@ export function useInterrogationController(
                 error: micWarningRef.current,
               });
 
-              if (wasFirstOpen) {
-                dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
-                const priorContext =
-                  priorStatementsRef.current.length > 0
-                    ? ` Earlier, your co-suspect told me: ${priorStatementsRef.current
-                        .map((entry) => `${entry.speaker}: "${entry.text}"`)
-                        .join(' ')}`
-                    : '';
-                liveClient.sendContextText(
-                  `[Begin interrogation. Round 1 of ${CONFIG.GAME_RULES.TOTAL_ROUNDS}. Suspect 1 is ${suspect1} and Suspect 2 is ${suspect2}.${priorContext} Call set_current_suspect and ask your sharp opening question now.]`,
-                  true
-                );
-              } else if (!handleToUse) {
-                // Reconnected fresh without a server handle: inject continuity recap so round & story continue.
-                dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
-                liveClient.sendContextText(buildContinuityRecap(), true);
-              } else {
+              if (!isInitialOpen && handleToUse) {
                 // Resumed seamlessly with server handle: keep exact round, suspicion, and notebook intact.
                 logInfo('Resumed Live API session seamlessly with handle', {
                   round: stateRef.current.round,
@@ -1692,6 +1682,31 @@ export function useInterrogationController(
                 if (pausedHesitationMsRef.current !== null) {
                   startHesitationTimer(pausedHesitationMsRef.current);
                 }
+              }
+            },
+            onSetupComplete: () => {
+              if (cancelled || myEpoch !== socketEpochRef.current || concludingRef.current) {
+                return;
+              }
+              void resumeSharedAudioContext('moreau-setup-complete');
+              if (isInitialOpen) {
+                dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+                awaitOpeningAudioRef.current = true;
+                openingAudioNudgedRef.current = false;
+                const priorContext =
+                  priorStatementsRef.current.length > 0
+                    ? ` Earlier, your co-suspect told me: ${priorStatementsRef.current
+                        .map((entry) => `${entry.speaker}: "${entry.text}"`)
+                        .join(' ')}`
+                    : '';
+                liveClient.sendContextText(
+                  `The suspect has entered the room. Open the interrogation now. Address ${suspect1} by name in 1–2 short sentences ending with one opening question.${priorContext} Do NOT call any tools on this opening turn.`,
+                  true
+                );
+              } else if (!handleToUse) {
+                // Reconnected fresh without a server handle: inject continuity recap so round & story continue.
+                dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+                liveClient.sendContextText(buildContinuityRecap(), true);
               }
             },
             onAudioChunk: (base64Pcm) => {
@@ -1708,6 +1723,7 @@ export function useInterrogationController(
               hasAnsweredCurrentQuestionRef.current = false;
               clearHesitationTimer(true);
               inspectorSpokeThisTurnRef.current = true;
+              awaitOpeningAudioRef.current = false;
               if (pendingVerdictAfterAudioRef.current) {
                 closingAudioReceivedRef.current = true;
               }
@@ -1778,6 +1794,19 @@ export function useInterrogationController(
               }
               hasAnsweredCurrentQuestionRef.current = false;
               if (suppressIntermediateModelAudioRef.current) {
+                return;
+              }
+              if (
+                awaitOpeningAudioRef.current &&
+                !inspectorSpokeThisTurnRef.current &&
+                !openingAudioNudgedRef.current
+              ) {
+                openingAudioNudgedRef.current = true;
+                logInfo('Opening turn completed without audio; sending direct speech nudge');
+                liveClient.sendContextText(
+                  `Speak your short Round 1 opening question aloud to ${suspect1} now. Do NOT call any tools.`,
+                  true
+                );
                 return;
               }
               if (player.isPlaying()) {
@@ -1883,13 +1912,20 @@ export function useInterrogationController(
         logError('Audio playback init warning (will retry on first chunk)', playerError);
       }
 
-      try {
-        await mic.init();
-      } catch (micError) {
+      // Initialize microphone concurrently so permission prompts never delay Moreau's opening line.
+      void mic.init().catch((micError) => {
+        if (cancelled) return;
         logError('Microphone init failed (continuing Live API connection without mic)', micError);
         micWarningRef.current =
           'Microphone unavailable or permission denied — Inspector can speak, but allow mic access to answer.';
-      }
+        if (stateRef.current.connectionStatus === 'connected') {
+          dispatch({
+            type: 'SET_CONNECTION_STATUS',
+            status: 'connected',
+            error: micWarningRef.current,
+          });
+        }
+      });
 
       await openLiveConnection({ isReconnect: false });
     };

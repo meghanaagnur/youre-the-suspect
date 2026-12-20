@@ -10,28 +10,21 @@
  *     CCTV camera shake with zero external MP3 assets.
  */
 
+import { getSharedAudioContext } from '../audio/sharedAudioContext.js';
 import { logCall } from '../utils/logger.js';
 
-let sharedAudioCtx: AudioContext | null = null;
-
 /**
- * Returns or initializes a shared browser `AudioContext`.
+ * Returns and resumes the singleton shared browser `AudioContext`.
  *
  * @returns Active `AudioContext` or `null` if unavailable.
  */
 function getAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null;
-  const Ctor =
-    window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return null;
-  if (!sharedAudioCtx) {
-    sharedAudioCtx = new Ctor();
+  const ctx = getSharedAudioContext();
+  if (!ctx) return null;
+  if (ctx.state !== 'running') {
+    void ctx.resume().catch(() => {});
   }
-  if (sharedAudioCtx.state === 'suspended') {
-    void sharedAudioCtx.resume();
-  }
-  return sharedAudioCtx;
+  return ctx;
 }
 
 /**

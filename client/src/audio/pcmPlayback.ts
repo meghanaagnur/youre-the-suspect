@@ -14,6 +14,10 @@
 import { CONFIG } from '../../../shared/config.js';
 import { logCall } from '../utils/logger.js';
 import { base64ToInt16Array, computeRms, int16ToFloat32 } from './pcmUtils.js';
+import {
+  getSharedAudioContext,
+  resumeSharedAudioContext,
+} from './sharedAudioContext.js';
 
 /** Callbacks notifying UI and timers about playback state and amplitude. */
 export interface PlaybackCallbacks {
@@ -43,18 +47,11 @@ export class PcmAudioPlayer {
   }
 
   /**
-   * Lazily initializes or resumes the playback `AudioContext`.
+   * Acquires and resumes the singleton shared `AudioContext` for playback.
    */
   public async init(): Promise<void> {
     logCall('PcmAudioPlayer.init', { hasContext: Boolean(this.audioContext) });
-    if (!this.audioContext) {
-      this.audioContext = new AudioContext({
-        sampleRate: CONFIG.LIVE_API.OUTPUT_SAMPLE_RATE,
-      });
-    }
-    if (this.audioContext.state === 'suspended') {
-      await this.audioContext.resume();
-    }
+    this.audioContext = await resumeSharedAudioContext('pcm-playback-init');
   }
 
   /**
@@ -63,13 +60,13 @@ export class PcmAudioPlayer {
    * @param base64Pcm - Base64 PCM payload from `serverContent.modelTurn.parts`.
    */
   public enqueueBase64(base64Pcm: string): void {
-    if (!this.audioContext) {
-      this.audioContext = new AudioContext({
-        sampleRate: CONFIG.LIVE_API.OUTPUT_SAMPLE_RATE,
-      });
+    const ctx = getSharedAudioContext();
+    if (!ctx) {
+      return;
     }
-    if (this.audioContext.state === 'suspended') {
-      void this.audioContext.resume();
+    this.audioContext = ctx;
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => {});
     }
 
     const int16 = base64ToInt16Array(base64Pcm);
@@ -78,18 +75,18 @@ export class PcmAudioPlayer {
     }
 
     const float32 = int16ToFloat32(int16);
-    const buffer = this.audioContext.createBuffer(
+    const buffer = ctx.createBuffer(
       1,
       float32.length,
       CONFIG.LIVE_API.OUTPUT_SAMPLE_RATE
     );
     buffer.copyToChannel(float32, 0);
 
-    const source = this.audioContext.createBufferSource();
+    const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.audioContext.destination);
+    source.connect(ctx.destination);
 
-    const now = this.audioContext.currentTime;
+    const now = ctx.currentTime;
     const startAt = Math.max(now + 0.02, this.nextStartTime);
     this.nextStartTime = startAt + buffer.duration;
 
@@ -176,14 +173,11 @@ export class PcmAudioPlayer {
   }
 
   /**
-   * Stops playback and permanently closes the underlying `AudioContext`.
+   * Stops playback without closing the shared `AudioContext`.
    */
   public dispose(): void {
     logCall('PcmAudioPlayer.dispose', {});
     this.clear();
-    if (this.audioContext && this.audioContext.state !== 'closed') {
-      void this.audioContext.close();
-    }
     this.audioContext = null;
   }
 }
