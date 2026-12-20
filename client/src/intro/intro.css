@@ -20,7 +20,7 @@
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: #07090d;
+  background: #06070a;
   z-index: 60;
   user-select: none;
   -webkit-user-select: none;
@@ -42,8 +42,8 @@
   transform-origin: 50% 42%;
   transition: transform 3200ms cubic-bezier(0.22, 0.61, 0.36, 1);
   background:
-    radial-gradient(ellipse at 50% 34%, rgba(22, 26, 36, 0.35), transparent 62%),
-    #07090d;
+    radial-gradient(ellipse at 50% 34%, rgba(22, 26, 36, 0.25), transparent 62%),
+    #06070a;
 }
 
 .intro-root.intro-in-phase .intro-stage {
