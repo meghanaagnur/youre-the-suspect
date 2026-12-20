@@ -18,3 +18,14 @@ Follow these rules for the entire project without exception:
 - **Analyst (Structured JSON Output)**: `gemini-4-neon` via the Interactions API (`ai.interactions.create` with `response_format`), defined as a single constant `CONFIG.MODELS.ANALYST` in `shared/config.ts` so it can be swapped to `gemini-4-hydrogen`.
 - **Security**: `GEMINI_API_KEY` is read exclusively inside `server/src/services/geminiClient.ts`. It is never sent to the browser or written to logs.
 - **Future Readiness**: Keep state transitions, audio transport, and UI rendering decoupled so Firebase online multiplayer and a Three.js 3D police station can be layered in cleanly later.
+
+## Commit Messages
+
+Follow this format for every commit from now on (do not rewrite past commits):
+
+`Format: <type>: <what changed, in plain words>`
+
+- `type` is one of: `feat` (new feature), `fix` (bug fix), `style` (visual/UI only), `refactor`, `docs`, `chore` (config, deps, deploy).
+- Summary line: under 60 characters, starts with a lowercase verb, no full stop.
+- If the change has several parts, add a blank line and then 2–4 short bullet points.
+- Never include `"checkpoint N"`. If a prompt gives a commit message, preserve its meaning while rewriting it into this format.
