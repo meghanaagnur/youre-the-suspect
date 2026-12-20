@@ -17,9 +17,14 @@ import { CONFIG } from '../../../shared/config.js';
 import type { ContradictionRecord, EvidenceId, TranscriptEntry } from '../../../shared/types.js';
 import { BookingRoomScene } from '../booking/BookingRoomScene.js';
 import type { BookingSubject, CapturedMugshotPhotos } from '../booking/bookingTypes.js';
+import {
+  composeLandscapeMugshotSheet,
+  downloadLandscapeMugshotSheet,
+} from '../booking/mugshotSheetComposer.js';
+import { MugshotSheetReveal } from '../booking/MugshotSheetReveal.js';
 import type { CharacterSpec } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
-import { downloadMugshotPng, formatPlacardDate } from './endingExport.js';
+import { formatPlacardDate } from './endingExport.js';
 import { TruthPanelContent } from './TruthPanelContent.js';
 
 interface MugshotSequenceProps {
@@ -37,7 +42,7 @@ interface MugshotSequenceProps {
   onPlayAgain: () => void;
 }
 
-type MugshotStage = 'booking' | 'truth';
+type MugshotStage = 'booking' | 'sheet' | 'truth';
 
 const CARD_HEIGHT_MARKS = [190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90, 80];
 
@@ -111,6 +116,7 @@ export function MugshotSequence({
 }: MugshotSequenceProps) {
   const [stage, setStage] = useState<MugshotStage>('booking');
   const [capturedPhotos, setCapturedPhotos] = useState<CapturedMugshotPhotos | null>(null);
+  const [sheetDataUrl, setSheetDataUrl] = useState<string | null>(null);
   const dateStr = useMemo(() => formatPlacardDate(), []);
   const caseCode = CONFIG.ENDINGS.CASE_PLACARD_CODE;
 
@@ -123,12 +129,15 @@ export function MugshotSequence({
     stage,
     playerName,
     hasCapturedPhotos: Boolean(capturedPhotos),
+    hasSheet: Boolean(sheetDataUrl),
   });
 
   const resolvedFront = capturedPhotos?.front || portraitDataUrl;
 
   const handleDownload = () => {
-    void downloadMugshotPng({ playerName, dateStr, caseCode, portraitDataUrl: resolvedFront });
+    if (capturedPhotos) {
+      void downloadLandscapeMugshotSheet(subject, capturedPhotos);
+    }
   };
 
   if (stage === 'booking') {
@@ -137,8 +146,19 @@ export function MugshotSequence({
         subject={subject}
         onComplete={(photos) => {
           setCapturedPhotos(photos);
-          setStage('truth');
+          void composeLandscapeMugshotSheet(subject, photos).then(setSheetDataUrl);
+          setStage('sheet');
         }}
+      />
+    );
+  }
+
+  if (stage === 'sheet' && capturedPhotos) {
+    return (
+      <MugshotSheetReveal
+        subject={subject}
+        photos={capturedPhotos}
+        onContinue={() => setStage('truth')}
       />
     );
   }
