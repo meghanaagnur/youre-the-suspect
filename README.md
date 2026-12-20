@@ -2,7 +2,7 @@
 
 **A 3D voice interrogation game powered by Gemini.** You and your partner Leo pulled off the Mona Lisa switch. Now an AI inspector questions you by voice. Prove you were somewhere else, without ever vouching for each other.
 
-- **Play now:** [LINK TO CLOUD RUN] (live until 21 Dec 2026, on event credits)
+- **Play now:** https://youre-the-suspect-743468491101.asia-south1.run.app
 - **Demo video:** [LINK TO YOUTUBE]
 - **Kaggle Writeup:** [LINK TO KAGGLE]
 
