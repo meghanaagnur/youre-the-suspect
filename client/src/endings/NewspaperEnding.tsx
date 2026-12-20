@@ -14,7 +14,7 @@
 
 import { useMemo, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
-import type { ContradictionRecord, EvidenceId } from '../../../shared/types.js';
+import type { ContradictionRecord, EvidenceId, TranscriptEntry } from '../../../shared/types.js';
 import { STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 import { downloadNewspaperPng, formatNewspaperDate } from './endingExport.js';
@@ -27,6 +27,7 @@ interface NewspaperEndingProps {
   roundsSurvived: number;
   contradictions: ContradictionRecord[];
   revealedEvidence: EvidenceId[];
+  transcript?: TranscriptEntry[];
   knockUsed: boolean;
   knockSucceeded: boolean;
   onPlayAgain: () => void;

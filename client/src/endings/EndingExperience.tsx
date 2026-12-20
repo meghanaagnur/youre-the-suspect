@@ -14,12 +14,14 @@
 
 import { CONFIG } from '../../../shared/config.js';
 import type { GameState } from '../../../shared/types.js';
+import type { CharacterSpec } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
 import { MugshotSequence } from './MugshotSequence.js';
 import { NewspaperEnding } from './NewspaperEnding.js';
 
 interface EndingExperienceProps {
   gameState: GameState;
+  playerSpec: CharacterSpec;
   knockUsed: boolean;
   knockSucceeded: boolean;
   mugshotPortraitUrl?: string | null;
@@ -31,11 +33,12 @@ interface EndingExperienceProps {
  * Selects and renders the matching ARRESTED or WALK FREE ending sequence.
  * Never passes mugshot portrait data to the `WALK FREE` newspaper ending.
  *
- * @param props - Final `GameState`, eavesdrop knock flags, optional mugshot portrait, and replay handler.
+ * @param props - Final `GameState`, player `CharacterSpec`, knock flags, and replay handler.
  * @returns `MugshotSequence` (`>= 70`) or `NewspaperEnding` (`< 70`).
  */
 export function EndingExperience({
   gameState,
+  playerSpec,
   knockUsed,
   knockSucceeded,
   mugshotPortraitUrl = null,
@@ -66,10 +69,12 @@ export function EndingExperience({
     return (
       <MugshotSequence
         playerName={gameState.suspects.suspect1}
+        playerSpec={playerSpec}
         closingLine={closingLine}
         roundsSurvived={roundsSurvived}
         contradictions={gameState.contradictions}
         revealedEvidence={gameState.revealedEvidence}
+        transcript={gameState.transcript}
         knockUsed={knockUsed}
         knockSucceeded={knockSucceeded}
         portraitDataUrl={mugshotPortraitUrl}
@@ -87,6 +92,7 @@ export function EndingExperience({
       roundsSurvived={roundsSurvived}
       contradictions={gameState.contradictions}
       revealedEvidence={gameState.revealedEvidence}
+      transcript={gameState.transcript}
       knockUsed={knockUsed}
       knockSucceeded={knockSucceeded}
       onPlayAgain={onPlayAgain}

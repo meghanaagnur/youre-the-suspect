@@ -21,6 +21,7 @@ interface EscalationDebugPanelProps {
   lastEvent: SuspicionDeltaEvent | null;
   onJumpSuspicion: (value: number) => void;
   onSkipToFinalQuestion: () => void;
+  onJumpToBooking?: () => void;
 }
 
 /**
@@ -34,6 +35,7 @@ export function EscalationDebugPanel({
   lastEvent,
   onJumpSuspicion,
   onSkipToFinalQuestion,
+  onJumpToBooking,
 }: EscalationDebugPanelProps) {
   const tier = getEscalationTier(suspicion);
   logCall('EscalationDebugPanel.render', { suspicion, tierId: tier.id });
@@ -86,6 +88,15 @@ export function EscalationDebugPanel({
         >
           [T] Final Q
         </button>
+        {onJumpToBooking && (
+          <button
+            type="button"
+            className="escalation-debug-btn accent"
+            onClick={onJumpToBooking}
+          >
+            [M] Booking
+          </button>
+        )}
       </div>
     </aside>
   );

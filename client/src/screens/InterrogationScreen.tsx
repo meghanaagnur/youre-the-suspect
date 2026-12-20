@@ -108,12 +108,24 @@ export function InterrogationScreen({
       if (event.code === 'KeyT') {
         event.preventDefault();
         controller.skipToFinalQuestionForTest();
+        return;
+      }
+
+      if (event.code === 'KeyM') {
+        event.preventDefault();
+        controller.jumpToBookingForTest();
       }
     };
 
     window.addEventListener('keydown', handleTestKeyDown);
     return () => window.removeEventListener('keydown', handleTestKeyDown);
-  }, [testMode, state.screen, controller.jumpSuspicionForTest, controller.skipToFinalQuestionForTest]);
+  }, [
+    testMode,
+    state.screen,
+    controller.jumpSuspicionForTest,
+    controller.skipToFinalQuestionForTest,
+    controller.jumpToBookingForTest,
+  ]);
 
   const statusLabel = state.isClosingForArrest
     ? 'Delivering arrest order...'
@@ -257,6 +269,7 @@ export function InterrogationScreen({
           lastEvent={state.lastRecordedSuspicionEvent}
           onJumpSuspicion={controller.jumpSuspicionForTest}
           onSkipToFinalQuestion={controller.skipToFinalQuestionForTest}
+          onJumpToBooking={controller.jumpToBookingForTest}
         />
       )}
     </main>

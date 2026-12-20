@@ -12,20 +12,24 @@
  *   - Export the booking mugshot wall as a downloadable PNG.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CONFIG } from '../../../shared/config.js';
-import type { ContradictionRecord, EvidenceId } from '../../../shared/types.js';
+import type { ContradictionRecord, EvidenceId, TranscriptEntry } from '../../../shared/types.js';
+import { BookingRoomScene } from '../booking/BookingRoomScene.js';
+import type { BookingSubject, CapturedMugshotPhotos } from '../booking/bookingTypes.js';
+import type { CharacterSpec } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
 import { downloadMugshotPng, formatPlacardDate } from './endingExport.js';
-import { playShutterSound } from './shutterAudio.js';
 import { TruthPanelContent } from './TruthPanelContent.js';
 
 interface MugshotSequenceProps {
   playerName: string;
+  playerSpec: CharacterSpec;
   closingLine: string;
   roundsSurvived: number;
   contradictions: ContradictionRecord[];
   revealedEvidence: EvidenceId[];
+  transcript?: TranscriptEntry[];
   knockUsed: boolean;
   knockSucceeded: boolean;
   portraitDataUrl?: string | null;
@@ -33,9 +37,8 @@ interface MugshotSequenceProps {
   onPlayAgain: () => void;
 }
 
-type MugshotStage = 'mugshot' | 'flash' | 'truth';
+type MugshotStage = 'booking' | 'truth';
 
-const FULL_HEIGHT_MARKS = [190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90];
 const CARD_HEIGHT_MARKS = [190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90, 80];
 
 /**
@@ -95,6 +98,7 @@ function MugshotPortraitFrame({
  */
 export function MugshotSequence({
   playerName,
+  playerSpec,
   closingLine,
   roundsSurvived,
   contradictions,
@@ -105,85 +109,37 @@ export function MugshotSequence({
   isWaitingForPortrait = false,
   onPlayAgain,
 }: MugshotSequenceProps) {
-  const [stage, setStage] = useState<MugshotStage>('mugshot');
+  const [stage, setStage] = useState<MugshotStage>('booking');
+  const [capturedPhotos, setCapturedPhotos] = useState<CapturedMugshotPhotos | null>(null);
   const dateStr = useMemo(() => formatPlacardDate(), []);
   const caseCode = CONFIG.ENDINGS.CASE_PLACARD_CODE;
+
+  const subject: BookingSubject = useMemo(
+    () => ({ spec: playerSpec, name: playerName, caseCode, dateStr }),
+    [playerSpec, playerName, caseCode, dateStr]
+  );
 
   logCall('MugshotSequence.render', {
     stage,
     playerName,
-    hasPortrait: Boolean(portraitDataUrl),
-    isWaitingForPortrait,
+    hasCapturedPhotos: Boolean(capturedPhotos),
   });
 
-  useEffect(() => {
-    if (isWaitingForPortrait) {
-      return;
-    }
-
-    const flashTimer = window.setTimeout(() => {
-      playShutterSound();
-      setStage('flash');
-    }, CONFIG.ENDINGS.MUGSHOT_HOLD_MS);
-
-    const truthTimer = window.setTimeout(() => {
-      setStage('truth');
-    }, CONFIG.ENDINGS.MUGSHOT_HOLD_MS + CONFIG.ENDINGS.FLASH_DURATION_MS);
-
-    return () => {
-      window.clearTimeout(flashTimer);
-      window.clearTimeout(truthTimer);
-    };
-  }, [isWaitingForPortrait]);
+  const resolvedFront = capturedPhotos?.front || portraitDataUrl;
 
   const handleDownload = () => {
-    void downloadMugshotPng({ playerName, dateStr, caseCode, portraitDataUrl });
+    void downloadMugshotPng({ playerName, dateStr, caseCode, portraitDataUrl: resolvedFront });
   };
 
-  if (stage === 'mugshot') {
+  if (stage === 'booking') {
     return (
-      <div className="ending-mugshot-full" role="dialog" aria-label="Mugshot booking wall">
-        <div className="mugshot-ruler-layer" aria-hidden="true">
-          {FULL_HEIGHT_MARKS.map((mark) => (
-            <div key={mark} className="mugshot-ruler-row">
-              <span className="mugshot-ruler-num left">{mark}</span>
-              <span className="mugshot-ruler-line" />
-              <span className="mugshot-ruler-num right">{mark}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="mugshot-center-stack">
-          <MugshotPortraitFrame
-            portraitDataUrl={portraitDataUrl}
-            isWaiting={isWaitingForPortrait}
-          />
-          <div className="mugshot-placard">
-            <div className="mugshot-placard-dept">{CONFIG.ENDINGS.PLACARD_DEPARTMENT}</div>
-            <div className="mugshot-placard-name">{playerName.toUpperCase()}</div>
-            <div className="mugshot-placard-meta">
-              {caseCode} · {dateStr}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (stage === 'flash') {
-    return (
-      <div className="ending-flash-screen" role="alert" aria-label="Camera flash click">
-        <div className="flash-ruler-layer" aria-hidden="true">
-          {FULL_HEIGHT_MARKS.map((mark) => (
-            <div key={mark} className="flash-ruler-line" />
-          ))}
-        </div>
-        <div className="flash-ghost-frame" aria-hidden="true">
-          <div className="flash-ghost-portrait" />
-          <div className="flash-ghost-placard" />
-        </div>
-        <div className="flash-click-text">* C L I C K *</div>
-      </div>
+      <BookingRoomScene
+        subject={subject}
+        onComplete={(photos) => {
+          setCapturedPhotos(photos);
+          setStage('truth');
+        }}
+      />
     );
   }
 
@@ -202,8 +158,8 @@ export function MugshotSequence({
 
           <div className="mugshot-card-center">
             <MugshotPortraitFrame
-              portraitDataUrl={portraitDataUrl}
-              isWaiting={isWaitingForPortrait}
+              portraitDataUrl={resolvedFront}
+              isWaiting={isWaitingForPortrait && !capturedPhotos}
             />
             <div className="mugshot-card-placard">
               <div className="mugshot-placard-dept">{CONFIG.ENDINGS.PLACARD_DEPARTMENT}</div>

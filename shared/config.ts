@@ -558,6 +558,36 @@ export const CONFIG = {
   },
 
   /**
+   * 3D Booking Room animation & landscape mugshot sheet export settings.
+   */
+  BOOKING: {
+    /** Walk-in duration from left edge onto floor tape mark (ms). */
+    WALK_IN_MS: 2200,
+    /** Time facing camera holding placard before Photo 1 shutter (ms). */
+    FACE_PREP_MS: 2000,
+    /** Freeze-frame hold after each camera flash (ms). */
+    FREEZE_HOLD_MS: 550,
+    /** Turn-left pose + settle duration before Photo 2 shutter (ms). */
+    TURN_LEFT_MS: 2200,
+    /** Turn-right pose + settle duration before Photo 3 shutter (ms). */
+    TURN_RIGHT_MS: 2200,
+    /** Crisp white camera flash peak duration (ms). */
+    FLASH_MS: 220,
+    /** Hold duration for the 3-panel landscape mugshot sheet reveal (~3 s). */
+    SHEET_HOLD_MS: 3000,
+    /** Per-pose render-to-texture capture width/height (4:5 portrait matching 3-up 16:9 sheet). */
+    CAPTURE_WIDTH: 640,
+    CAPTURE_HEIGHT: 800,
+    /** Final landscape downloadable mugshot sheet PNG dimensions. */
+    SHEET_WIDTH: 1920,
+    SHEET_HEIGHT: 1080,
+    /** Height chart scale range (cm). */
+    CHART_MIN_CM: 80,
+    CHART_MAX_CM: 200,
+    CHART_STEP_CM: 10,
+  },
+
+  /**
    * Station V2 huge 6 m clear glass / one-way mirror wall settings.
    */
   MIRROR: {

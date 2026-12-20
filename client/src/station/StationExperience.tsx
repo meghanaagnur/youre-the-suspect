@@ -301,35 +301,36 @@ export function StationExperience({
 
   return (
     <div className="station-root">
-      <StationScene
-        playerSpec={playerSpec}
-        machineState={machineState}
-        alibiPrepActive={alibiPrep.isActive}
-        keysRef={keysRef}
-        spawnRequest={spawnRequest}
-        nearbyInteractableId={nearby?.id ?? null}
-        eavesdropPhase={eavesdrop.phase}
-        eavesdropSpeaker={
-          eavesdrop.currentLine?.speaker === 'INSPECTOR' || eavesdrop.currentLine?.speaker === 'LEO'
-            ? eavesdrop.currentLine.speaker
-            : null
-        }
-        isKnockWindowOpen={eavesdrop.isKnockWindowOpen}
-        rohanEnterProgress={eavesdrop.rohanEnterProgress}
-        rohanExitProgress={eavesdrop.rohanExitProgress}
-        cctvBlackAndWhite={
-          machineState.mode === 'INTERROGATION' &&
-          gameState.screen !== 'verdict' &&
-          escalationTier.cctvActive
-        }
-        escalationTierId={escalationTier.id}
-        closingDramaActive={gameState.closingDramaActive}
-        fileSlamTrigger={fileSlamTrigger}
-        inspectorAudioRef={inspectorAudioRef}
-        leoAudioRef={leoAudioRef}
-        onNearbyChange={setNearby}
-        onDoorDistanceChange={setDoorDistance}
-      />
+      {gameState.screen !== 'verdict' && (
+        <StationScene
+          playerSpec={playerSpec}
+          machineState={machineState}
+          alibiPrepActive={alibiPrep.isActive}
+          keysRef={keysRef}
+          spawnRequest={spawnRequest}
+          nearbyInteractableId={nearby?.id ?? null}
+          eavesdropPhase={eavesdrop.phase}
+          eavesdropSpeaker={
+            eavesdrop.currentLine?.speaker === 'INSPECTOR' || eavesdrop.currentLine?.speaker === 'LEO'
+              ? eavesdrop.currentLine.speaker
+              : null
+          }
+          isKnockWindowOpen={eavesdrop.isKnockWindowOpen}
+          rohanEnterProgress={eavesdrop.rohanEnterProgress}
+          rohanExitProgress={eavesdrop.rohanExitProgress}
+          cctvBlackAndWhite={
+            machineState.mode === 'INTERROGATION' &&
+            escalationTier.cctvActive
+          }
+          escalationTierId={escalationTier.id}
+          closingDramaActive={gameState.closingDramaActive}
+          fileSlamTrigger={fileSlamTrigger}
+          inspectorAudioRef={inspectorAudioRef}
+          leoAudioRef={leoAudioRef}
+          onNearbyChange={setNearby}
+          onDoorDistanceChange={setDoorDistance}
+        />
+      )}
 
       <AlibiPrepOverlay
         prep={alibiPrep}
@@ -348,6 +349,7 @@ export function StationExperience({
         (gameState.screen === 'verdict' ? (
           <EndingExperience
             gameState={gameState}
+            playerSpec={playerSpec}
             knockUsed={eavesdrop.knockUsed}
             knockSucceeded={eavesdrop.knockSucceeded}
             mugshotPortraitUrl={mugshot.resolvedPortraitUrl}

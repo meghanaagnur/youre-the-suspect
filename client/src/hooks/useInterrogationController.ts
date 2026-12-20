@@ -47,6 +47,7 @@ export interface InterrogationController {
   triggerEmergencyExit: () => void;
   jumpSuspicionForTest: (value: number) => void;
   skipToFinalQuestionForTest: () => void;
+  jumpToBookingForTest: () => void;
 }
 
 /**
@@ -1171,6 +1172,17 @@ export function useInterrogationController(
     void triggerFinalFollowUp(getEscalationTier(stateRef.current.suspicion).id === 'tier4');
   }, [triggerFinalFollowUp]);
 
+  /** `?test=1` helper: jumps straight to the 3D Booking Room sequence (`M` key). */
+  const jumpToBookingForTest = useCallback(() => {
+    logCall('useInterrogationController.jumpToBookingForTest', {});
+    concludingRef.current = true;
+    dispatch({ type: 'SET_SUSPICION', value: CONFIG.GAME_RULES.MAX_SUSPICION, reason: 'test -> booking' });
+    finalizeVerdict(
+      'Test mode jump to booking sequence.',
+      buildImmediateClosingFallback('ARRESTED')
+    );
+  }, [buildImmediateClosingFallback, dispatch, finalizeVerdict]);
+
   // Connect microphone, audio player, and Gemini 4 Live when entering Interrogation screen.
   useEffect(() => {
     if (state.screen !== 'interrogation') {
@@ -1416,5 +1428,6 @@ export function useInterrogationController(
     triggerEmergencyExit,
     jumpSuspicionForTest,
     skipToFinalQuestionForTest,
+    jumpToBookingForTest,
   };
 }

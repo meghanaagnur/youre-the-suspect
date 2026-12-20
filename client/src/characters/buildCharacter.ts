@@ -371,10 +371,15 @@ export function buildCharacter(spec: CharacterSpec): BuiltCharacter {
   // Ears
   head.add(makeBox(0.06, 0.11, 0.09, spec.skinColor, [-0.23, 0.2, 0]));
   head.add(makeBox(0.06, 0.11, 0.09, spec.skinColor, [0.23, 0.2, 0]));
-  // Eyes & small nose block facing +Z
+  // Eyes, eyebrows, small nose & subtle mouth block facing +Z
   head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [-0.09, 0.23, 0.205]));
   head.add(makeBox(0.055, 0.06, 0.03, '#17181d', [0.09, 0.23, 0.205]));
+  head.add(makeHairBox(0.088, 0.026, 0.028, spec.hairColor, [-0.09, 0.285, 0.206]));
+  head.add(makeHairBox(0.088, 0.026, 0.028, spec.hairColor, [0.09, 0.285, 0.206]));
   head.add(makeBox(0.065, 0.07, 0.055, spec.skinColor, [0, 0.17, 0.215]));
+  if (!spec.accessories.moustache) {
+    head.add(makeBox(0.115, 0.024, 0.028, '#6a3f37', [0, 0.105, 0.206]));
+  }
 
   // ---------------- HAIR (matte Lambert material so black hair never turns orange under warm lamps) ----------------
   const hair = new THREE.Group();

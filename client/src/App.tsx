@@ -20,6 +20,7 @@ import {
   playerLookToSpec,
   savePlayerLook,
 } from './characters/playerLook.js';
+import './booking/booking.css';
 import './characters/characters.css';
 import './endings/endings.css';
 import './mugshot/mugshot.css';
