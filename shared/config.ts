@@ -303,14 +303,18 @@ export const CONFIG = {
     PLAYER_RADIUS: 0.38,
     /** Third-person follow camera distance behind the player in meters. */
     CAMERA_DISTANCE: 3.6,
-    /** Third-person follow camera elevation above floor in meters. */
-    CAMERA_HEIGHT: 2.05,
-    /** Slight over-the-shoulder X offset so the player sits lower-left of center. */
-    CAMERA_SHOULDER_OFFSET_X: 0.65,
+    /** Third-person follow camera elevation above floor in meters (raised over shoulder). */
+    CAMERA_HEIGHT: 2.38,
+    /** Right over-the-shoulder X offset so the player's head never blocks the glass window. */
+    CAMERA_SHOULDER_OFFSET_X: 0.86,
     /** Horizontal look-ahead offset so the hall & glass wall ahead are clearly framed. */
     CAMERA_LOOK_OFFSET_X: 0.25,
     /** Vertical look-at height target ahead of the player character. */
-    CAMERA_LOOK_AHEAD_Y: 1.55,
+    CAMERA_LOOK_AHEAD_Y: 1.74,
+    /** Extra camera elevation when standing right beside the glass wall. */
+    CAMERA_NEAR_GLASS_LIFT_Y: 0.2,
+    /** Extra right-shoulder X offset when standing right beside the glass wall. */
+    CAMERA_NEAR_GLASS_OFFSET_X: 0.16,
     /** Forward (-Z) look-at distance ahead of the player character. */
     CAMERA_LOOK_AHEAD_Z: 3.4,
     /** Exponential smoothing factor for the third-person camera follow. */
@@ -335,10 +339,10 @@ export const CONFIG = {
     ALIBI_BENCH_CAMERA_TARGET: { x: -0.45, y: 1.08, z: 3.55 },
     /** Player seated coordinates on the right half of the long wooden Hall bench. */
     BENCH_PLAYER_SIT_POSITION: { x: 0.35, z: 3.55 },
-    /** Fixed seated camera viewing the interrogation room through the glass window (waist up + lamp). */
-    BENCH_WATCH_CAMERA_POSITION: { x: 0.72, y: 1.9, z: 4.35 },
+    /** Fixed seated camera viewing the interrogation room over the shoulder through clear glass. */
+    BENCH_WATCH_CAMERA_POSITION: { x: 0.94, y: 2.32, z: 4.42 },
     /** Target point inside the interrogation room from the seated bench camera. */
-    BENCH_WATCH_CAMERA_TARGET: { x: -0.6, y: 1.55, z: -2.75 },
+    BENCH_WATCH_CAMERA_TARGET: { x: -0.6, y: 1.72, z: -2.75 },
     /** Exact top Y surface of the Hall wooden bench seat (center 0.45 + thickness/2 0.06). */
     BENCH_SEAT_TOP_Y: 0.51,
     /** Exact top Y surface of the interrogation suspect chair (center 0.44 + thickness/2 0.035). */

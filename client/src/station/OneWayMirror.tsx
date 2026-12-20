@@ -20,7 +20,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
 import { logCall } from '../utils/logger.js';
-import { createBlurredMirrorTexture, createGlassStreakTexture } from './stationTextures.js';
+import { createBlurredMirrorTexture } from './stationTextures.js';
 
 interface OneWayMirrorProps {
   /** `'hall'` = crystal-clear glass looking into the room; `'mirror'` = dark one-way mirror inside the room. */
@@ -60,15 +60,13 @@ export function OneWayMirror({
   const capMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const rimMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
 
-  const glassStreakTexture = useMemo(() => createGlassStreakTexture(), []);
   const blurredMirrorTexture = useMemo(() => createBlurredMirrorTexture(), []);
 
   useEffect(() => {
     return () => {
-      glassStreakTexture.dispose();
       blurredMirrorTexture.dispose();
     };
-  }, [glassStreakTexture, blurredMirrorTexture]);
+  }, [blurredMirrorTexture]);
 
   // Periodically fade a dim observing officer silhouette behind the mirror in CCTV view.
   useFrame((state) => {
@@ -138,16 +136,25 @@ export function OneWayMirror({
       )}
 
       {side === 'hall' ? (
-        /* Hall side: crystal-clear plate glass with a very slight tint and ONE faint reflection streak */
-        <mesh position={[0, 0, 0.01]}>
-          <planeGeometry args={[width, height]} />
-          <meshBasicMaterial
-            map={glassStreakTexture}
-            transparent
-            opacity={0.95}
-            depthWrite={false}
-          />
-        </mesh>
+        /* Hall side: 100% clear glass — zero reflection or diagonal streak, faint edge highlights on frame only */
+        <group position={[0, 0, 0.02]}>
+          <mesh position={[0, height / 2 - 0.008, 0]}>
+            <boxGeometry args={[width, 0.014, 0.01]} />
+            <meshBasicMaterial color="#e8eef7" transparent opacity={0.14} depthWrite={false} />
+          </mesh>
+          <mesh position={[0, -(height / 2 - 0.008), 0]}>
+            <boxGeometry args={[width, 0.014, 0.01]} />
+            <meshBasicMaterial color="#e8eef7" transparent opacity={0.14} depthWrite={false} />
+          </mesh>
+          <mesh position={[-(width / 2 - 0.008), 0, 0]}>
+            <boxGeometry args={[0.014, height, 0.01]} />
+            <meshBasicMaterial color="#e8eef7" transparent opacity={0.14} depthWrite={false} />
+          </mesh>
+          <mesh position={[width / 2 - 0.008, 0, 0]}>
+            <boxGeometry args={[0.014, height, 0.01]} />
+            <meshBasicMaterial color="#e8eef7" transparent opacity={0.14} depthWrite={false} />
+          </mesh>
+        </group>
       ) : (
         /* Interrogation room side (-Z): opaque dark mirror backing + dim reflection + optional silhouette */
         <>

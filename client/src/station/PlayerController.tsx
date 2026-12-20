@@ -330,13 +330,19 @@ export function PlayerController({
       dt
     );
 
-    // Smooth third-person follow camera clamped neatly inside the Hall walls.
-    const rawCamX = posRef.current.x + CONFIG.STATION.CAMERA_SHOULDER_OFFSET_X;
+    // Smooth third-person over-the-shoulder follow camera, lifting slightly near the glass so the head never blocks it.
+    const nearGlassT = Math.max(0, Math.min(1, (2.2 - posRef.current.z) / 1.5));
+    const rawCamX =
+      posRef.current.x +
+      CONFIG.STATION.CAMERA_SHOULDER_OFFSET_X +
+      nearGlassT * CONFIG.STATION.CAMERA_NEAR_GLASS_OFFSET_X;
     const rawCamZ = posRef.current.z + CONFIG.STATION.CAMERA_DISTANCE;
     const clampedCamX = Math.max(-3.65, Math.min(3.65, rawCamX));
     const clampedCamZ = Math.max(1.25, Math.min(6.05, rawCamZ));
+    const desiredCamY =
+      CONFIG.STATION.CAMERA_HEIGHT + nearGlassT * CONFIG.STATION.CAMERA_NEAR_GLASS_LIFT_Y;
 
-    _desiredCamPos.set(clampedCamX, CONFIG.STATION.CAMERA_HEIGHT, clampedCamZ);
+    _desiredCamPos.set(clampedCamX, desiredCamY, clampedCamZ);
     _lookTarget.set(
       posRef.current.x + CONFIG.STATION.CAMERA_LOOK_OFFSET_X,
       CONFIG.STATION.CAMERA_LOOK_AHEAD_Y,
