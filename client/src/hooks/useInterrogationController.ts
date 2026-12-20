@@ -1040,10 +1040,8 @@ export function useInterrogationController(
       }
 
       const speakerName = current.suspects[slot];
-      // Single-player room: Leo is an AI and is not in this room, so no out-of-turn penalty.
-      const interrupted = false;
 
-      logCall('useInterrogationController.startTalking', { slot, speakerName, interrupted });
+      logCall('useInterrogationController.startTalking', { slot, speakerName });
 
       clearHesitationTimer();
       hesitationPenalizedThisTurnRef.current = false;
@@ -1062,20 +1060,7 @@ export function useInterrogationController(
       dispatch({ type: 'SET_ACTIVE_SPEAKER', slot });
       dispatch({ type: 'FINALIZE_TRANSCRIPT_TURN', speaker: 'INSPECTOR' });
 
-      if (interrupted) {
-        dispatch({
-          type: 'ADD_NOTEBOOK_ENTRY',
-          entry: {
-            kind: 'system',
-            speaker: 'PENALTY',
-            text: `${speakerName} interrupted (+${CONFIG.GAME_RULES.SUSPICION_DELTAS.INTERRUPTED} suspicion)`,
-            isFinal: true,
-          },
-        });
-        applySuspicion(CONFIG.GAME_RULES.SUSPICION_DELTAS.INTERRUPTED, 'interrupted');
-      }
-
-      liveClientRef.current?.beginPushToTalk(speakerName, interrupted);
+      liveClientRef.current?.beginPushToTalk(speakerName);
       const mic = micRef.current;
       if (mic) {
         void mic
@@ -1098,7 +1083,7 @@ export function useInterrogationController(
           });
       }
     },
-    [applySuspicion, clearHesitationTimer, dispatch]
+    [clearHesitationTimer, dispatch]
   );
 
   /** Handles Push-to-Talk release, flushes VAD, advances round, and queues Analyst check. */

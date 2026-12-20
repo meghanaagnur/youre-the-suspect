@@ -503,7 +503,7 @@ export function useAlibiPrep(
       playerRef.current.clear();
     }
     setIsPlayerTalking(true);
-    liveClientRef.current.beginPushToTalk(playerName, false);
+    liveClientRef.current.beginPushToTalk(playerName);
     micRef.current?.startTransmitting(
       (base64Pcm) => liveClientRef.current?.sendAudioChunk(base64Pcm),
       (rms) => setMicLevel(rms)

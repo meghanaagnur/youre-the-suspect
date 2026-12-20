@@ -2,11 +2,10 @@
  * Keyboard Push-to-Talk Hook (`client/src/hooks/useKeyboardPushToTalk.ts`)
  *
  * Feature:
- *   Binds `Space` (Suspect 1) and `Enter` (Suspect 2) hold-to-talk controls
- *   while the Interrogation screen is active.
+ *   Binds `Space` hold-to-talk control while the Interrogation screen is active.
  *
  * Use cases:
- *   - Allow two players sharing one laptop to press and hold their assigned key.
+ *   - Allow the player to press and hold `Space` to speak to Inspector Moreau.
  *   - Ignore repeated keydown events while held and release cleanly on blur/keyup.
  *   - Prevent accidental page scrolling on Spacebar presses.
  */
@@ -22,9 +21,9 @@ interface KeyboardPttOptions {
 }
 
 /**
- * Attaches global keydown/keyup/blur listeners for Space and Enter Push-to-Talk.
+ * Attaches global keydown/keyup/blur listeners for `Space` Push-to-Talk.
  *
- * @param options - Enable flag and press/release handlers receiving `'suspect1'` or `'suspect2'`.
+ * @param options - Enable flag and press/release handlers receiving `'suspect1'`.
  */
 export function useKeyboardPushToTalk({
   enabled,

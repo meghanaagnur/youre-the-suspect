@@ -282,9 +282,20 @@ export async function analyzeStatements(
       scope: 'interactions.analyst',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        latestSpeaker: request.latestSpeaker,
+        statementCount: request.statements.length,
+        revealedEvidenceCount: request.revealedEvidence.length,
+        pendingTravelFollowUp: Boolean(request.pendingTravelFollowUp),
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
-      output: normalized,
+      output: {
+        contradiction: normalized.contradiction,
+        type: normalized.type,
+        severity: normalized.severity,
+        speaker: normalized.speaker,
+      },
     });
 
     return normalized;
@@ -293,7 +304,13 @@ export async function analyzeStatements(
       scope: 'interactions.analyst',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        latestSpeaker: request.latestSpeaker,
+        statementCount: request.statements.length,
+        revealedEvidenceCount: request.revealedEvidence.length,
+        pendingTravelFollowUp: Boolean(request.pendingTravelFollowUp),
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
       error,
     });

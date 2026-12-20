@@ -323,8 +323,6 @@ export function InterrogationScreen({
       </section>
 
       <PushToTalkBar
-        suspects={state.suspects}
-        currentSuspect={state.currentSuspect}
         activeSpeaker={state.activeSpeaker}
         disabled={pttDisabled}
         micAudioLevel={controller.micAudioLevel}

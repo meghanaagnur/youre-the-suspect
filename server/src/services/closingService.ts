@@ -165,9 +165,16 @@ export async function generateFinalFollowUp(
       scope: 'interactions.finalFollowUp',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        statementCount: request.statements.length,
+        revealedEvidenceCount: request.revealedEvidence.length,
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
-      output: result,
+      output: {
+        questionChars: result.question.length,
+        weakPointChars: result.weakPoint.length,
+      },
     });
 
     return result;
@@ -176,7 +183,11 @@ export async function generateFinalFollowUp(
       scope: 'interactions.finalFollowUp',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        statementCount: request.statements.length,
+        revealedEvidenceCount: request.revealedEvidence.length,
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
       error,
     });
@@ -294,9 +305,19 @@ export async function generateClosingLine(
       scope: 'interactions.closingLine',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        outcome: request.outcome,
+        suspicion: request.suspicion,
+        statementCount: request.statements.length,
+        contradictionCount: request.contradictions.length,
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
-      output: result,
+      output: {
+        outcome: result.outcome,
+        lineChars: result.line.length,
+        hasCitedContradiction: Boolean(result.citedContradiction),
+      },
     });
 
     return result;
@@ -305,7 +326,13 @@ export async function generateClosingLine(
       scope: 'interactions.closingLine',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        outcome: request.outcome,
+        suspicion: request.suspicion,
+        statementCount: request.statements.length,
+        contradictionCount: request.contradictions.length,
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
       error,
     });

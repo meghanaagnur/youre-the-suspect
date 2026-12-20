@@ -177,9 +177,17 @@ export async function extractAgreedStory(
       scope: 'interactions.alibiExtract',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        playerName: request.playerName,
+        lineCount: request.transcript.length,
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
-      output: normalized,
+      output: {
+        hasPlayerPlace: Boolean(normalized.player_alibi.place),
+        hasLeoPlace: Boolean(normalized.leo_alibi.place),
+        openPointsCount: normalized.open_points.length,
+      },
     });
 
     return normalized;
@@ -188,7 +196,11 @@ export async function extractAgreedStory(
       scope: 'interactions.alibiExtract',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        playerName: request.playerName,
+        lineCount: request.transcript.length,
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
       error,
     });
@@ -318,7 +330,10 @@ export async function generateLeoInterrogationScript(
       scope: 'interactions.generateLeoScript',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        playerName: request.playerName,
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
       output: {
         preKeyCount: result.preKeyLines.length,
@@ -334,7 +349,10 @@ export async function generateLeoInterrogationScript(
       scope: 'interactions.generateLeoScript',
       model: CONFIG.MODELS.ANALYST,
       durationMs: Date.now() - startedAt,
-      prompt: { systemInstruction, input: prompt },
+      prompt: {
+        playerName: request.playerName,
+        promptChars: prompt.length,
+      },
       config: { store: false, response_format: responseFormat },
       error,
     });

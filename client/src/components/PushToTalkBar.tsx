@@ -12,12 +12,10 @@
  */
 
 import { CONFIG } from '../../../shared/config.js';
-import type { SuspectSlot, SuspectsPair } from '../../../shared/types.js';
+import type { SuspectSlot } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
 
 interface PushToTalkBarProps {
-  suspects: SuspectsPair;
-  currentSuspect: SuspectSlot | null;
   activeSpeaker: SuspectSlot | null;
   disabled: boolean;
   micAudioLevel: number;

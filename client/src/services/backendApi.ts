@@ -167,7 +167,11 @@ export async function requestAlibiExtract(
     scope: 'backend.alibiExtract',
     model: CONFIG.MODELS.ANALYST,
     prompt: { playerName: request.playerName, lineCount: request.transcript.length },
-    output: result,
+    output: {
+      hasPlayerPlace: Boolean(result.player_alibi.place),
+      hasLeoPlace: Boolean(result.leo_alibi.place),
+      openPointsCount: result.open_points.length,
+    },
   });
   return result;
 }
@@ -234,7 +238,12 @@ export async function requestAnalystCheck(
         latestSpeaker: request.latestSpeaker,
         statementCount: request.statements.length,
       },
-      output: result,
+      output: {
+        contradiction: result.contradiction,
+        type: result.type,
+        severity: result.severity,
+        speaker: result.speaker,
+      },
     });
     return result;
   } catch (error) {
@@ -274,7 +283,10 @@ export async function requestFinalFollowUp(
         suspect1: request.suspects.suspect1,
         statementCount: request.statements.length,
       },
-      output: result,
+      output: {
+        questionChars: result.question.length,
+        weakPointChars: result.weakPoint.length,
+      },
     });
     return result;
   } catch (error) {
@@ -313,7 +325,11 @@ export async function requestClosingLine(
         suspicion: request.suspicion,
         contradictionCount: request.contradictions.length,
       },
-      output: result,
+      output: {
+        outcome: result.outcome,
+        lineChars: result.line.length,
+        hasCitedContradiction: Boolean(result.citedContradiction),
+      },
     });
     return result;
   } catch (error) {

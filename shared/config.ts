@@ -109,7 +109,6 @@ export const CONFIG = {
     PRIME_SUSPECT_HESITATION_TIMEOUT_MS: 3000,
     /** Automatic suspicion adjustments applied by the game engine & Analyst. */
     SUSPICION_DELTAS: {
-      INTERRUPTED: 5,
       HESITATED: 5,
       EVASIVE: 5,
       VOUCHING: 10,

@@ -122,7 +122,6 @@ export async function synthesizeEavesdropLine(
       durationMs: Date.now() - startedAt,
       prompt: {
         speaker: request.speaker,
-        text: cleanText,
         textLength: cleanText.length,
       },
       config: requestConfig,
@@ -141,7 +140,6 @@ export async function synthesizeEavesdropLine(
       durationMs: Date.now() - startedAt,
       prompt: {
         speaker: request.speaker,
-        text: cleanText,
         textLength: cleanText.length,
       },
       config: requestConfig,

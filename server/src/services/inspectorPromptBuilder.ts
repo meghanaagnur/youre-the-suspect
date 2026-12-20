@@ -79,7 +79,6 @@ export function buildInspectorSystemInstruction(suspect1: string, suspect2: stri
     ``,
     `SYSTEM CUES IN BRACKETS:`,
     `- "[Speaker: NAME]" tells you which suspect is holding the microphone right now.`,
-    `- "[NAME interrupted]" means the wrong suspect jumped in out of turn — scold them dryly while staying in character.`,
     `- "[NAME hesitated ...]" means they froze past the timer — comment dryly on their silence and demand an answer.`,
     `- "[ESCALATION TIER ...]" tells you your suspicion tier just changed — immediately adopt the new demeanour and action described in the cue!`,
     `- "[Analyst note: ...]" is a verified contradiction caught by your forensic desk — confront the suspect immediately with dry theatrical flair!`,

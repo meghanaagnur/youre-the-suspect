@@ -8,9 +8,9 @@
  * Use cases:
  *   - Stream real-time Push-to-Talk microphone audio (`16 kHz` PCM) with manual VAD signals.
  *   - Receive ALL server content parts (24 kHz audio, input/output transcripts, interruptions).
- *   - Handle Inspector Deshmukh tool calls (`update_suspicion`, `reveal_evidence`,
+ *   - Handle Inspector Moreau tool calls (`update_suspicion`, `reveal_evidence`,
  *     `set_current_suspect`, `end_interrogation`) and send structured tool responses.
- *   - Inject bracketed system cues (`[Speaker: NAME]`, `[NAME interrupted]`, `[Analyst note: ...]`).
+ *   - Inject bracketed system cues (`[Speaker: NAME]`, `[Analyst note: ...]`).
  */
 
 import {
@@ -141,7 +141,7 @@ export class InspectorLiveClient {
       logGeminiCall({
         scope: 'live.inputTranscription',
         model: this.model,
-        output: content.inputTranscription.text,
+        output: { charCount: content.inputTranscription.text.length },
       });
       handlers.onInputTranscription?.(content.inputTranscription.text);
     }
@@ -150,7 +150,7 @@ export class InspectorLiveClient {
       logGeminiCall({
         scope: 'live.outputTranscription',
         model: this.model,
-        output: content.outputTranscription.text,
+        output: { charCount: content.outputTranscription.text.length },
       });
       handlers.onOutputTranscription?.(content.outputTranscription.text);
     }
@@ -172,7 +172,7 @@ export class InspectorLiveClient {
         output: message.toolCall.functionCalls.map((fc) => ({
           id: fc.id,
           name: fc.name,
-          args: fc.args,
+          argKeys: fc.args ? Object.keys(fc.args) : [],
         })),
       });
       handlers.onToolCall?.(message.toolCall.functionCalls);
@@ -204,7 +204,7 @@ export class InspectorLiveClient {
    * @param turnComplete - If true, immediately triggers an Inspector reply.
    */
   public sendContextText(text: string, turnComplete: boolean): void {
-    logCall('InspectorLiveClient.sendContextText', { text, turnComplete });
+    logCall('InspectorLiveClient.sendContextText', { charCount: text.length, turnComplete });
     if (!this.session) {
       return;
     }
@@ -212,7 +212,7 @@ export class InspectorLiveClient {
     logGeminiCall({
       scope: 'live.sendClientContent',
       model: this.model,
-      prompt: text,
+      prompt: { charCount: text.length },
       config: { turnComplete },
     });
 
@@ -226,17 +226,14 @@ export class InspectorLiveClient {
    * Announces the active suspect speaker on Push-to-Talk press and opens manual VAD activity.
    *
    * @param speakerName - Name of the suspect holding the button.
-   * @param interrupted - True when the wrong suspect pressed out of turn.
    */
-  public beginPushToTalk(speakerName: string, interrupted: boolean): void {
-    logCall('InspectorLiveClient.beginPushToTalk', { speakerName, interrupted });
+  public beginPushToTalk(speakerName: string): void {
+    logCall('InspectorLiveClient.beginPushToTalk', { speakerName });
     if (!this.session) {
       return;
     }
 
-    const cue = interrupted
-      ? `[Speaker: ${speakerName}] [${speakerName} interrupted]`
-      : `[Speaker: ${speakerName}]`;
+    const cue = `[Speaker: ${speakerName}]`;
 
     // Send speaker label first without completing the turn so audio follows smoothly.
     this.sendContextText(cue, false);
