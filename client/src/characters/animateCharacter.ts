@@ -180,6 +180,38 @@ export function updateCharacterAnimation(
     armRRotZ = -0.18;
   }
 
+  // Calm seated pose: occasional gentle right-hand double-tap toward the case file (~every 6 s).
+  if (state.tapFile && state.mode === 'sit') {
+    const cycle = elapsedTime % 6.0;
+    if (cycle > 3.6 && cycle < 4.55) {
+      const tapWave = Math.abs(Math.sin((cycle - 3.6) * 7.2));
+      armRRotX = -0.62 - tapWave * 0.24;
+      armRRotZ = -0.14;
+      headRotX = 0.14;
+      headRotY = -0.12;
+    }
+  }
+
+  // Suspicious (30+): standing upright behind his chair, resting both hands calmly on the backrest top.
+  if (state.chairRest && state.mode !== 'walk') {
+    torsoRotX = 0.08;
+    headRotX = -0.04;
+    armLRotX = state.mode === 'talk' ? -0.82 + Math.sin(elapsedTime * 4.6) * 0.1 : -0.78;
+    armRRotX = state.mode === 'talk' ? -0.82 + Math.cos(elapsedTime * 4.3) * 0.1 : -0.78;
+    armLRotZ = 0.16;
+    armRRotZ = -0.16;
+  }
+
+  // Angry (60+): standing behind his chair, leaning firmly forward over the backrest toward the player.
+  if (state.chairLean && state.mode !== 'walk') {
+    torsoRotX = 0.28;
+    headRotX = -0.18;
+    armLRotX = state.mode === 'talk' ? -1.02 + Math.sin(elapsedTime * 5.2) * 0.14 : -0.96;
+    armRRotX = state.mode === 'talk' ? -1.02 + Math.cos(elapsedTime * 4.8) * 0.14 : -0.96;
+    armLRotZ = 0.2;
+    armRRotZ = -0.2;
+  }
+
   // Optional Checkpoint 5B detail: Inspector occasionally glances straight at the West mirror.
   if (state.glanceAtMirror && state.mode !== 'walk') {
     const mirrorPhase = elapsedTime % 11;

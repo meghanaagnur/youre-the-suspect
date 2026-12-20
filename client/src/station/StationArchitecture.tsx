@@ -33,7 +33,7 @@ import { CharacterFigure, type LiveAudioBridge } from '../characters/CharacterFi
 import { logCall } from '../utils/logger.js';
 import {
   createMoreauWalkerState,
-  MOREAU_FINAL_STAND_SPOT,
+  MOREAU_CHAIR_SEAT,
   stepMoreauWalker,
   type MoreauWalkerState,
 } from './moreauPath.js';
@@ -357,14 +357,14 @@ function SlammableCaseFile({ slamTrigger }: { slamTrigger: number }) {
  */
 function InterrogationInspector({
   inInterrogationMode,
-  escalationTierId,
+  suspicion,
   closingDramaActive,
   eavesdropPhase,
   eavesdropSpeaker,
   inspectorAudioRef,
 }: {
   inInterrogationMode: boolean;
-  escalationTierId: EscalationTierId;
+  suspicion: number;
   closingDramaActive: boolean;
   eavesdropPhase: EavesdropPhase;
   eavesdropSpeaker: 'INSPECTOR' | 'LEO' | null;
@@ -391,37 +391,37 @@ function InterrogationInspector({
     const isRohanSceneTalking =
       !inInterrogationMode && eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR';
 
-    const effectiveTier: EscalationTierId = inInterrogationMode
+    const effectiveSuspicion = inInterrogationMode
       ? closingDramaActive
-        ? 'tier4'
-        : escalationTierId
-      : 'tier1';
-    const isPacing = effectiveTier === 'tier3';
-    const isFinalStance = effectiveTier === 'tier4' || effectiveTier === 'arrest';
-    const isSeated = !isPacing && !isFinalStance;
+        ? 100
+        : suspicion
+      : 0;
+    const isAngry = effectiveSuspicion >= CONFIG.CHARACTERS.MOREAU_ANGRY_MIN;
+    const isSuspicious =
+      !isAngry && effectiveSuspicion >= CONFIG.CHARACTERS.MOREAU_SUSPICIOUS_MIN;
+    const isSeated = !isAngry && !isSuspicious;
     const snap = lastSeatedRef.current !== isSeated;
     lastSeatedRef.current = isSeated;
 
-    let posX = -1.52;
+    let posX: number = MOREAU_CHAIR_SEAT.x;
     let posY: number = CONFIG.STATION.INSPECTOR_CHAIR_SEAT_TOP_Y;
-    let posZ = -2.65;
+    let posZ: number = MOREAU_CHAIR_SEAT.z;
     let rotY = Math.PI / 2;
     let mode: 'sit' | 'talk' | 'walk' | 'idle' = isSeated ? 'sit' : 'idle';
     let speed = 0;
-    let leanIn = effectiveTier === 'tier2' || isRohanSceneTalking;
-    let tableLean = false;
+    let tapFile = false;
+    let chairRest = false;
+    let chairLean = false;
 
-    if (isPacing || isFinalStance) {
+    if (!isSeated) {
       if (snap) {
-        // Initialize standing right beside his chair before turning to walk.
+        // Begin standing cleanly beside his seat before routing around the south side of the chair.
         walkerRef.current = createMoreauWalkerState();
       }
       const step = stepMoreauWalker(
         walkerRef.current,
         dt,
-        isFinalStance
-          ? { x: MOREAU_FINAL_STAND_SPOT.x, z: MOREAU_FINAL_STAND_SPOT.z, leanOnTable: true }
-          : null,
+        isAngry ? 'angry' : 'suspicious',
         isLiveTalking
       );
       posX = step.x;
@@ -430,15 +430,16 @@ function InterrogationInspector({
       rotY = step.rotY;
       mode = step.mode;
       speed = step.speed;
-      tableLean = step.tableLean;
-      leanIn = tableLean;
+      chairRest = step.chairRest;
+      chairLean = step.chairLean;
 
       // Apply exact turn-walk-turn heading & position with zero strafing drift.
       group.position.set(posX, posY, posZ);
       group.rotation.y = rotY;
     } else {
-      // Seated in chair (Tier 1 calm, Tier 2 leaning forward)
+      // Calm seated at table; occasionally taps the case file when listening.
       mode = isLiveTalking || isRohanSceneTalking ? 'talk' : 'sit';
+      tapFile = mode === 'sit';
       if (snap) {
         group.position.set(posX, posY, posZ);
         group.rotation.y = rotY;
@@ -467,8 +468,9 @@ function InterrogationInspector({
         speed,
         audioLevel,
         seated: isSeated,
-        leanIn,
-        tableLean,
+        tapFile,
+        chairRest,
+        chairLean,
         glanceAtMirror: !inInterrogationMode && eavesdropPhase === 'running',
         snap,
       },
@@ -661,6 +663,7 @@ interface StationArchitectureProps {
   rohanExitProgress: number;
   inInterrogationMode: boolean;
   escalationTierId: EscalationTierId;
+  suspicion?: number;
   closingDramaActive?: boolean;
   fileSlamTrigger: number;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
@@ -683,6 +686,7 @@ export function StationArchitecture({
   rohanExitProgress,
   inInterrogationMode,
   escalationTierId,
+  suspicion = 0,
   closingDramaActive = false,
   fileSlamTrigger,
   inspectorAudioRef,
@@ -1179,7 +1183,7 @@ export function StationArchitecture({
       {/* Real 3D Inspector Deshmukh driven by escalation tier (calm -> lean forward -> stand & pace -> intense close) */}
       <InterrogationInspector
         inInterrogationMode={inInterrogationMode}
-        escalationTierId={escalationTierId}
+        suspicion={suspicion}
         closingDramaActive={closingDramaActive}
         eavesdropPhase={eavesdropPhase}
         eavesdropSpeaker={eavesdropSpeaker}

@@ -173,6 +173,12 @@ export interface CharacterAnimationState {
   leanIn?: boolean;
   /** Optional Polish Pass 2 hint: braces both hands forward onto the interrogation table edge. */
   tableLean?: boolean;
+  /** Optional Fix Pass 3 hint: calm seated periodic right-hand tap on the case file. */
+  tapFile?: boolean;
+  /** Optional Fix Pass 3 hint: standing behind chair resting both hands calmly on the backrest top. */
+  chairRest?: boolean;
+  /** Optional Fix Pass 3 hint: standing behind chair leaning firmly forward over the backrest. */
+  chairLean?: boolean;
   /** Optional Checkpoint 5B hint: periodically glances toward the one-way mirror (`-X`). */
   glanceAtMirror?: boolean;
 }

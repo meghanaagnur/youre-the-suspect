@@ -460,10 +460,14 @@ export const CONFIG = {
     PREVIEW_ROTATION_SPEED: 0.72,
     /** Multiplier mapping raw Live API RMS audio level into [0..1] talk gesture intensity. */
     TALK_AUDIO_GAIN: 4.5,
-    /** Inspector Moreau Tier 3 walking speed (m/s) — never strafes or slides. */
-    MOREAU_WALK_SPEED: 1.0,
+    /** Inspector Moreau slow pacing speed (m/s) strictly behind his chair — never strafes or slides. */
+    MOREAU_WALK_SPEED: 0.85,
     /** Inspector Moreau in-place turn speed (rad/s) before walking and when facing player. */
     MOREAU_TURN_SPEED: 5.5,
+    /** Suspicion threshold where Moreau stands up and rests both hands on the chair back. */
+    MOREAU_SUSPICIOUS_MIN: 30,
+    /** Suspicion threshold where Moreau paces slowly behind his chair and leans over it. */
+    MOREAU_ANGRY_MIN: 60,
     /** CSS filter applied ONLY to the 3D WebGL canvas in interrogation mode (~30% colour noir grade). */
     CCTV_3D_FILTER: 'saturate(0.32) contrast(1.26) brightness(0.92)',
   },
