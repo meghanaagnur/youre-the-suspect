@@ -130,6 +130,7 @@ function OverheadLamp({
   poolOpacity = 0.14,
   cordLength = 0.7,
   flicker = false,
+  flickerOnceTrigger = 0,
 }: {
   x: number;
   z: number;
@@ -139,6 +140,7 @@ function OverheadLamp({
   poolOpacity?: number;
   cordLength?: number;
   flicker?: boolean;
+  flickerOnceTrigger?: number;
 }) {
   const target = useMemo(() => {
     const obj = new THREE.Object3D();
@@ -147,10 +149,31 @@ function OverheadLamp({
   }, []);
   const spotRef = useRef<THREE.SpotLight | null>(null);
   const bulbMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const flickerOnceRemainingRef = useRef(0);
+  const lastFlickerTriggerRef = useRef(flickerOnceTrigger);
 
-  useFrame((state) => {
+  useEffect(() => {
+    if (flickerOnceTrigger !== lastFlickerTriggerRef.current) {
+      lastFlickerTriggerRef.current = flickerOnceTrigger;
+      flickerOnceRemainingRef.current = 0.48;
+    }
+  }, [flickerOnceTrigger]);
+
+  useFrame((state, delta) => {
     const spot = spotRef.current;
     if (!spot) return;
+
+    if (flickerOnceRemainingRef.current > 0) {
+      flickerOnceRemainingRef.current = Math.max(0, flickerOnceRemainingRef.current - Math.min(delta, 0.05));
+      const p = 1 - flickerOnceRemainingRef.current / 0.48;
+      const dip = p < 0.25 ? 0.28 : p < 0.48 ? 1.0 : p < 0.68 ? 0.42 : 1.0;
+      spot.intensity = intensity * dip;
+      if (bulbMatRef.current) {
+        bulbMatRef.current.color.set(dip < 0.6 ? '#855c18' : CONFIG.STATION.LIGHT_COLOR);
+      }
+      return;
+    }
+
     if (!flicker) {
       spot.intensity = intensity;
       if (bulbMatRef.current) {
@@ -325,12 +348,14 @@ function SlammableCaseFile({ slamTrigger }: { slamTrigger: number }) {
 function InterrogationInspector({
   inInterrogationMode,
   escalationTierId,
+  closingDramaActive,
   eavesdropPhase,
   eavesdropSpeaker,
   inspectorAudioRef,
 }: {
   inInterrogationMode: boolean;
   escalationTierId: EscalationTierId;
+  closingDramaActive: boolean;
   eavesdropPhase: EavesdropPhase;
   eavesdropSpeaker: 'INSPECTOR' | 'LEO' | null;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
@@ -356,7 +381,11 @@ function InterrogationInspector({
     const isRohanSceneTalking =
       !inInterrogationMode && eavesdropPhase === 'running' && eavesdropSpeaker === 'INSPECTOR';
 
-    const effectiveTier: EscalationTierId = inInterrogationMode ? escalationTierId : 'tier1';
+    const effectiveTier: EscalationTierId = inInterrogationMode
+      ? closingDramaActive
+        ? 'tier4'
+        : escalationTierId
+      : 'tier1';
     const isPacing = effectiveTier === 'tier3';
     const isFinalStance = effectiveTier === 'tier4' || effectiveTier === 'arrest';
     const isSeated = !isPacing && !isFinalStance;
@@ -630,6 +659,7 @@ interface StationArchitectureProps {
   rohanExitProgress: number;
   inInterrogationMode: boolean;
   escalationTierId: EscalationTierId;
+  closingDramaActive?: boolean;
   fileSlamTrigger: number;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
   leoAudioRef?: MutableRefObject<LiveAudioBridge>;
@@ -651,6 +681,7 @@ export function StationArchitecture({
   rohanExitProgress,
   inInterrogationMode,
   escalationTierId,
+  closingDramaActive = false,
   fileSlamTrigger,
   inspectorAudioRef,
   leoAudioRef,
@@ -666,6 +697,7 @@ export function StationArchitecture({
     inInterrogationMode && (escalationTierId === 'tier4' || escalationTierId === 'arrest');
   const shouldLampFlicker =
     inInterrogationMode && (escalationTierId === 'tier2' || escalationTierId === 'tier3');
+  const closingFlickerTrigger = closingDramaActive ? 1 : 0;
 
   const mapTexture = useMemo(() => createTownMapTexture(), []);
   const corkBoardTexture = useMemo(() => createCorkBoardTexture(), []);
@@ -1012,7 +1044,8 @@ export function StationArchitecture({
         angle={isLampOnlyMode ? 0.56 : 0.76}
         poolOpacity={isLampOnlyMode ? 0.28 : 0.22}
         cordLength={1.05}
-        flicker={shouldLampFlicker}
+        flicker={shouldLampFlicker && !closingDramaActive}
+        flickerOnceTrigger={closingFlickerTrigger}
       />
       {/* Warm stage fill (switched off in Tier 4 so ONLY the hanging lamp lights the room) */}
       {!isLampOnlyMode && (
@@ -1043,8 +1076,16 @@ export function StationArchitecture({
         {/* Slammable amber case folder on the table (slams down on Tier 3 "Prime suspect") */}
         <SlammableCaseFile slamTrigger={fileSlamTrigger} />
 
-        {/* Metallic handcuffs that slide across the table toward the player by escalation tier */}
-        <TableHandcuffs tierId={inInterrogationMode ? escalationTierId : 'tier1'} />
+        {/* Metallic handcuffs that slide across the table toward the player by escalation tier / closing drama */}
+        <TableHandcuffs
+          tierId={
+            inInterrogationMode
+              ? closingDramaActive
+                ? 'arrest'
+                : escalationTierId
+              : 'tier1'
+          }
+        />
 
         {/* Inspector Moreau's leather pocket notebook on the table */}
         <group position={[-0.2, 0.822, -0.58]} rotation={[0, 0.45, 0]}>
@@ -1102,6 +1143,7 @@ export function StationArchitecture({
       <InterrogationInspector
         inInterrogationMode={inInterrogationMode}
         escalationTierId={escalationTierId}
+        closingDramaActive={closingDramaActive}
         eavesdropPhase={eavesdropPhase}
         eavesdropSpeaker={eavesdropSpeaker}
         inspectorAudioRef={inspectorAudioRef}

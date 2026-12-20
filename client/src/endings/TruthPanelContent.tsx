@@ -156,7 +156,7 @@ export function TruthPanelContent({
           <div className="ending-stat-value neutral">
             {roundsSurvived} / {totalRounds}
           </div>
-          <div className="ending-stat-label">rounds survived</div>
+          <div className="ending-stat-label">rounds answered</div>
         </div>
 
         <div className="ending-stat-card">

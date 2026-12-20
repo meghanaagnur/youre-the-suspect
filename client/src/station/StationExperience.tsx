@@ -323,6 +323,7 @@ export function StationExperience({
           escalationTier.cctvActive
         }
         escalationTierId={escalationTier.id}
+        closingDramaActive={gameState.closingDramaActive}
         fileSlamTrigger={fileSlamTrigger}
         inspectorAudioRef={inspectorAudioRef}
         leoAudioRef={leoAudioRef}

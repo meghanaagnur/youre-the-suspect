@@ -48,8 +48,8 @@ export function EndingExperience({
     : CONFIG.ENDINGS.FALLBACK_RELEASE_LINE;
   const closingLine = gameState.closingLine?.trim() || fallbackLine;
   const roundsSurvived = Math.max(
-    1,
-    Math.min(CONFIG.GAME_RULES.TOTAL_ROUNDS, gameState.round)
+    0,
+    Math.min(CONFIG.GAME_RULES.TOTAL_ROUNDS, gameState.roundsAnswered)
   );
   const contradictionsCount = gameState.contradictions.length;
 

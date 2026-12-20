@@ -117,6 +117,8 @@ export interface GameState {
   connectionStatus: ConnectionStatus;
   connectionError: string | null;
   round: number;
+  /** Number of spoken answers submitted by the player (`0–5`). */
+  roundsAnswered: number;
   currentSuspect: SuspectSlot | null;
   activeSpeaker: SuspectSlot | null;
   isInspectorSpeaking: boolean;
@@ -135,6 +137,12 @@ export interface GameState {
   isFinalFollowUp: boolean;
   isClosingForArrest: boolean;
   isEndingInterrogation: boolean;
+  /** True while Inspector Moreau delivers his closing line (stands, slides cuffs, lamp flickers once). */
+  closingDramaActive: boolean;
+  /** Closing line shown as a subtitle when audio is unavailable or times out. */
+  closingSubtitle: string | null;
+  /** True during the fade-to-black transition into the ending screen. */
+  isFadingToVerdict: boolean;
   closingLine: string | null;
   verdict: VerdictOutcome | null;
   verdictReason: string | null;

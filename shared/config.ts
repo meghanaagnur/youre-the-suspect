@@ -72,9 +72,17 @@ export const CONFIG = {
     /** Debounce window after PTT release to collect final input transcript before Analyst check. */
     ANALYST_TRANSCRIPT_DEBOUNCE_MS: 750,
     /** Safety fallback wait for Inspector's closing arrest audio before showing verdict. */
-    ARREST_CLOSING_FALLBACK_MS: 9000,
+    ARREST_CLOSING_FALLBACK_MS: 12000,
     /** Safety fallback wait after `end_interrogation()` tool call for closing audio. */
-    END_INTERROGATION_WAIT_MS: 5000,
+    END_INTERROGATION_WAIT_MS: 12000,
+    /** Beat held after Moreau's closing audio queue completely drains (1.5 s). */
+    CLOSING_POST_AUDIO_HOLD_MS: 1500,
+    /** Max time to wait for closing audio to arrive before switching to subtitle fallback (12 s). */
+    CLOSING_NO_AUDIO_TIMEOUT_MS: 12000,
+    /** Subtitle display duration when closing audio failed or timed out (4 s). */
+    CLOSING_SUBTITLE_FALLBACK_MS: 4000,
+    /** Fade-to-black duration at the end of the closing line before entering the ending screen. */
+    CLOSING_FADE_TO_BLACK_MS: 650,
     /** Starting shared suspicion level. */
     INITIAL_SUSPICION: 0,
     /** Maximum possible suspicion score. */

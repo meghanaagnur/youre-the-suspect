@@ -120,6 +120,11 @@ export function useInterrogationController(
   const contradictionFlashTimerRef = useRef<number | null>(null);
   const evidenceToastTimerRef = useRef<number | null>(null);
   const fallbackVerdictTimerRef = useRef<number | null>(null);
+  const postAudioTimerRef = useRef<number | null>(null);
+  const subtitleFallbackTimerRef = useRef<number | null>(null);
+  const fadeOutTimerRef = useRef<number | null>(null);
+  const closingAudioReceivedRef = useRef(false);
+  const closingTransitionStartedRef = useRef(false);
   const lastSpeakerRef = useRef<SuspectSlot>('suspect1');
   const suspectAnswersCountRef = useRef(0);
   const inspectorSpokeThisTurnRef = useRef(false);
@@ -157,6 +162,26 @@ export function useInterrogationController(
       }));
   }, []);
 
+  /** Clears all pending closing sequence timers cleanly. */
+  const clearClosingTimers = useCallback(() => {
+    if (fallbackVerdictTimerRef.current !== null) {
+      window.clearTimeout(fallbackVerdictTimerRef.current);
+      fallbackVerdictTimerRef.current = null;
+    }
+    if (postAudioTimerRef.current !== null) {
+      window.clearTimeout(postAudioTimerRef.current);
+      postAudioTimerRef.current = null;
+    }
+    if (subtitleFallbackTimerRef.current !== null) {
+      window.clearTimeout(subtitleFallbackTimerRef.current);
+      subtitleFallbackTimerRef.current = null;
+    }
+    if (fadeOutTimerRef.current !== null) {
+      window.clearTimeout(fadeOutTimerRef.current);
+      fadeOutTimerRef.current = null;
+    }
+  }, []);
+
   /** Finalizes the current game and transitions cleanly to the Ending experience. */
   const finalizeVerdict = useCallback(
     (reason: string, closingLine?: string) => {
@@ -165,21 +190,68 @@ export function useInterrogationController(
         hasClosingLine: Boolean(closingLine),
       });
       clearHesitationTimer();
-      if (fallbackVerdictTimerRef.current !== null) {
-        window.clearTimeout(fallbackVerdictTimerRef.current);
-        fallbackVerdictTimerRef.current = null;
-      }
+      clearClosingTimers();
       const resolvedLine = closingLine ?? pendingClosingLineRef.current ?? undefined;
       pendingVerdictAfterAudioRef.current = null;
       pendingClosingLineRef.current = null;
+      closingAudioReceivedRef.current = false;
+      closingTransitionStartedRef.current = false;
       micRef.current?.stopTransmitting();
       liveClientRef.current?.close();
       dispatch({ type: 'FINISH_VERDICT', reason, closingLine: resolvedLine });
     },
-    [clearHesitationTimer, dispatch]
+    [clearClosingTimers, clearHesitationTimer, dispatch]
   );
 
-  /** Fetches the Gemini closing line matched to game logic's outcome and concludes. */
+  /** Fades the interrogation room to black over 650 ms before entering the verdict/booking flow. */
+  const runFadeToVerdict = useCallback(
+    (reason: string, closingLine?: string) => {
+      if (closingTransitionStartedRef.current || stateRef.current.screen !== 'interrogation') {
+        return;
+      }
+      closingTransitionStartedRef.current = true;
+      clearClosingTimers();
+      const resolvedLine = closingLine ?? pendingClosingLineRef.current ?? undefined;
+      dispatch({ type: 'SET_FADING_TO_VERDICT', fading: true });
+      fadeOutTimerRef.current = window.setTimeout(() => {
+        finalizeVerdict(reason, resolvedLine);
+      }, CONFIG.GAME_RULES.CLOSING_FADE_TO_BLACK_MS);
+    },
+    [clearClosingTimers, dispatch, finalizeVerdict]
+  );
+
+  /** Shows the closing line as a bottom-center subtitle for 4 s when audio fails or times out, then fades out. */
+  const runClosingSubtitleFallback = useCallback(
+    (reason: string, closingLine: string) => {
+      if (closingTransitionStartedRef.current || stateRef.current.screen !== 'interrogation') {
+        return;
+      }
+      clearClosingTimers();
+      pendingClosingLineRef.current = closingLine;
+      dispatch({ type: 'SET_CLOSING_SUBTITLE', text: closingLine });
+      subtitleFallbackTimerRef.current = window.setTimeout(() => {
+        runFadeToVerdict(reason, closingLine);
+      }, CONFIG.GAME_RULES.CLOSING_SUBTITLE_FALLBACK_MS);
+    },
+    [clearClosingTimers, dispatch, runFadeToVerdict]
+  );
+
+  /** Builds an immediate in-character fallback line referencing the strongest contradiction if available. */
+  const buildImmediateClosingFallback = useCallback((outcome: ClosingOutcome): string => {
+    const snap = stateRef.current;
+    if (outcome === 'WALK FREE') {
+      return "Go. But don't leave Paris.";
+    }
+    if (snap.contradictions.length > 0) {
+      const top = [...snap.contradictions].sort(
+        (a, b) => b.severity - a.severity || b.timestamp - a.timestamp
+      )[0];
+      return `${top.explanation} C'est fini, ${snap.suspects.suspect1}.`;
+    }
+    return CONFIG.ENDINGS.FALLBACK_ARREST_LINE;
+  }, []);
+
+  /** Fetches the Gemini closing line matched to game logic's outcome and concludes smoothly. */
   const concludeWithAccusation = useCallback(
     async (reason: string, immediate = false) => {
       if (concludingRef.current || stateRef.current.screen !== 'interrogation') {
@@ -189,10 +261,7 @@ export function useInterrogationController(
       const snapshot = stateRef.current;
       const outcome: ClosingOutcome =
         snapshot.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD ? 'ARRESTED' : 'WALK FREE';
-      const fallbackLine =
-        outcome === 'ARRESTED'
-          ? CONFIG.ENDINGS.FALLBACK_ARREST_LINE
-          : CONFIG.ENDINGS.FALLBACK_RELEASE_LINE;
+      const fallbackLine = buildImmediateClosingFallback(outcome);
 
       logCall('useInterrogationController.concludeWithAccusation', {
         reason,
@@ -203,7 +272,14 @@ export function useInterrogationController(
 
       clearHesitationTimer();
       micRef.current?.stopTransmitting();
-      dispatch({ type: 'BEGIN_END_SEQUENCE' });
+      closingAudioReceivedRef.current = false;
+      closingTransitionStartedRef.current = false;
+      dispatch({ type: outcome === 'ARRESTED' ? 'BEGIN_ARREST_SEQUENCE' : 'BEGIN_END_SEQUENCE' });
+
+      if (immediate) {
+        finalizeVerdict(reason, fallbackLine);
+        return;
+      }
 
       let closingLine: string = fallbackLine;
       try {
@@ -232,27 +308,41 @@ export function useInterrogationController(
 
       pendingClosingLineRef.current = closingLine;
       const canSpeakClosing =
-        !immediate && stateRef.current.connectionStatus === 'connected' && Boolean(liveClientRef.current);
+        stateRef.current.connectionStatus === 'connected' && Boolean(liveClientRef.current);
 
       if (!canSpeakClosing) {
-        finalizeVerdict(reason, closingLine);
+        runClosingSubtitleFallback(reason, closingLine);
         return;
       }
 
       pendingVerdictAfterAudioRef.current = reason;
+      const verdictToolArg = outcome === 'ARRESTED' ? 'arrest' : 'release';
       liveClientRef.current?.sendContextText(
-        `[CLOSING VERDICT LINE: Deliver this exact closing line dramatically as your final statement, then stop: "${closingLine}"]`,
+        `[CLOSING VERDICT LINE: Deliver this exact closing line dramatically as your final statement and call end_interrogation(verdict="${verdictToolArg}", closing_line="${closingLine.replace(/"/g, '\\"')}"), then stop: "${closingLine}"]`,
         true
       );
 
-      if (fallbackVerdictTimerRef.current !== null) {
-        window.clearTimeout(fallbackVerdictTimerRef.current);
-      }
+      clearClosingTimers();
       fallbackVerdictTimerRef.current = window.setTimeout(() => {
-        finalizeVerdict(reason, closingLine);
-      }, CONFIG.GAME_RULES.END_INTERROGATION_WAIT_MS);
+        if (!closingAudioReceivedRef.current) {
+          runClosingSubtitleFallback(reason, pendingClosingLineRef.current ?? closingLine);
+        } else if (!playerRef.current?.isPlaying()) {
+          postAudioTimerRef.current = window.setTimeout(() => {
+            runFadeToVerdict(reason, pendingClosingLineRef.current ?? closingLine);
+          }, CONFIG.GAME_RULES.CLOSING_POST_AUDIO_HOLD_MS);
+        }
+      }, CONFIG.GAME_RULES.CLOSING_NO_AUDIO_TIMEOUT_MS);
     },
-    [clearHesitationTimer, collectAllStatements, dispatch, finalizeVerdict]
+    [
+      buildImmediateClosingFallback,
+      clearClosingTimers,
+      clearHesitationTimer,
+      collectAllStatements,
+      dispatch,
+      finalizeVerdict,
+      runClosingSubtitleFallback,
+      runFadeToVerdict,
+    ]
   );
 
   /** Generates and delivers the ONE final follow-up question (Round 5 end, Tier 4, or `?test=1` `T`). */
@@ -352,8 +442,14 @@ export function useInterrogationController(
         },
       });
 
-      pendingClosingLineRef.current = CONFIG.ENDINGS.FALLBACK_ARREST_LINE;
+      closingAudioReceivedRef.current = false;
+      closingTransitionStartedRef.current = false;
+      const immediateLine = buildImmediateClosingFallback('ARRESTED');
+      pendingClosingLineRef.current = immediateLine;
       pendingVerdictAfterAudioRef.current = 'Shared suspicion hit 100 — ARRESTED.';
+
+      const canSpeak =
+        current.connectionStatus === 'connected' && Boolean(liveClientRef.current);
 
       void requestClosingLine({
         outcome: 'ARRESTED',
@@ -376,22 +472,45 @@ export function useInterrogationController(
           logError('Arrest closing line request failed; using fallback quote', error);
         });
 
+      if (!canSpeak) {
+        runClosingSubtitleFallback(
+          'Shared suspicion hit 100 — ARRESTED.',
+          pendingClosingLineRef.current ?? immediateLine
+        );
+        return;
+      }
+
       liveClientRef.current?.sendContextText(
-        '[Suspicion reached 100. Deliver ONE short, theatrical closing arrest line now and call end_interrogation().]',
+        `[Suspicion reached 100. Deliver ONE short, theatrical closing arrest line naming the contradiction that sank ${current.suspects.suspect1} (e.g. "${immediateLine}") and call end_interrogation(verdict="arrest", closing_line="...").]`,
         true
       );
 
-      if (fallbackVerdictTimerRef.current !== null) {
-        window.clearTimeout(fallbackVerdictTimerRef.current);
-      }
+      clearClosingTimers();
       fallbackVerdictTimerRef.current = window.setTimeout(() => {
-        finalizeVerdict(
-          'Shared suspicion hit 100 — ARRESTED.',
-          pendingClosingLineRef.current ?? CONFIG.ENDINGS.FALLBACK_ARREST_LINE
-        );
-      }, CONFIG.GAME_RULES.ARREST_CLOSING_FALLBACK_MS);
+        if (!closingAudioReceivedRef.current) {
+          runClosingSubtitleFallback(
+            'Shared suspicion hit 100 — ARRESTED.',
+            pendingClosingLineRef.current ?? immediateLine
+          );
+        } else if (!playerRef.current?.isPlaying()) {
+          postAudioTimerRef.current = window.setTimeout(() => {
+            runFadeToVerdict(
+              'Shared suspicion hit 100 — ARRESTED.',
+              pendingClosingLineRef.current ?? immediateLine
+            );
+          }, CONFIG.GAME_RULES.CLOSING_POST_AUDIO_HOLD_MS);
+        }
+      }, CONFIG.GAME_RULES.CLOSING_NO_AUDIO_TIMEOUT_MS);
     },
-    [clearHesitationTimer, collectAllStatements, dispatch, finalizeVerdict]
+    [
+      buildImmediateClosingFallback,
+      clearClosingTimers,
+      clearHesitationTimer,
+      collectAllStatements,
+      dispatch,
+      runClosingSubtitleFallback,
+      runFadeToVerdict,
+    ]
   );
 
   /** Sends a behaviour context note to Inspector Deshmukh whenever suspicion crosses a tier boundary. */
@@ -547,7 +666,13 @@ export function useInterrogationController(
 
     if (pendingVerdictAfterAudioRef.current) {
       const reason = pendingVerdictAfterAudioRef.current;
-      finalizeVerdict(reason);
+      // Hold for 1.5 s after the output audio queue is completely empty before fading to black.
+      if (closingAudioReceivedRef.current) {
+        clearClosingTimers();
+        postAudioTimerRef.current = window.setTimeout(() => {
+          runFadeToVerdict(reason, pendingClosingLineRef.current ?? undefined);
+        }, CONFIG.GAME_RULES.CLOSING_POST_AUDIO_HOLD_MS);
+      }
       return;
     }
 
@@ -564,7 +689,7 @@ export function useInterrogationController(
     if (didSpeakThisTurn) {
       startHesitationTimer();
     }
-  }, [dispatch, finalizeVerdict, startHesitationTimer]);
+  }, [clearClosingTimers, dispatch, runFadeToVerdict, startHesitationTimer]);
 
   /** Invokes the server-side map-aware Gemini 4 Neon Analyst on the full statement log. */
   const runAnalystCheck = useCallback(
@@ -806,9 +931,18 @@ export function useInterrogationController(
           }
 
           case 'end_interrogation': {
+            const toolClosingLine =
+              typeof args.closing_line === 'string' && args.closing_line.trim()
+                ? args.closing_line.trim()
+                : '';
+            if (toolClosingLine) {
+              pendingClosingLineRef.current = toolClosingLine;
+            }
+
             if (
               finalFollowUpPhaseRef.current === 'idle' &&
-              snapshot.suspicion < CONFIG.GAME_RULES.ARREST_THRESHOLD
+              snapshot.suspicion < CONFIG.GAME_RULES.ARREST_THRESHOLD &&
+              !snapshot.closingDramaActive
             ) {
               client?.sendToolResponse(call.id, call.name, {
                 ok: false,
@@ -818,7 +952,7 @@ export function useInterrogationController(
               break;
             }
 
-            if (snapshot.isClosingForArrest) {
+            if (snapshot.isClosingForArrest || snapshot.isEndingInterrogation) {
               client?.sendToolResponse(call.id, call.name, { ok: true });
               break;
             }
@@ -933,6 +1067,7 @@ export function useInterrogationController(
       liveClientRef.current?.endPushToTalk();
 
       suspectAnswersCountRef.current += 1;
+      dispatch({ type: 'INCREMENT_ROUNDS_ANSWERED' });
       const answersRequiredForRound5 = CONFIG.GAME_RULES.TOTAL_ROUNDS;
       const computedRound = Math.min(
         CONFIG.GAME_RULES.TOTAL_ROUNDS,
@@ -1140,6 +1275,9 @@ export function useInterrogationController(
                 return;
               }
               inspectorSpokeThisTurnRef.current = true;
+              if (pendingVerdictAfterAudioRef.current) {
+                closingAudioReceivedRef.current = true;
+              }
               dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: false });
               player.enqueueBase64(base64Pcm);
             },
@@ -1203,7 +1341,15 @@ export function useInterrogationController(
             onClose: (reason, code) => {
               if (!cancelled && stateRef.current.screen === 'interrogation') {
                 if (pendingVerdictAfterAudioRef.current) {
-                  finalizeVerdict(pendingVerdictAfterAudioRef.current);
+                  runClosingSubtitleFallback(
+                    pendingVerdictAfterAudioRef.current,
+                    pendingClosingLineRef.current ??
+                      buildImmediateClosingFallback(
+                        stateRef.current.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD
+                          ? 'ARRESTED'
+                          : 'WALK FREE'
+                      )
+                  );
                   return;
                 }
                 const codeSuffix = code ? ` [code ${code}]` : '';
@@ -1239,6 +1385,7 @@ export function useInterrogationController(
       if (contradictionFlashTimerRef.current !== null) window.clearTimeout(contradictionFlashTimerRef.current);
       if (evidenceToastTimerRef.current !== null) window.clearTimeout(evidenceToastTimerRef.current);
       if (fallbackVerdictTimerRef.current !== null) window.clearTimeout(fallbackVerdictTimerRef.current);
+      clearClosingTimers();
       liveClient.close();
       mic.dispose();
       player.dispose();
@@ -1249,11 +1396,14 @@ export function useInterrogationController(
   }, [
     state.screen,
     connectionAttempt,
+    buildImmediateClosingFallback,
+    clearClosingTimers,
     clearHesitationTimer,
     dispatch,
     finalizeVerdict,
     handleInspectorFullyIdle,
     handleToolCalls,
+    runClosingSubtitleFallback,
   ]);
 
   return {

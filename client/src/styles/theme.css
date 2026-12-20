@@ -1536,3 +1536,45 @@ body {
   border-color: rgba(229, 72, 77, 0.65);
   color: #ff8085;
 }
+
+/* ================= PART 3: CLOSING SUBTITLE & FADE TO BLACK ================= */
+.closing-subtitle-bar {
+  position: fixed;
+  bottom: 4.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  max-width: min(760px, calc(100vw - 2.5rem));
+  padding: 0.78rem 1.35rem;
+  background: rgba(10, 12, 18, 0.92);
+  border: 1px solid rgba(242, 179, 61, 0.65);
+  border-radius: 5px;
+  font-family: var(--font-typewriter);
+  font-size: 0.96rem;
+  line-height: 1.44;
+  color: var(--text-light);
+  text-align: center;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+  animation: fadeIn 220ms ease;
+}
+
+.closing-subtitle-speaker {
+  color: var(--amber);
+  letter-spacing: 0.08em;
+}
+
+.closing-fade-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition-property: opacity;
+  transition-timing-function: ease-in-out;
+}
+
+.closing-fade-curtain.visible {
+  opacity: 1;
+  pointer-events: all;
+}

@@ -32,6 +32,7 @@ export type GameAction =
   | { type: 'SET_SUSPECTS'; suspects: SuspectsPair }
   | { type: 'SET_CONNECTION_STATUS'; status: ConnectionStatus; error?: string | null }
   | { type: 'SET_ROUND'; round: number }
+  | { type: 'INCREMENT_ROUNDS_ANSWERED' }
   | { type: 'SET_CURRENT_SUSPECT'; slot: SuspectSlot | null }
   | { type: 'SET_ACTIVE_SPEAKER'; slot: SuspectSlot | null }
   | { type: 'SET_INSPECTOR_SPEAKING'; speaking: boolean }
@@ -51,6 +52,8 @@ export type GameAction =
   | { type: 'SET_FINAL_FOLLOWUP'; active: boolean }
   | { type: 'BEGIN_ARREST_SEQUENCE' }
   | { type: 'BEGIN_END_SEQUENCE' }
+  | { type: 'SET_CLOSING_SUBTITLE'; text: string | null }
+  | { type: 'SET_FADING_TO_VERDICT'; fading: boolean }
   | { type: 'FINISH_VERDICT'; reason?: string; closingLine?: string }
   | { type: 'RESET_GAME'; keepNames?: boolean };
 
@@ -96,6 +99,7 @@ export function createInitialGameState(suspects?: SuspectsPair): GameState {
     connectionStatus: 'idle',
     connectionError: null,
     round: 1,
+    roundsAnswered: 0,
     currentSuspect: 'suspect1',
     activeSpeaker: null,
     isInspectorSpeaking: false,
@@ -113,6 +117,9 @@ export function createInitialGameState(suspects?: SuspectsPair): GameState {
     isFinalFollowUp: false,
     isClosingForArrest: false,
     isEndingInterrogation: false,
+    closingDramaActive: false,
+    closingSubtitle: null,
+    isFadingToVerdict: false,
     closingLine: null,
     verdict: null,
     verdictReason: null,
@@ -149,6 +156,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         round: Math.min(CONFIG.GAME_RULES.TOTAL_ROUNDS, Math.max(1, action.round)),
+      };
+
+    case 'INCREMENT_ROUNDS_ANSWERED':
+      return {
+        ...state,
+        roundsAnswered: Math.min(CONFIG.GAME_RULES.TOTAL_ROUNDS, state.roundsAnswered + 1),
       };
 
     case 'SET_CURRENT_SUSPECT':
@@ -335,6 +348,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         isClosingForArrest: true,
+        closingDramaActive: true,
         isFinalFollowUp: false,
         activeSpeaker: null,
         hesitationSecondsLeft: null,
@@ -344,10 +358,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return {
         ...state,
         isEndingInterrogation: true,
+        closingDramaActive: true,
         isFinalFollowUp: false,
         activeSpeaker: null,
         hesitationSecondsLeft: null,
       };
+
+    case 'SET_CLOSING_SUBTITLE':
+      return { ...state, closingSubtitle: action.text };
+
+    case 'SET_FADING_TO_VERDICT':
+      return { ...state, isFadingToVerdict: action.fading };
 
     case 'FINISH_VERDICT':
       return {
@@ -357,6 +378,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         isInspectorSpeaking: false,
         isInspectorThinking: false,
         isFinalFollowUp: false,
+        closingDramaActive: false,
+        closingSubtitle: null,
+        isFadingToVerdict: false,
         activeSpeaker: null,
         hesitationSecondsLeft: null,
         closingLine: action.closingLine ?? state.closingLine,

@@ -238,6 +238,19 @@ export function InterrogationScreen({
         onDismiss={controller.dismissEvidenceCard}
       />
 
+      {state.closingSubtitle && (
+        <div className="closing-subtitle-bar" role="status" aria-live="assertive">
+          <span className="closing-subtitle-speaker">INSPECTOR MOREAU:</span>{' '}
+          <span>&ldquo;{state.closingSubtitle}&rdquo;</span>
+        </div>
+      )}
+
+      <div
+        className={`closing-fade-curtain ${state.isFadingToVerdict ? 'visible' : ''}`}
+        style={{ transitionDuration: `${CONFIG.GAME_RULES.CLOSING_FADE_TO_BLACK_MS}ms` }}
+        aria-hidden={!state.isFadingToVerdict}
+      />
+
       {testMode && (
         <EscalationDebugPanel
           suspicion={state.suspicion}

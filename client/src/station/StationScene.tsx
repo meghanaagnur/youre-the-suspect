@@ -41,6 +41,7 @@ interface StationSceneProps {
   rohanExitProgress: number;
   cctvBlackAndWhite: boolean;
   escalationTierId: EscalationTierId;
+  closingDramaActive?: boolean;
   fileSlamTrigger: number;
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
   leoAudioRef?: MutableRefObject<LiveAudioBridge>;
@@ -68,6 +69,7 @@ export function StationScene({
   rohanExitProgress,
   cctvBlackAndWhite,
   escalationTierId,
+  closingDramaActive = false,
   fileSlamTrigger,
   inspectorAudioRef,
   leoAudioRef,
@@ -133,6 +135,7 @@ export function StationScene({
           rohanExitProgress={rohanExitProgress}
           inInterrogationMode={machineState.mode === 'INTERROGATION'}
           escalationTierId={escalationTierId}
+          closingDramaActive={closingDramaActive}
           fileSlamTrigger={fileSlamTrigger}
           inspectorAudioRef={inspectorAudioRef}
           leoAudioRef={leoAudioRef}
