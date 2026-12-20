@@ -23,12 +23,14 @@ interface AgreedStoryCardProps {
   isExtracting: boolean;
   isFrozen: boolean;
   compact?: boolean;
+  /** When true (toggled via `C` inside Interrogation), anchors cleanly in the top-left corner. */
+  topLeftOverlay?: boolean;
 }
 
 /**
- * Renders the bottom-right live or frozen structured Agreed Story card.
+ * Renders the live or frozen structured Agreed Story card.
  *
- * @param props - Player name, structured `AgreedStoryData`, live/frozen flags, and compact flag.
+ * @param props - Player name, structured `AgreedStoryData`, live/frozen flags, and placement flags.
  * @returns Agreed Story HUD card JSX.
  */
 export function AgreedStoryCard({
@@ -38,12 +40,15 @@ export function AgreedStoryCard({
   isExtracting,
   isFrozen,
   compact = false,
+  topLeftOverlay = false,
 }: AgreedStoryCardProps) {
-  logCall('AgreedStoryCard.render', { isFrozen, isExtracting, compact });
+  logCall('AgreedStoryCard.render', { isFrozen, isExtracting, compact, topLeftOverlay });
 
   return (
     <aside
-      className={`agreed-story-hud live-card ${compact ? 'compact' : ''}`}
+      className={`agreed-story-hud live-card ${compact ? 'compact' : ''} ${
+        topLeftOverlay ? 'top-left-overlay' : ''
+      }`.trim()}
       aria-label="Agreed Story"
     >
       <div className="agreed-story-header-row">

@@ -150,11 +150,14 @@ export function useStationControls({
         return;
       }
 
-      // In INTERROGATION mode, only swallow Space scroll — let existing PTT handle Space/Enter!
+      // In INTERROGATION mode, swallow Space scroll (let PTT receive Space) and allow C to toggle Agreed Story.
       if (current.mode === 'INTERROGATION') {
         if (event.code === 'Space') {
           // Do NOT stopPropagation so existing window listener still receives Space!
           event.preventDefault();
+        } else if (event.code === 'KeyC' && !event.repeat && onToggleCaseFileRef.current) {
+          event.preventDefault();
+          onToggleCaseFileRef.current();
         }
         return;
       }

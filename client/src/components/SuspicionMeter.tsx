@@ -1,17 +1,17 @@
 /**
- * Vertical Suspicion Meter Component (`client/src/components/SuspicionMeter.tsx`)
+ * Slim Vertical Suspicion Meter (`client/src/components/SuspicionMeter.tsx`)
  *
  * Feature:
- *   Displays the shared 0–100 suspicion score as a vertical amber-to-red bar
- *   with animated jumps, threshold marker at 70, and transient reason badges.
+ *   Slim right-side 0–100 vertical suspicion bar with zero overlapping text,
+ *   clean `100` / `70` markers, and transient delta reason toasts floating cleanly
+ *   to the left of the bar.
  *
  * Use cases:
- *   - Communicate escalating danger (`+5 interrupted`, `+5 hesitated`, `+20 contradiction`).
- *   - Highlight the 70+ "WALK FREE (BARELY)" zone and 100 "ARRESTED" limit.
+ *   - Keep the right edge tidy so the handcuffs and case status tag remain primary signals.
+ *   - Show instant visual jumps on contradictions, hesitation, vouching, and Inspector judgement.
  */
 
 import { CONFIG } from '../../../shared/config.js';
-import { getEscalationTier } from '../../../shared/escalation.js';
 import type { SuspicionDeltaEvent } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
 
@@ -21,10 +21,10 @@ interface SuspicionMeterProps {
 }
 
 /**
- * Renders the vertical shared suspicion meter on the right side of the room.
+ * Renders the slimmer right-hand vertical suspicion bar.
  *
- * @param props - Current suspicion value (`0–100`) and latest delta notification event.
- * @returns Suspicion meter panel JSX.
+ * @param props - Current suspicion score (`0–100`) and latest delta toast event.
+ * @returns Slim suspicion meter panel JSX.
  */
 export function SuspicionMeter({ suspicion, lastEvent }: SuspicionMeterProps) {
   logCall('SuspicionMeter.render', {
@@ -32,7 +32,6 @@ export function SuspicionMeter({ suspicion, lastEvent }: SuspicionMeterProps) {
     hasDeltaEvent: Boolean(lastEvent),
   });
 
-  const tier = getEscalationTier(suspicion);
   const isHigh = suspicion >= CONFIG.GAME_RULES.BARELY_WALK_FREE_MIN;
   const formattedDelta =
     lastEvent && lastEvent.amount >= 0
@@ -42,7 +41,7 @@ export function SuspicionMeter({ suspicion, lastEvent }: SuspicionMeterProps) {
         : null;
 
   return (
-    <aside className="meter-panel" aria-label="Shared Suspicion Meter">
+    <aside className="meter-panel slim" aria-label="Suspicion Meter">
       {formattedDelta && lastEvent && (
         <div
           key={lastEvent.id}
@@ -53,27 +52,27 @@ export function SuspicionMeter({ suspicion, lastEvent }: SuspicionMeterProps) {
         </div>
       )}
 
-      <div className="meter-label">Suspicion</div>
       <div
         key={`score-${suspicion}`}
-        className={`meter-score ${isHigh ? 'high' : ''} ${lastEvent ? 'bump' : ''}`}
+        className={`meter-score slim ${isHigh ? 'high' : ''} ${lastEvent ? 'bump' : ''}`}
       >
         {suspicion}
       </div>
-      <div className={`meter-tier-tag tier-${tier.id}`}>{tier.label}</div>
 
-      <div
-        className="meter-track"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={CONFIG.GAME_RULES.MAX_SUSPICION}
-        aria-valuenow={suspicion}
-      >
-        <div className="meter-fill" style={{ height: `${suspicion}%` }} />
-        <div className="meter-marker-70" title="70 — Walk Free (Barely) threshold" />
+      <div className="meter-track-wrap">
+        <span className="meter-tick meter-tick-100">100</span>
+        <span className="meter-tick meter-tick-70">70</span>
+        <div
+          className="meter-track slim"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={CONFIG.GAME_RULES.MAX_SUSPICION}
+          aria-valuenow={suspicion}
+        >
+          <div className="meter-fill" style={{ height: `${suspicion}%` }} />
+          <div className="meter-marker-70" title="70 — Arrest threshold" />
+        </div>
       </div>
-
-      <div className="meter-marker-tag">70 WARN · 100 ARREST</div>
     </aside>
   );
 }

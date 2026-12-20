@@ -86,11 +86,21 @@ export function StationScene({
     machineState.mode === 'INTERROGATION' &&
     (escalationTierId === 'tier4' || escalationTierId === 'arrest');
 
+  const inInterrogation = machineState.mode === 'INTERROGATION';
+
   return (
     <div
-      className={`station-canvas-host ${cctvBlackAndWhite ? 'cctv-bw-mode' : ''}`}
+      className={`station-canvas-host ${
+        inInterrogation ? `noir-interrogation-grade tier-${escalationTierId}` : ''
+      } ${cctvBlackAndWhite ? 'cctv-scan-active' : ''}`.trim()}
       aria-label="3D Police Station"
     >
+      {inInterrogation && (
+        <div
+          className={`noir-room-vignette tier-${escalationTierId}`}
+          aria-hidden="true"
+        />
+      )}
       <Canvas
         shadows
         camera={{

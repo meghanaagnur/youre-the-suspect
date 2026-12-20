@@ -18,6 +18,7 @@ import type { AnalystStatementItem, GameState } from '../../../shared/types.js';
 import type { LiveAudioBridge } from '../characters/CharacterFigure.js';
 import { EscalationDebugPanel } from '../components/EscalationDebugPanel.js';
 import { EvidenceCardOverlay } from '../components/EvidenceCardOverlay.js';
+import { EvidenceThumbnailRow } from '../components/EvidenceThumbnailRow.js';
 import { InspectorNotebook } from '../components/InspectorNotebook.js';
 import { InspectorSilhouette } from '../components/InspectorSilhouette.js';
 import { PushToTalkBar } from '../components/PushToTalkBar.js';
@@ -179,13 +180,18 @@ export function InterrogationScreen({
         </div>
       </header>
 
+      <EvidenceThumbnailRow
+        revealedEvidence={state.revealedEvidence}
+        suspects={state.suspects}
+      />
+
       <section className="room-main">
         <InspectorNotebook
           entries={state.transcript}
           contradictionFlashId={state.contradictionFlashId}
         />
 
-        <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0, alignItems: 'center' }}>
+        <div className="center-stage-col">
           <InspectorSilhouette
             isSpeaking={state.isInspectorSpeaking}
             isThinking={state.isInspectorThinking}

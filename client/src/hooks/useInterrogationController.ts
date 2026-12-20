@@ -858,8 +858,8 @@ export function useInterrogationController(
       }
 
       const speakerName = current.suspects[slot];
-      const interrupted =
-        current.currentSuspect !== null && current.currentSuspect !== slot;
+      // Single-player room: Leo is an AI and is not in this room, so no out-of-turn penalty.
+      const interrupted = false;
 
       logCall('useInterrogationController.startTalking', { slot, speakerName, interrupted });
 
@@ -933,15 +933,10 @@ export function useInterrogationController(
       liveClientRef.current?.endPushToTalk();
 
       suspectAnswersCountRef.current += 1;
-      const isSoloRoom02 = priorStatementsRef.current.length > 0;
-      const answersRequiredForRound5 = isSoloRoom02
-        ? CONFIG.GAME_RULES.TOTAL_ROUNDS
-        : CONFIG.GAME_RULES.TOTAL_ROUNDS * 2;
+      const answersRequiredForRound5 = CONFIG.GAME_RULES.TOTAL_ROUNDS;
       const computedRound = Math.min(
         CONFIG.GAME_RULES.TOTAL_ROUNDS,
-        isSoloRoom02
-          ? suspectAnswersCountRef.current
-          : Math.floor(suspectAnswersCountRef.current / 2) + 1
+        suspectAnswersCountRef.current + 1
       );
       if (computedRound !== stateRef.current.round) {
         dispatch({ type: 'SET_ROUND', round: computedRound });

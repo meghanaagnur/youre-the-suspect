@@ -63,9 +63,6 @@ export function useKeyboardPushToTalk({
       if (code === 'Space') {
         return 'suspect1';
       }
-      if (code === 'Enter' || code === 'NumpadEnter') {
-        return 'suspect2';
-      }
       return null;
     };
 

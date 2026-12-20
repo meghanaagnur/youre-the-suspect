@@ -25,6 +25,8 @@ interface StationHudProps {
   alibiPrepActive: boolean;
   caseFileExpanded: boolean;
   onToggleCaseFile: () => void;
+  interrogationStoryOpen: boolean;
+  onToggleInterrogationStory: () => void;
   nearbyPrompt: string | null;
   unlockNotice: string | null;
   agreedStory: AgreedStoryData;
@@ -50,6 +52,8 @@ export function StationHud({
   alibiPrepActive,
   caseFileExpanded,
   onToggleCaseFile,
+  interrogationStoryOpen,
+  onToggleInterrogationStory,
   nearbyPrompt,
   unlockNotice,
   agreedStory,
@@ -120,15 +124,37 @@ export function StationHud({
         </>
       )}
 
-      {!machineState.isMapOpen && (
+      {!machineState.isMapOpen && machineState.mode === 'EXPLORING' && (
         <AgreedStoryCard
           playerName={playerName}
           agreedStory={agreedStory}
           isLiveUpdating={alibiPrepActive && isLiveVoiceAlibi}
           isExtracting={isExtractingStory}
           isFrozen={isStoryFrozen}
-          compact={machineState.mode === 'INTERROGATION'}
         />
+      )}
+
+      {!machineState.isMapOpen && machineState.mode === 'INTERROGATION' && (
+        <>
+          <button
+            type="button"
+            className={`interrogation-story-toggle ${interrogationStoryOpen ? 'active' : ''}`}
+            onClick={onToggleInterrogationStory}
+            aria-expanded={interrogationStoryOpen}
+          >
+            [C] {interrogationStoryOpen ? 'Hide story' : 'Agreed story'}
+          </button>
+          {interrogationStoryOpen && (
+            <AgreedStoryCard
+              playerName={playerName}
+              agreedStory={agreedStory}
+              isLiveUpdating={false}
+              isExtracting={false}
+              isFrozen={isStoryFrozen}
+              topLeftOverlay={true}
+            />
+          )}
+        </>
       )}
 
       {showLeaveButton && machineState.mode === 'INTERROGATION' && (

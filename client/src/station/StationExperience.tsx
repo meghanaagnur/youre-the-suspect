@@ -71,6 +71,7 @@ export function StationExperience({
   const [nearby, setNearby] = useState<StationInteractable | null>(null);
   const [doorDistance, setDoorDistance] = useState<number>(99);
   const [caseFileExpanded, setCaseFileExpanded] = useState(false);
+  const [interrogationStoryOpen, setInterrogationStoryOpen] = useState(false);
   const [spawnRequest, setSpawnRequest] = useState<{ id: number; x: number; z: number } | null>(
     null
   );
@@ -153,8 +154,12 @@ export function StationExperience({
   }, []);
 
   const handleToggleCaseFile = useCallback(() => {
-    logCall('StationExperience.handleToggleCaseFile', {});
-    setCaseFileExpanded((prev) => !prev);
+    logCall('StationExperience.handleToggleCaseFile', { mode: machineRef.current.mode });
+    if (machineRef.current.mode === 'INTERROGATION') {
+      setInterrogationStoryOpen((prev) => !prev);
+    } else {
+      setCaseFileExpanded((prev) => !prev);
+    }
   }, []);
 
   const handleStandFromBench = useCallback(() => {
@@ -172,6 +177,7 @@ export function StationExperience({
       vouchCost,
     });
     setCaseFileExpanded(false);
+    setInterrogationStoryOpen(false);
     machineDispatch({ type: 'START_ENTER_INTERROGATION' });
 
     if (transitionTimerRef.current !== null) {
@@ -370,6 +376,8 @@ export function StationExperience({
           alibiPrepActive={alibiPrep.isActive}
           caseFileExpanded={caseFileExpanded}
           onToggleCaseFile={handleToggleCaseFile}
+          interrogationStoryOpen={interrogationStoryOpen}
+          onToggleInterrogationStory={handleToggleCaseFile}
           nearbyPrompt={alibiPrep.isActive ? null : nearbyPrompt}
           unlockNotice={
             eavesdrop.unlockNoticeVisible ? 'Your turn. Press [E] at the door to enter.' : null

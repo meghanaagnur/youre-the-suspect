@@ -205,8 +205,8 @@ export const CONFIG = {
     CONTRADICTION_FLASH_MS: 950,
     /** Visibility duration of the floating suspicion reason badge. */
     SUSPICION_DELTA_MS: 2800,
-    /** Duration the dramatic revealed evidence card stays highlighted before auto-minimizing. */
-    EVIDENCE_TOAST_MS: 5200,
+    /** Duration the dramatic revealed evidence Polaroid stays on screen before shrinking (4 s). */
+    EVIDENCE_TOAST_MS: 4000,
   },
 
   /**
@@ -317,8 +317,8 @@ export const CONFIG = {
     SPAWN_POSITION: { x: 0.45, z: 5.05 },
     /** Hall position where the player stands after leaving the interrogation room. */
     HALLWAY_RETURN_POSITION: { x: 2.95, z: 1.55 },
-    /** Seated player coordinates inside the interrogation room (East side of table). */
-    SEATED_POSITION: { x: 0.35, z: -2.85 },
+    /** Seated player coordinates inside the interrogation room (lower-left foreground from CCTV). */
+    SEATED_POSITION: { x: 0.35, z: -2.45 },
     /** Seated player facing yaw inside the interrogation room (facing -X toward Inspector). */
     SEATED_ROTATION_Y: -Math.PI / 2,
     /** Fixed bench-prep camera framing both Leo and the player seated together on the bench. */
@@ -337,10 +337,10 @@ export const CONFIG = {
     SUSPECT_CHAIR_SEAT_TOP_Y: 0.475,
     /** Exact top Y surface of Inspector Deshmukh's chair (center 0.44 + thickness/2 0.04). */
     INSPECTOR_CHAIR_SEAT_TOP_Y: 0.48,
-    /** Fixed upper-corner CCTV camera coordinates inside the interrogation room (NE corner). */
-    CCTV_CAMERA_POSITION: { x: 2.75, y: 2.38, z: -4.95 },
-    /** Fixed CCTV look-at target framing the player, table, Inspector, and huge mirror wall behind him. */
-    CCTV_CAMERA_TARGET: { x: -0.95, y: 1.18, z: -2.1 },
+    /** Fixed high-corner CCTV camera coordinates looking down past player toward Moreau & mirror wall. */
+    CCTV_CAMERA_POSITION: { x: 1.65, y: 2.92, z: -5.2 },
+    /** Fixed CCTV look-at target placing the player lower-left so Moreau's face & table stay clear. */
+    CCTV_CAMERA_TARGET: { x: -1.55, y: 1.25, z: -2.35 },
     /** Camera label displayed on the CCTV overlay. */
     CCTV_LABEL: 'CAM 02',
     /** Subtle dark blue-grey fog color and distance range for depth. */
@@ -432,8 +432,8 @@ export const CONFIG = {
     PREVIEW_ROTATION_SPEED: 0.72,
     /** Multiplier mapping raw Live API RMS audio level into [0..1] talk gesture intensity. */
     TALK_AUDIO_GAIN: 4.5,
-    /** CSS filter applied ONLY to the 3D WebGL canvas in CCTV interrogation mode. */
-    CCTV_3D_FILTER: 'grayscale(100%) contrast(1.2) brightness(0.96)',
+    /** CSS filter applied ONLY to the 3D WebGL canvas in interrogation mode (~30% colour noir grade). */
+    CCTV_3D_FILTER: 'saturate(0.32) contrast(1.26) brightness(0.92)',
   },
 
   /**

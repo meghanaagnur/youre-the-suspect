@@ -1,13 +1,14 @@
 /**
- * Dramatic Evidence Card Overlay (`client/src/components/EvidenceCardOverlay.tsx`)
+ * Polaroid Evidence Slide-In Overlay (`client/src/components/EvidenceCardOverlay.tsx`)
  *
  * Feature:
- *   Displays a stamped dossier evidence card with slam animation whenever
- *   Inspector Deshmukh calls `reveal_evidence(evidence_id)`.
+ *   When Inspector Moreau reveals an evidence item, displays an authentic noir
+ *   Polaroid card that slides smoothly in for 4 seconds, then shrinks upward into
+ *   the top evidence thumbnail row. Clicking dismisses early.
  *
  * Use cases:
- *   - Focus both suspects' attention when new evidence (E1, E2, or E3) hits the table.
- *   - Replace generic "Suspect 1" text dynamically with the actual player name.
+ *   - Draw immediate visual focus when `E1`–`E5` is revealed without showing sealed placeholders.
+ *   - Substitute "Suspect 1" dynamically with the active player name.
  */
 
 import { CONFIG } from '../../../shared/config.js';
@@ -21,10 +22,10 @@ interface EvidenceCardOverlayProps {
 }
 
 /**
- * Renders the dramatic modal overlay for a newly revealed evidence item.
+ * Renders the 4-second sliding Polaroid card for a newly revealed evidence item.
  *
  * @param props - Active evidence ID, suspect names, and dismiss handler.
- * @returns Evidence card overlay JSX or null when no card is active.
+ * @returns Polaroid evidence popup JSX or `null`.
  */
 export function EvidenceCardOverlay({
   evidenceId,
@@ -44,15 +45,14 @@ export function EvidenceCardOverlay({
   const text = item.text.replace('Suspect 1', suspects.suspect1);
 
   return (
-    <div className="evidence-overlay" role="dialog" aria-modal="true" onClick={onDismiss}>
-      <div className="evidence-card" onClick={(e) => e.stopPropagation()}>
-        <div className="evidence-stamp">EVIDENCE {item.id} UNSEALED</div>
-        <h3 className="evidence-card-title">{item.label}</h3>
-        <p className="evidence-card-text">&ldquo;{text}&rdquo;</p>
-        <div className="evidence-card-actions">
-          <button type="button" className="btn-secondary" onClick={onDismiss}>
-            Acknowledge
-          </button>
+    <div className="evidence-polaroid-stage" role="dialog" aria-label={`Evidence ${item.id} revealed`}>
+      <div className="evidence-polaroid-popup" onClick={onDismiss} title="Click to tuck away">
+        <div className="evidence-polaroid-photo">
+          <div className="evidence-polaroid-stamp">EVIDENCE {item.id}</div>
+          <div className="evidence-polaroid-title">{item.label}</div>
+        </div>
+        <div className="evidence-polaroid-caption">
+          <p className="evidence-polaroid-text">&ldquo;{text}&rdquo;</p>
         </div>
       </div>
     </div>

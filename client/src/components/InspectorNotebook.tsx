@@ -1,14 +1,15 @@
 /**
- * Inspector's Notebook Component (`client/src/components/InspectorNotebook.tsx`)
+ * Inspector's Paper Notebook (`client/src/components/InspectorNotebook.tsx`)
  *
  * Feature:
- *   Displays the left-side typewriter interrogation notebook recording live
- *   transcript lines ("INSPECTOR: ...", "MEGHANA: ..."), revealed evidence notes,
- *   system penalties, and red contradiction alerts with shake/flash animation.
+ *   Displays a narrow aged-paper interrogation card (~300 px) anchored on the left
+ *   that starts compact (showing only its title when empty) and grows smoothly as
+ *   lines are recorded. Uses typewriter text and sketchy red-pen oval circles around
+ *   contradictions caught by the Analyst.
  *
  * Use cases:
- *   - Give players an immediate live record of everything said by both suspects.
- *   - Highlight contradictions caught by the Gemini 4 Neon Analyst in red.
+ *   - Provide an authentic noir case-notes record without covering the 3D scene.
+ *   - Highlight contradictions unmistakably with red-pen ink and shake/flash feedback.
  */
 
 import { useEffect, useRef } from 'react';
@@ -35,10 +36,11 @@ function getEntryClass(entry: TranscriptEntry): string {
 }
 
 /**
- * Renders the auto-scrolling typewriter notebook of the interrogation.
+ * Renders the narrow growing paper interrogation notebook on the left side of the screen.
+ * When empty, renders only its title header.
  *
  * @param props - Chronological notebook entries and active contradiction flash ID.
- * @returns Inspector's notebook panel JSX.
+ * @returns Paper notebook JSX.
  */
 export function InspectorNotebook({
   entries,
@@ -56,32 +58,50 @@ export function InspectorNotebook({
     }
   }, [entries]);
 
+  const isEmpty = entries.length === 0;
+
   return (
     <aside
-      className={`notebook-panel ${contradictionFlashId ? 'flash-contradiction' : ''}`}
+      className={`notebook-panel paper-notebook ${isEmpty ? 'is-empty' : ''} ${
+        contradictionFlashId ? 'flash-contradiction' : ''
+      }`}
       aria-label="Inspector's Notebook"
     >
       <div className="notebook-header">
         <span className="notebook-title">Inspector&apos;s Notebook</span>
-        <span className="notebook-count">{entries.length} lines</span>
+        {!isEmpty && <span className="notebook-count">{entries.length}</span>}
       </div>
 
-      <div className="notebook-scroll" ref={scrollRef}>
-        {entries.length === 0 ? (
-          <p className="notebook-empty">
-            Waiting for Inspector Moreau to open the file...
-            <br />
-            Every word you speak will be logged here.
-          </p>
-        ) : (
-          entries.map((entry) => (
-            <div key={entry.id} className={`notebook-entry ${getEntryClass(entry)}`}>
-              <span className="entry-speaker">{entry.speaker}:</span>
-              <span>{entry.text}</span>
-            </div>
-          ))
-        )}
-      </div>
+      {!isEmpty && (
+        <div className="notebook-scroll" ref={scrollRef}>
+          {entries.map((entry) => {
+            const cls = getEntryClass(entry);
+            const isContradiction = entry.kind === 'contradiction';
+            return (
+              <div key={entry.id} className={`notebook-entry ${cls}`}>
+                {isContradiction && (
+                  <svg
+                    className="red-pen-circle"
+                    viewBox="0 0 260 96"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M14 48 C10 16, 78 6, 138 8 C206 10, 250 22, 248 50 C246 80, 188 90, 124 88 C60 86, 16 76, 14 46"
+                      fill="none"
+                      stroke="#E5484D"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                )}
+                <span className="entry-speaker">{entry.speaker}:</span>
+                <span className="entry-text">{entry.text}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </aside>
   );
 }
