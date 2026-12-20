@@ -639,4 +639,44 @@ export const CONFIG = {
     REFLECTOR_TEXTURE_WIDTH: 512,
     REFLECTOR_TEXTURE_HEIGHT: 256,
   },
+
+  /**
+   * Pull-the-Lamp interactive intro sequence settings (before TitleScreen).
+   */
+  INTRO: {
+    /** sessionStorage key so the intro auto-plays only once per browser session. */
+    SESSION_STORAGE_KEY: 'yts_intro_seen_v1',
+    /** Maximum downward drag distance on the hanging lamp (px). */
+    MAX_PULL_PX: 80,
+    /** Minimum pointer drag distance (px) treated as an intentional drag vs a click. */
+    CLICK_DRAG_THRESHOLD_PX: 10,
+    /** Automatic visual pull depth when the player simply clicks the lamp (px). */
+    CLICK_PULL_PX: 56,
+    /** Duration of the automatic click-pull impulse before snap-back (ms). */
+    CLICK_PULL_MS: 130,
+    /** Gentle idle breeze sway amplitude before the lamp is pulled (degrees). */
+    IDLE_DRIFT_DEG: 1.15,
+    /** Initial damped pendulum swing amplitude right after release (degrees). */
+    INITIAL_SWING_DEG: 8,
+    /** Pendulum angular frequency (rad/s) for a heavy ceiling shade feel. */
+    SWING_OMEGA_RAD_S: 5.6,
+    /** Exponential damping rate (1/s) so an 8° swing settles still within ~2 s. */
+    SWING_DAMPING: 2.15,
+    /** Duration of the 2–3 dim startup flickers and buzz before steady glow (ms). */
+    FLICKER_DURATION_MS: 750,
+    /** Delay after snap-back before "ALIBI INC. PRESENTS · A GAME BY MEGHANA AGNUR" types out (ms). */
+    CREDITS_DELAY_MS: 850,
+    /** Typewriter duration for the credits line (ms). */
+    CREDITS_TYPE_MS: 850,
+    /** Delay after snap-back before "YOU'RE THE SUSPECT" fades up big (ms). */
+    TITLE_DELAY_MS: 1750,
+    /** Delay after snap-back before "CASE 1503 · PARIS" appears in red (ms). */
+    CASE_DELAY_MS: 2500,
+    /** Delay after snap-back before entering the "In" phase (Gemini line, zoom drift, darker vignette, PRESS ANY KEY) (ms). */
+    IN_PHASE_DELAY_MS: 3350,
+    /** Auto-advance wait in the "In" phase before transitioning to TitleScreen (ms). */
+    AUTO_ADVANCE_MS: 3000,
+    /** Smooth exit fade-to-dark duration when transitioning to TitleScreen (ms). */
+    EXIT_FADE_MS: 450,
+  },
 } as const;

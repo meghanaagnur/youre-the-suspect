@@ -23,6 +23,12 @@ import {
 import './booking/booking.css';
 import './characters/characters.css';
 import './endings/endings.css';
+import './intro/intro.css';
+import { PullLampIntro } from './intro/PullLampIntro.js';
+import {
+  markIntroSeenThisSession,
+  shouldPlayIntroOnLoad,
+} from './intro/introSession.js';
 import './mugshot/mugshot.css';
 import { TitleScreen } from './screens/TitleScreen.js';
 import { createInitialGameState, gameReducer } from './state/gameReducer.js';
@@ -40,6 +46,7 @@ export function App() {
     createInitialGameState()
   );
   const [inStation, setInStation] = useState(false);
+  const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlayIntroOnLoad());
   const [sessionKey, setSessionKey] = useState(0);
   const [playerLook, setPlayerLook] = useState<PlayerLook>(() => loadSavedPlayerLook());
 
@@ -48,8 +55,22 @@ export function App() {
   logCall('App.render', {
     screen: state.screen,
     inStation,
+    showIntro,
     playerLookId: playerSpec.id,
   });
+
+  /** Marks the intro seen for this session and reveals the Title screen. */
+  const handleIntroComplete = useCallback(() => {
+    logCall('App.handleIntroComplete', {});
+    markIntroSeenThisSession();
+    setShowIntro(false);
+  }, []);
+
+  /** Replays the Pull-the-Lamp intro on demand from the Title screen corner button. */
+  const handleReplayIntro = useCallback(() => {
+    logCall('App.handleReplayIntro', {});
+    setShowIntro(true);
+  }, []);
 
   const handleSaveLook = useCallback((look: PlayerLook) => {
     logCall('App.handleSaveLook', {
@@ -82,12 +103,17 @@ export function App() {
 
   return (
     <div className="app-shell">
-      {!inStation && state.screen === 'title' && (
+      {!inStation && state.screen === 'title' && showIntro && (
+        <PullLampIntro onComplete={handleIntroComplete} />
+      )}
+
+      {!inStation && state.screen === 'title' && !showIntro && (
         <TitleScreen
           initialSuspects={state.suspects}
           playerLook={playerLook}
           playerSpec={playerSpec}
           onSaveLook={handleSaveLook}
+          onReplayIntro={handleReplayIntro}
           onStart={handleStartInHall}
         />
       )}

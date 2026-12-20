@@ -24,6 +24,7 @@ interface TitleScreenProps {
   playerLook: PlayerLook;
   playerSpec: CharacterSpec;
   onSaveLook: (look: PlayerLook) => void;
+  onReplayIntro?: () => void;
   onStart: (suspects: SuspectsPair) => void;
 }
 
@@ -39,6 +40,7 @@ export function TitleScreen({
   playerLook,
   playerSpec,
   onSaveLook,
+  onReplayIntro,
   onStart,
 }: TitleScreenProps) {
   const [suspect1, setSuspect1] = useState(initialSuspects.suspect1);
@@ -92,6 +94,18 @@ export function TitleScreen({
   return (
     <main className="screen-frame title-screen">
       <div className="title-lamp-beam" aria-hidden="true" />
+      {onReplayIntro && (
+        <button
+          type="button"
+          className="title-replay-intro-btn"
+          onClick={() => {
+            logCall('TitleScreen.replayIntro', {});
+            onReplayIntro();
+          }}
+        >
+          Replay intro
+        </button>
+      )}
       <section className="title-card title-card-wide">
         <div className="case-stamp">
           PRÉFECTURE DE POLICE · PARIS · CASE FILE {CONFIG.CASE_FILE.id}
