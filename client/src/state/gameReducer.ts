@@ -72,6 +72,11 @@ export function computeVerdict(suspicion: number): VerdictOutcome {
   return 'WALK FREE';
 }
 
+/** Normalizes notebook text for consecutive duplicate detection. */
+function normalizeNotebookText(text: string): string {
+  return text.replace(/\*+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
 /**
  * Generates a lightweight unique ID for notebook entries, events, and contradictions.
  *
@@ -224,6 +229,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const kind = action.kind ?? 'dialogue';
       const chunk = action.text;
       if (last && !last.isFinal && last.kind === kind && last.speaker === action.speaker) {
+        const normChunk = normalizeNotebookText(chunk);
+        if (normChunk.length >= 12 && normalizeNotebookText(last.text).endsWith(normChunk)) {
+          return state;
+        }
         const needsSpace =
           last.text.length > 0 &&
           chunk.length > 0 &&
@@ -261,10 +270,39 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
         return entry;
       });
-      return changed ? { ...state, transcript } : state;
+      if (!changed) {
+        return state;
+      }
+      // Drop final entry if empty or identical to the immediately preceding entry from the same speaker.
+      const len = transcript.length;
+      if (len >= 1) {
+        const last = transcript[len - 1];
+        const normLast = normalizeNotebookText(last.text);
+        if (!normLast) {
+          return { ...state, transcript: transcript.slice(0, -1) };
+        }
+        if (len >= 2) {
+          const prev = transcript[len - 2];
+          if (
+            prev.speaker.toUpperCase() === last.speaker.toUpperCase() &&
+            normalizeNotebookText(prev.text) === normLast
+          ) {
+            return { ...state, transcript: transcript.slice(0, -1) };
+          }
+        }
+      }
+      return { ...state, transcript };
     }
 
     case 'ADD_NOTEBOOK_ENTRY': {
+      const last = state.transcript[state.transcript.length - 1];
+      if (
+        last &&
+        last.speaker.toUpperCase() === action.entry.speaker.toUpperCase() &&
+        normalizeNotebookText(last.text) === normalizeNotebookText(action.entry.text)
+      ) {
+        return state;
+      }
       const entry: TranscriptEntry = {
         ...action.entry,
         id: makeId('nb'),

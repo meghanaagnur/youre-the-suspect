@@ -12,13 +12,18 @@
  *   - Highlight contradictions unmistakably with red-pen ink and shake/flash feedback.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TranscriptEntry } from '../../../shared/types.js';
 import { logCall } from '../utils/logger.js';
 
 interface InspectorNotebookProps {
   entries: TranscriptEntry[];
   contradictionFlashId: string | null;
+}
+
+/** Normalizes text for consecutive duplicate detection. */
+function normalizeText(text: string): string {
+  return text.replace(/\*+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 /**
@@ -113,10 +118,21 @@ function formatShortNotebookText(entry: TranscriptEntry): string {
 }
 
 /**
+ * Formats the full un-truncated text shown when hovering or clicking a notebook entry.
+ */
+function formatFullNotebookText(entry: TranscriptEntry): string {
+  const cleaned = stripMarkdownStars(entry.text);
+  if (entry.kind === 'contradiction' && entry.meta?.explanation) {
+    return `${cleaned} — ${stripMarkdownStars(entry.meta.explanation)}`;
+  }
+  return cleaned;
+}
+
+/**
  * Renders the compact aged-paper notebook docked bottom-right (left of the suspicion meter).
- * Shows the last 4 entries immediately (older entries scroll inside) and max 2 lines each.
- * Analyst & penalty flags render as crisp one-line red-pen notes.
- * When empty, renders only its title header.
+ * Deduplicates consecutive identical lines, shows the last 4 entries immediately (older scroll
+ * inside), clamps entries to 2 lines (flags to 1 red-pen line), and expands any entry in full
+ * on hover or click (`Esc` clears pinned click).
  *
  * @param props - Chronological notebook entries and active contradiction flash ID.
  * @returns Paper notebook JSX.
@@ -126,18 +142,49 @@ export function InspectorNotebook({
   contradictionFlashId,
 }: InspectorNotebookProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [hoveredEntryId, setHoveredEntryId] = useState<string | null>(null);
+  const [clickedEntryId, setClickedEntryId] = useState<string | null>(null);
+
+  // Render-level consecutive dedupe safety guard so identical Moreau lines never appear twice.
+  const dedupedEntries = useMemo(() => {
+    const out: TranscriptEntry[] = [];
+    for (const entry of entries) {
+      const prev = out[out.length - 1];
+      if (
+        prev &&
+        prev.speaker.toUpperCase() === entry.speaker.toUpperCase() &&
+        normalizeText(prev.text) === normalizeText(entry.text)
+      ) {
+        continue;
+      }
+      out.push(entry);
+    }
+    return out;
+  }, [entries]);
+
   logCall('InspectorNotebook.render', {
-    entryCount: entries.length,
+    entryCount: dedupedEntries.length,
     flashing: Boolean(contradictionFlashId),
   });
 
   useEffect(() => {
-    if (scrollRef.current) {
+    if (scrollRef.current && !clickedEntryId) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [entries]);
+  }, [dedupedEntries, clickedEntryId]);
 
-  const isEmpty = entries.length === 0;
+  useEffect(() => {
+    if (!clickedEntryId) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.code === 'Escape') {
+        setClickedEntryId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [clickedEntryId]);
+
+  const isEmpty = dedupedEntries.length === 0;
 
   return (
     <aside
@@ -150,28 +197,57 @@ export function InspectorNotebook({
         <span className="notebook-title">Inspector&apos;s Notebook</span>
         {!isEmpty && (
           <span className="notebook-count">
-            {entries.length > 4 ? `last 4 / ${entries.length}` : entries.length}
+            {dedupedEntries.length > 4
+              ? `last 4 / ${dedupedEntries.length}`
+              : dedupedEntries.length}
           </span>
         )}
       </div>
 
       {!isEmpty && (
         <div className="notebook-scroll" ref={scrollRef}>
-          {entries.map((entry) => {
+          {dedupedEntries.map((entry) => {
             const cls = getEntryClass(entry);
             const isFlag = isAnalystFlagEntry(entry);
-            const displayText = formatShortNotebookText(entry);
+            const isExpanded = hoveredEntryId === entry.id || clickedEntryId === entry.id;
+            const shortText = formatShortNotebookText(entry);
+            const fullText = formatFullNotebookText(entry);
             return (
               <div
                 key={entry.id}
-                className={`notebook-entry ${cls} ${isFlag ? 'flag-line' : ''}`}
+                role="button"
+                tabIndex={0}
+                aria-expanded={isExpanded}
+                title={fullText}
+                className={`notebook-entry interactive-entry ${cls} ${
+                  isFlag ? 'flag-line' : ''
+                } ${isExpanded ? 'is-expanded' : ''}`}
+                onMouseEnter={() => setHoveredEntryId(entry.id)}
+                onMouseLeave={() =>
+                  setHoveredEntryId((prev) => (prev === entry.id ? null : prev))
+                }
+                onClick={() =>
+                  setClickedEntryId((prev) => (prev === entry.id ? null : entry.id))
+                }
+                onKeyDown={(e) => {
+                  if (e.code === 'Enter' || e.code === 'Space') {
+                    e.preventDefault();
+                    setClickedEntryId((prev) => (prev === entry.id ? null : entry.id));
+                  }
+                }}
               >
                 {isFlag ? (
-                  <span className="entry-oneline-flag">{displayText}</span>
+                  <span
+                    className={`entry-oneline-flag ${isExpanded ? 'expanded' : ''}`}
+                  >
+                    {isExpanded ? fullText : shortText}
+                  </span>
                 ) : (
-                  <div className="entry-clamped-2">
+                  <div className={isExpanded ? 'entry-expanded-full' : 'entry-clamped-2'}>
                     <span className="entry-speaker">{entry.speaker}:</span>
-                    <span className="entry-text">{displayText}</span>
+                    <span className="entry-text">
+                      {isExpanded ? fullText : shortText}
+                    </span>
                   </div>
                 )}
               </div>
