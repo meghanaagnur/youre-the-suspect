@@ -3,8 +3,8 @@
 **A 3D voice interrogation game powered by Gemini.** You and your partner Leo pulled off the Mona Lisa switch. Now an AI inspector questions you by voice. Prove you were somewhere else, without ever vouching for each other.
 
 - **Play now:** https://youre-the-suspect-743468491101.asia-south1.run.app
-- **Demo video:** [LINK TO YOUTUBE]
-- **Kaggle Writeup:** [LINK TO KAGGLE]
+- **Demo video:** https://youtu.be/uE_CeHSUvZg
+- **Kaggle Writeup:** https://www.kaggle.com/competitions/gemini-4-sprints-pune-edition/writeups/youre-the-suspect
 
 Built solo by **Meghana Agnur (Alibi Inc.)** at **Gemini 4 Sprints Pune**, December 2026.
 
