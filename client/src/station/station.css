@@ -37,12 +37,12 @@
 }
 
 .station-canvas-host.noir-interrogation-grade.tier-tier3 canvas {
-  filter: saturate(0.28) contrast(1.3) brightness(0.84);
+  filter: saturate(0.28) contrast(1.26) brightness(0.88);
 }
 
 .station-canvas-host.noir-interrogation-grade.tier-tier4 canvas,
 .station-canvas-host.noir-interrogation-grade.tier-arrest canvas {
-  filter: saturate(0.24) contrast(1.36) brightness(0.76);
+  filter: saturate(0.25) contrast(1.28) brightness(0.84);
 }
 
 .noir-room-vignette {
@@ -55,12 +55,12 @@
 }
 
 .noir-room-vignette.tier-tier3 {
-  background: radial-gradient(circle at center, transparent 40%, rgba(4, 6, 10, 0.72) 100%);
+  background: radial-gradient(ellipse at 46% 52%, transparent 42%, rgba(4, 6, 10, 0.68) 100%);
 }
 
 .noir-room-vignette.tier-tier4,
 .noir-room-vignette.tier-arrest {
-  background: radial-gradient(circle at center, transparent 30%, rgba(2, 3, 6, 0.84) 100%);
+  background: radial-gradient(ellipse at 46% 52%, transparent 38%, rgba(2, 3, 6, 0.76) 100%);
 }
 
 /* Layer the existing black-box InterrogationScreen transparently over the 3D CCTV room */

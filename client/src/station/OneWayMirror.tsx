@@ -58,7 +58,6 @@ export function OneWayMirror({
   const silhouetteMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const headMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const capMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
-  const rimMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
 
   const blurredMirrorTexture = useMemo(() => createBlurredMirrorTexture(), []);
 
@@ -74,7 +73,6 @@ export function OneWayMirror({
       if (silhouetteMatRef.current) silhouetteMatRef.current.opacity = 0;
       if (headMatRef.current) headMatRef.current.opacity = 0;
       if (capMatRef.current) capMatRef.current.opacity = 0;
-      if (rimMatRef.current) rimMatRef.current.opacity = 0;
       return;
     }
 
@@ -92,7 +90,6 @@ export function OneWayMirror({
     if (silhouetteMatRef.current) silhouetteMatRef.current.opacity = strength * 0.78;
     if (headMatRef.current) headMatRef.current.opacity = strength * 0.78;
     if (capMatRef.current) capMatRef.current.opacity = strength * 0.78;
-    if (rimMatRef.current) rimMatRef.current.opacity = strength * 0.48;
   });
 
   return (
@@ -161,18 +158,7 @@ export function OneWayMirror({
           {/* Dark opaque backing facing -Z so the Hall never bleeds through the one-way mirror */}
           <mesh position={[0, 0, 0.42]} rotation={[0, Math.PI, 0]}>
             <planeGeometry args={[width + 0.2, height + 0.2]} />
-            <meshBasicMaterial color="#0e131c" />
-          </mesh>
-          {/* Subtle cool rim backlight behind watching officer silhouette */}
-          <mesh position={[-0.35, -0.35, 0.36]} rotation={[0, Math.PI, 0]}>
-            <planeGeometry args={[1.9, 1.5]} />
-            <meshBasicMaterial
-              ref={rimMatRef}
-              color="#8ba6cc"
-              transparent
-              opacity={0}
-              depthWrite={false}
-            />
+            <meshBasicMaterial color="#0b0e15" />
           </mesh>
           {/* Occasional dim watching officer silhouette behind the mirror (peeks above sill) */}
           <group position={[-0.35, -(height / 2) + 0.42, 0.18]} rotation={[0, Math.PI, 0]}>
@@ -190,14 +176,14 @@ export function OneWayMirror({
             </mesh>
           </group>
 
-          {/* Dark glossy tinted glass with faint blurred room sheen (no pixelated reflector blob) */}
+          {/* Dark low-sheen tinted mirror glass (no blurry specular smudge on the left wall) */}
           <mesh position={[0, 0, -0.02]} rotation={[0, Math.PI, 0]}>
             <planeGeometry args={[width, height]} />
             <meshStandardMaterial
               map={blurredMirrorTexture}
-              color="#1c2534"
-              roughness={0.14}
-              metalness={0.55}
+              color="#141a24"
+              roughness={0.68}
+              metalness={0.08}
               transparent
               opacity={0.78}
               depthWrite={false}

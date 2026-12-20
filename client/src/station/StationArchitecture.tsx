@@ -424,6 +424,8 @@ function InterrogationInspector({
 }) {
   const built = useMemo(() => buildCharacter(INSPECTOR_SPEC), []);
   const groupRef = useRef<THREE.Group | null>(null);
+  const rimLightRef = useRef<THREE.PointLight | null>(null);
+  const followLightRef = useRef<THREE.PointLight | null>(null);
   const lastSeatedRef = useRef<boolean | null>(null);
   const walkerRef = useRef<MoreauWalkerState>(createMoreauWalkerState());
 
@@ -513,6 +515,22 @@ function InterrogationInspector({
         ? 0.75
         : 0;
 
+    // Track Moreau continuously with a warm back-rim light + gentle overhead fill so he never leaves the light.
+    if (rimLightRef.current) {
+      rimLightRef.current.position.set(
+        group.position.x - 0.72,
+        group.position.y + 1.48,
+        group.position.z - 0.32
+      );
+    }
+    if (followLightRef.current) {
+      followLightRef.current.position.set(
+        group.position.x + 0.62,
+        2.55,
+        group.position.z - 0.12
+      );
+    }
+
     updateCharacterAnimation(
       built,
       {
@@ -532,13 +550,32 @@ function InterrogationInspector({
   });
 
   return (
-    <group
-      ref={groupRef}
-      position={[-1.52, CONFIG.STATION.INSPECTOR_CHAIR_SEAT_TOP_Y, -2.65]}
-      rotation={[0, Math.PI / 2, 0]}
-    >
-      <primitive object={built.group} />
-    </group>
+    <>
+      <group
+        ref={groupRef}
+        position={[-1.52, CONFIG.STATION.INSPECTOR_CHAIR_SEAT_TOP_Y, -2.65]}
+        rotation={[0, Math.PI / 2, 0]}
+      >
+        <primitive object={built.group} />
+      </group>
+      {/* Persistent rim & tracking lights strictly scoped to Moreau (never dim with suspicion tier, no shadows) */}
+      <pointLight
+        ref={rimLightRef}
+        position={[-2.24, 1.96, -2.97]}
+        color="#f2b33d"
+        intensity={inInterrogationMode ? 9.5 : 0}
+        distance={3.8}
+        decay={1.5}
+      />
+      <pointLight
+        ref={followLightRef}
+        position={[-0.9, 2.55, -2.77]}
+        color="#ffdfa6"
+        intensity={inInterrogationMode ? 11.5 : 0}
+        distance={5.2}
+        decay={1.5}
+      />
+    </>
   );
 }
 
@@ -1113,31 +1150,41 @@ export function StationArchitecture({
             ? CONFIG.STATION.INTERROGATION_LAMP_TIER4_INTENSITY
             : CONFIG.STATION.INTERROGATION_LAMP_INTENSITY
         }
-        distance={isLampOnlyMode ? 9.5 : 13}
-        angle={isLampOnlyMode ? 0.68 : 0.76}
+        distance={isLampOnlyMode ? 11.5 : 13.5}
+        angle={isLampOnlyMode ? 0.88 : 0.92}
         poolOpacity={isLampOnlyMode ? 0.24 : 0.18}
         cordLength={CONFIG.STATION.INTERROGATION_LAMP_CORD_LENGTH}
         lightDropY={-1.05}
         flicker={shouldLampFlicker && !closingDramaActive}
         flickerOnceTrigger={closingFlickerTrigger}
       />
-      {/* Subtle warm table-bounce in Tier 4 so Moreau's face remains dramatically readable under the lamp */}
-      {isLampOnlyMode ? (
-        <pointLight
-          position={[-0.85, 1.15, -2.65]}
-          color="#f2b33d"
-          intensity={6}
-          distance={3.6}
-          decay={1.8}
-        />
-      ) : (
-        <pointLight
-          position={[-0.6, 2.55, -2.1]}
-          color="#ffe1a8"
-          intensity={12}
-          distance={9.5}
-          decay={1.6}
-        />
+      {/* Tight warm table bounce + persistent player rim/fill (never dims with tier; zero wall smudge spill) */}
+      <pointLight
+        position={[-0.65, 1.2, -2.7]}
+        color="#f2b33d"
+        intensity={isLampOnlyMode ? 5.5 : 7.5}
+        distance={3.2}
+        decay={1.8}
+      />
+      {inInterrogationMode && (
+        <>
+          {/* Warm rim light behind the player character */}
+          <pointLight
+            position={[1.22, 1.58, -2.18]}
+            color="#f2b33d"
+            intensity={8.5}
+            distance={3.8}
+            decay={1.5}
+          />
+          {/* Subtle body fill so the player's outfit & outline always read in Tier 3 / Tier 4 */}
+          <pointLight
+            position={[0.12, 1.48, -2.85]}
+            color="#f0d7a3"
+            intensity={5.5}
+            distance={2.9}
+            decay={1.6}
+          />
+        </>
       )}
 
       {/* Interrogation Table (oriented perpendicular to glass so both faces are visible!) */}
@@ -1201,36 +1248,33 @@ export function StationArchitecture({
         </group>
       </group>
 
-      {/* Inspector's Grounded Chair (West side of table, facing +X toward suspect) */}
+      {/* Inspector's Grounded Chair (West side of table; matte backrest/coat with zero self-shadow striping) */}
       <group position={[-1.52, 0, -2.65]} rotation={[0, Math.PI / 2, 0]}>
         <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
           <boxGeometry args={[0.62, 0.08, 0.58]} />
-          <meshStandardMaterial color="#1d222c" roughness={0.8} flatShading />
+          <meshStandardMaterial color="#1d222c" roughness={1} metalness={0} flatShading />
         </mesh>
         <mesh position={[0, 0.78, -0.24]} castShadow>
-          <boxGeometry args={[0.62, 0.64, 0.08]} />
-          <meshStandardMaterial color="#181c26" roughness={0.82} flatShading />
+          <boxGeometry args={[0.62, 0.64, 0.07]} />
+          <meshStandardMaterial color="#181c26" roughness={1} metalness={0} flatShading />
         </mesh>
-        {/* Beige trench coat draped naturally on the back of Moreau's chair (local z <= -0.28) */}
+        {/* Beige trench coat cleanly offset behind backrest (zero coplanar overlap, matte, no receiveShadow) */}
         <group position={[0, 0, -0.32]}>
-          {/* Draped main coat back */}
-          <mesh position={[0, 0.68, -0.035]} castShadow>
-            <boxGeometry args={[0.56, 0.72, 0.09]} />
-            <meshStandardMaterial color="#c4af8a" roughness={0.9} metalness={0} flatShading />
+          <mesh position={[0, 0.68, -0.055]} castShadow>
+            <boxGeometry args={[0.56, 0.72, 0.08]} />
+            <meshStandardMaterial color="#c4af8a" roughness={1} metalness={0} flatShading />
           </mesh>
-          {/* Folded coat collar / shoulder drape over top rail */}
-          <mesh position={[0, 1.07, 0.04]} castShadow>
-            <boxGeometry args={[0.6, 0.11, 0.16]} />
-            <meshStandardMaterial color="#b09a75" roughness={0.9} metalness={0} flatShading />
+          <mesh position={[0, 1.11, 0.04]} castShadow>
+            <boxGeometry args={[0.6, 0.1, 0.14]} />
+            <meshStandardMaterial color="#b09a75" roughness={1} metalness={0} flatShading />
           </mesh>
-          {/* Two soft draped side sleeves */}
-          <mesh position={[-0.3, 0.76, -0.02]} rotation={[0, 0, 0.12]} castShadow>
-            <boxGeometry args={[0.14, 0.52, 0.1]} />
-            <meshStandardMaterial color="#bca682" roughness={0.9} metalness={0} flatShading />
+          <mesh position={[-0.31, 0.76, -0.045]} rotation={[0, 0, 0.12]} castShadow>
+            <boxGeometry args={[0.13, 0.52, 0.09]} />
+            <meshStandardMaterial color="#bca682" roughness={1} metalness={0} flatShading />
           </mesh>
-          <mesh position={[0.3, 0.76, -0.02]} rotation={[0, 0, -0.12]} castShadow>
-            <boxGeometry args={[0.14, 0.52, 0.1]} />
-            <meshStandardMaterial color="#bca682" roughness={0.9} metalness={0} flatShading />
+          <mesh position={[0.31, 0.76, -0.045]} rotation={[0, 0, -0.12]} castShadow>
+            <boxGeometry args={[0.13, 0.52, 0.09]} />
+            <meshStandardMaterial color="#bca682" roughness={1} metalness={0} flatShading />
           </mesh>
         </group>
 
