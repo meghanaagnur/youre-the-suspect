@@ -302,3 +302,18 @@ export interface GenerateLeoScriptRequest {
   playerName: string;
   agreedStory: AgreedStoryData;
 }
+
+/** Speaker identifier for server-side eavesdrop TTS generation. */
+export type TtsSpeaker = 'INSPECTOR' | 'LEO';
+
+/** Payload sent from client to `POST /api/tts/line`. */
+export interface TtsLineRequest {
+  speaker: TtsSpeaker;
+  text: string;
+}
+
+/** Response returned by `POST /api/tts/line` (base64 WAV audio, never logged). */
+export interface TtsLineResponse {
+  audioBase64: string;
+  mimeType: string;
+}

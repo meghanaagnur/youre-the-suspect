@@ -104,7 +104,10 @@ export function StationExperience({
     !alibiPrep.isActive,
     gameState.suspects.suspect1,
     alibiPrep.generatedTimeline,
-    alibiPrep.isGeneratingScript
+    alibiPrep.isGeneratingScript,
+    doorDistance,
+    machineState.isSeatedOnBench,
+    machineState.mode === 'EXPLORING' && !machineState.isMapOpen
   );
   // Legacy background Nano Banana request disabled now that arrests capture live 3D booking photos directly.
   const mugshot = useMugshotSession({
@@ -322,11 +325,12 @@ export function StationExperience({
         hidden={machineState.isMapOpen || machineState.mode !== 'EXPLORING'}
       />
 
-      {/* Spoken audio only audible near the Interrogation Room door; silent through the glass wall */}
+      {/* Muffled eavesdrop audio + captions fade from 1 m to 4 m of the glass, or fixed 50% on the bench */}
       <EavesdropSubtitles
         line={eavesdrop.currentLine}
         distanceToDoor={doorDistance}
         visible={machineState.mode === 'EXPLORING' && !machineState.isMapOpen}
+        isSeatedOnBench={machineState.isSeatedOnBench}
       />
 
       {machineState.mode === 'INTERROGATION' &&

@@ -1,54 +1,72 @@
 /**
- * Procedural Door Knock Sound (`client/src/station/knockAudio.ts`)
+ * Procedural Glass Knock Sound (`client/src/station/knockAudio.ts`)
  *
  * Feature:
- *   Synthesizes a crisp double wooden-door knock using the Web Audio API with
- *   zero external sound files.
+ *   Synthesizes a crisp, full-volume double knock on thick observation glass
+ *   using a dedicated, unfiltered Web Audio `AudioContext` (never routed through
+ *   the 1,200 Hz muffled eavesdrop filter).
  *
  * Use cases:
- *   - Give immediate tactile audio feedback when the player presses `[E] Knock`
- *     outside Interrogation Room 01.
+ *   - Give immediate full-volume tactile audio feedback when the player presses
+ *     `[E] Knock on the glass` during Leo's interrogation.
  */
 
 import { logCall, logError } from '../utils/logger.js';
 
 /**
- * Plays a single muffled wooden thud at `startTime` on the supplied AudioContext.
+ * Plays a single resonant glass knock (low thud + crisp knuckle tap) at `startTime`.
  *
- * @param ctx - Active Web Audio `AudioContext`.
+ * @param ctx - Active unfiltered Web Audio `AudioContext`.
  * @param startTime - Scheduled start time in `ctx.currentTime` seconds.
- * @param gainLevel - Peak amplitude for the thud.
+ * @param gainLevel - Peak amplitude for the knock (`0..1`).
  */
 function scheduleKnockThud(ctx: AudioContext, startTime: number, gainLevel: number): void {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(165, startTime);
-  osc.frequency.exponentialRampToValueAtTime(52, startTime + 0.085);
+  // Low-body resonance through the thick pane.
+  const thudOsc = ctx.createOscillator();
+  const thudGain = ctx.createGain();
+  thudOsc.type = 'triangle';
+  thudOsc.frequency.setValueAtTime(175, startTime);
+  thudOsc.frequency.exponentialRampToValueAtTime(54, startTime + 0.085);
 
-  gain.gain.setValueAtTime(0.0001, startTime);
-  gain.gain.linearRampToValueAtTime(gainLevel, startTime + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.11);
+  thudGain.gain.setValueAtTime(0.0001, startTime);
+  thudGain.gain.linearRampToValueAtTime(gainLevel, startTime + 0.006);
+  thudGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.115);
 
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(startTime);
-  osc.stop(startTime + 0.13);
+  thudOsc.connect(thudGain);
+  thudGain.connect(ctx.destination);
+  thudOsc.start(startTime);
+  thudOsc.stop(startTime + 0.13);
+
+  // Crisp knuckle-on-glass transient cutting clearly above muffled speech.
+  const tapOsc = ctx.createOscillator();
+  const tapGain = ctx.createGain();
+  tapOsc.type = 'sine';
+  tapOsc.frequency.setValueAtTime(920, startTime);
+  tapOsc.frequency.exponentialRampToValueAtTime(420, startTime + 0.032);
+
+  tapGain.gain.setValueAtTime(0.0001, startTime);
+  tapGain.gain.linearRampToValueAtTime(gainLevel * 0.42, startTime + 0.003);
+  tapGain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.042);
+
+  tapOsc.connect(tapGain);
+  tapGain.connect(ctx.destination);
+  tapOsc.start(startTime);
+  tapOsc.stop(startTime + 0.05);
 }
 
 /**
- * Plays a short double knock sound effect when the player knocks on Door 01.
+ * Plays a short double knock sound effect at full volume when the player knocks on the glass.
  */
 export function playDoorKnockSound(): void {
-  logCall('knockAudio.playDoorKnockSound', {});
+  logCall('knockAudio.playDoorKnockSound', { fullVolume: true, filtered: false });
   try {
     const ctx = new AudioContext();
     const now = ctx.currentTime;
-    scheduleKnockThud(ctx, now + 0.01, 0.55);
-    scheduleKnockThud(ctx, now + 0.21, 0.48);
+    scheduleKnockThud(ctx, now + 0.01, 0.92);
+    scheduleKnockThud(ctx, now + 0.21, 0.82);
     window.setTimeout(() => {
       void ctx.close().catch(() => {});
-    }, 600);
+    }, 650);
   } catch (error) {
     logError('Unable to synthesize knock sound', error);
   }

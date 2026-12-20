@@ -29,6 +29,8 @@ import type {
   LiveTokenResponse,
   MugshotGenerateRequest,
   MugshotGenerateResponse,
+  TtsLineRequest,
+  TtsLineResponse,
 } from '../../../shared/types.js';
 import { logCall, logError, logGeminiCall } from '../utils/logger.js';
 
@@ -354,6 +356,52 @@ export async function requestMugshotPortrait(
   } catch (error) {
     logError('Mugshot portrait API call failed', error, {
       mimeType: request.mimeType,
+    });
+    throw error;
+  }
+}
+
+/**
+ * Requests server-side Gemini 3.8 Flash-Lite TTS synthesis for one eavesdrop dialogue line.
+ * Logs strictly metadata — never raw base64 audio bytes.
+ *
+ * @param request - `{ speaker, text }` describing the spoken line.
+ * @param signal - Optional `AbortSignal` to cancel prefetching on exit or restart.
+ * @returns Complete WAV audio payload `{ audioBase64, mimeType }`.
+ */
+export async function requestEavesdropLineAudio(
+  request: TtsLineRequest,
+  signal?: AbortSignal
+): Promise<TtsLineResponse> {
+  logCall('backendApi.requestEavesdropLineAudio', {
+    speaker: request.speaker,
+    textChars: request.text.length,
+  });
+
+  try {
+    const response = await fetch(`${CONFIG.NETWORK.API_PREFIX}/tts/line`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal,
+    });
+    const result = await parseJsonOrThrow<TtsLineResponse>(response);
+    logGeminiCall({
+      scope: 'backend.ttsLine',
+      model: CONFIG.MODELS.TTS,
+      prompt: {
+        speaker: request.speaker,
+        textChars: request.text.length,
+      },
+      output: {
+        mimeType: result.mimeType,
+        audioChars: result.audioBase64.length,
+      },
+    });
+    return result;
+  } catch (error) {
+    logError('Eavesdrop TTS API call failed', error, {
+      speaker: request.speaker,
     });
     throw error;
   }

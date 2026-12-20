@@ -328,15 +328,17 @@ export function useAlibiPrep(
     teardownVoiceSession();
     setIsActive(false);
     setIsFrozen(true);
+    // Mark script generation in progress immediately so eavesdrop TTS waits for the
+    // final dynamic script instead of prefetching wasted fallback lines during alibiExtract.
+    setIsGeneratingScript(true);
 
     void (async () => {
-      const frozenStory =
-        modeRef.current === 'voice' && transcriptRef.current.length > 0
-          ? await runExtract(true)
-          : agreedStoryRef.current;
-
-      setIsGeneratingScript(true);
       try {
+        const frozenStory =
+          modeRef.current === 'voice' && transcriptRef.current.length > 0
+            ? await runExtract(true)
+            : agreedStoryRef.current;
+
         const script = await requestGenerateLeoScript({
           playerName,
           agreedStory: frozenStory,

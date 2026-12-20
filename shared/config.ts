@@ -29,6 +29,8 @@ export const CONFIG = {
     ANALYST: 'gemini-4-neon',
     /** Nano Banana 2.1 high-efficiency image editing model (from `gemini-api-dev` skill). */
     MUGSHOT: 'gemini-nano-banana-2.1',
+    /** Fast Gemini 3.8 TTS model for parallel eavesdrop voice generation (from `gemini-api-dev` skill). */
+    TTS: 'gemini-3.8-flash-lite-tts',
   },
 
   /**
@@ -386,9 +388,38 @@ export const CONFIG = {
    */
   EAVESDROP: {
     /** Distance from the 6 m glass wall (meters) inside which subtitles render at full opacity. */
-    FULL_OPACITY_DISTANCE: 2.2,
-    /** Distance from the 6 m glass wall (meters) at which subtitles fade completely out (~3 m). */
-    FADE_OUT_DISTANCE: 3.2,
+    FULL_OPACITY_DISTANCE: 1.0,
+    /** Distance from the 6 m glass wall (meters) at which subtitles fade completely out (~4 m). */
+    FADE_OUT_DISTANCE: 4.0,
+    /** Web Audio low-pass filter cutoff (Hz) simulating speech muffled through thick glass. */
+    AUDIO_LOWPASS_HZ: 1200,
+    /** Gentle low-pass resonance Q for natural muffled speech roll-off. */
+    AUDIO_LOWPASS_Q: 0.7,
+    /** Distance from the 6 m glass wall (meters) inside which audio stays at max volume (~70%). */
+    AUDIO_FULL_VOLUME_DISTANCE: 1.0,
+    /** Distance from the 6 m glass wall (meters) at which audio fades completely silent. */
+    AUDIO_SILENT_DISTANCE: 4.0,
+    /** Peak eavesdrop audio gain when standing within `AUDIO_FULL_VOLUME_DISTANCE` (70%). */
+    MAX_AUDIO_VOLUME: 0.7,
+    /** Fixed comfortable audio gain when seated on the "Sit and watch" bench (50%). */
+    BENCH_AUDIO_VOLUME: 0.5,
+    /** Subtitle opacity while seated on the "Sit and watch" bench so lines remain readable. */
+    BENCH_SUBTITLE_OPACITY: 0.85,
+    /** Max parallel TTS line synthesis requests fired while Leo walks into the room. */
+    TTS_PREFETCH_CONCURRENCY: 6,
+    /** Per-line TTS HTTP request timeout (ms) so a slow line never hangs prefetching. */
+    TTS_REQUEST_TIMEOUT_MS: 12000,
+    /** Max brief grace wait (ms) if a line's audio is still in flight when its turn arrives. */
+    LINE_AUDIO_WAIT_MS: 800,
+    /** Natural conversational beat (ms) inserted between consecutive spoken lines. */
+    LINE_GAP_MS: 350,
+    /** Minimum open knock-window duration (seconds) even if the key-question audio ends early. */
+    MIN_KNOCK_WINDOW_SEC: 6,
+    /** Performance direction for Inspector Moreau's eavesdrop TTS voice (`Charon`). */
+    TTS_STYLE_INSPECTOR:
+      'calm, unhurried Parisian police inspector with dry wit, speaking firmly across an interrogation table',
+    /** Performance direction for Leo's eavesdrop TTS voice (`Puck`). */
+    TTS_STYLE_LEO: 'young, nervous catering waiter speaking quickly and defensively',
     /** Distance from the unlocked Interrogation Room door (meters) that triggers auto-enter. */
     AUTO_ENTER_DISTANCE: 1.2,
     /** Duration (ms) to hold Moreau's "Name. Entrez." subtitle on the fade curtain before starting. */

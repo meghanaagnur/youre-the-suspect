@@ -16,7 +16,7 @@ const SENSITIVE_KEY_PATTERN = /api[-_]?key|token|secret|authorization|password|c
 
 /** Regex identifying raw inline binary/media data keys. */
 const BINARY_DATA_KEY_PATTERN =
-  /^(data|inlineData|inline_data|audioData|pcmBuffer|imageBase64|photoBase64|portraitBase64|imageDataUrl|portraitDataUrl|mugshotDataUrl)$/i;
+  /^(data|inlineData|inline_data|audioData|audioBase64|pcmBuffer|imageBase64|photoBase64|portraitBase64|imageDataUrl|portraitDataUrl|mugshotDataUrl)$/i;
 
 /** Regex identifying base64 data URLs so media bytes are never written to logs. */
 const DATA_URL_PATTERN = /^data:(image|audio|video)\/[^;]+;base64,/i;
