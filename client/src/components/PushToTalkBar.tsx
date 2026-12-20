@@ -61,8 +61,14 @@ export function PushToTalkBar({
           e.currentTarget.setPointerCapture?.(e.pointerId);
           onPress('suspect1');
         }}
-        onPointerUp={() => onRelease('suspect1')}
-        onPointerCancel={() => onRelease('suspect1')}
+        onPointerUp={(e) => {
+          e.currentTarget.blur();
+          onRelease('suspect1');
+        }}
+        onPointerCancel={(e) => {
+          e.currentTarget.blur();
+          onRelease('suspect1');
+        }}
       >
         <span
           className={`ptt-mic-dot ${isTalking ? 'live' : ''}`}

@@ -31,6 +31,7 @@ export class PcmAudioPlayer {
   private speaking = false;
   private callbacks: PlaybackCallbacks;
   private levelResetTimer: number | null = null;
+  private speakingEndTimer: number | null = null;
 
   /**
    * Creates a new `PcmAudioPlayer`.
@@ -92,6 +93,11 @@ export class PcmAudioPlayer {
     const startAt = Math.max(now + 0.02, this.nextStartTime);
     this.nextStartTime = startAt + buffer.duration;
 
+    if (this.speakingEndTimer !== null) {
+      window.clearTimeout(this.speakingEndTimer);
+      this.speakingEndTimer = null;
+    }
+
     this.activeNodes.add(source);
     if (!this.speaking) {
       this.speaking = true;
@@ -112,9 +118,18 @@ export class PcmAudioPlayer {
     source.onended = () => {
       this.activeNodes.delete(source);
       if (this.activeNodes.size === 0) {
-        this.speaking = false;
-        this.callbacks.onLevelChange?.(0);
-        this.callbacks.onSpeakingChange?.(false);
+        if (this.speakingEndTimer !== null) {
+          window.clearTimeout(this.speakingEndTimer);
+        }
+        // Brief grace window avoids firing idle mid-sentence between streaming PCM chunks.
+        this.speakingEndTimer = window.setTimeout(() => {
+          this.speakingEndTimer = null;
+          if (this.activeNodes.size === 0 && this.speaking) {
+            this.speaking = false;
+            this.callbacks.onLevelChange?.(0);
+            this.callbacks.onSpeakingChange?.(false);
+          }
+        }, 120);
       }
     };
 
@@ -140,6 +155,10 @@ export class PcmAudioPlayer {
       window.clearTimeout(this.levelResetTimer);
       this.levelResetTimer = null;
     }
+    if (this.speakingEndTimer !== null) {
+      window.clearTimeout(this.speakingEndTimer);
+      this.speakingEndTimer = null;
+    }
     if (this.speaking) {
       this.speaking = false;
       this.callbacks.onSpeakingChange?.(false);
@@ -153,7 +172,7 @@ export class PcmAudioPlayer {
    * @returns True if playback is active.
    */
   public isPlaying(): boolean {
-    return this.activeNodes.size > 0;
+    return this.activeNodes.size > 0 || this.speaking;
   }
 
   /**

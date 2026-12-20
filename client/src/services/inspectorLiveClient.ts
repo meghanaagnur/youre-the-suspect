@@ -14,6 +14,7 @@
  */
 
 import {
+  FunctionResponseScheduling,
   GoogleGenAI,
   Modality,
   type FunctionCall,
@@ -223,20 +224,20 @@ export class InspectorLiveClient {
   }
 
   /**
-   * Announces the active suspect speaker on Push-to-Talk press and opens manual VAD activity.
+   * Opens manual VAD user activity on Push-to-Talk press so barge-in interrupts
+   * ongoing model generation cleanly without leaving an incomplete `clientContent` turn.
    *
-   * @param speakerName - Name of the suspect holding the button.
+   * @param speakerName - Optional name of the suspect holding the button.
    */
-  public beginPushToTalk(speakerName: string): void {
-    logCall('InspectorLiveClient.beginPushToTalk', { speakerName });
+  public beginPushToTalk(speakerName?: string): void {
+    logCall('InspectorLiveClient.beginPushToTalk', {
+      hasSession: Boolean(this.session),
+      speakerName,
+    });
     if (!this.session) {
       return;
     }
 
-    const cue = `[Speaker: ${speakerName}]`;
-
-    // Send speaker label first without completing the turn so audio follows smoothly.
-    this.sendContextText(cue, false);
     this.session.sendRealtimeInput({ activityStart: {} });
   }
 
@@ -259,12 +260,24 @@ export class InspectorLiveClient {
   }
 
   /**
-   * Signals manual VAD end-of-speech when Push-to-Talk is released.
+   * Attaches optional silent turn context and signals manual VAD end-of-speech
+   * when Push-to-Talk is released.
+   *
+   * @param turnContextNote - Optional silent context appended inside the user's turn before `activityEnd`.
    */
-  public endPushToTalk(): void {
-    logCall('InspectorLiveClient.endPushToTalk', {});
+  public endPushToTalk(turnContextNote?: string): void {
+    const cleanNote = turnContextNote?.trim() ?? '';
+    logCall('InspectorLiveClient.endPushToTalk', { noteChars: cleanNote.length });
     if (!this.session) {
       return;
+    }
+    if (cleanNote) {
+      logGeminiCall({
+        scope: 'live.sendRealtimeText',
+        model: this.model,
+        prompt: { charCount: cleanNote.length },
+      });
+      this.session.sendRealtimeInput({ text: cleanNote });
     }
     this.session.sendRealtimeInput({ activityEnd: {} });
   }
@@ -293,7 +306,14 @@ export class InspectorLiveClient {
     });
 
     this.session.sendToolResponse({
-      functionResponses: [{ id, name, response }],
+      functionResponses: [
+        {
+          id,
+          name,
+          response,
+          scheduling: FunctionResponseScheduling.SILENT,
+        },
+      ],
     });
   }
 

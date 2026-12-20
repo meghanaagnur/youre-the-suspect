@@ -86,6 +86,17 @@ export function InterrogationScreen({
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<EvidenceId | null>(null);
   const displayedEvidenceId = selectedEvidenceId ?? state.activeEvidenceCard;
 
+  // Blur any button focused during transition/entry so Space always acts as Push-to-Talk.
+  useEffect(() => {
+    if (
+      state.screen === 'interrogation' &&
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+    ) {
+      document.activeElement.blur();
+    }
+  }, [state.screen]);
+
   // `?test=1` keyboard shortcuts: 1-4 jump suspicion to 10/30/60/90; T skips to final question.
   useEffect(() => {
     if (!testMode || state.screen !== 'interrogation') {
@@ -196,9 +207,11 @@ export function InterrogationScreen({
       <header className="room-topbar">
         <div className="topbar-left">
           <div className="round-badge">
-            {state.isFinalFollowUp
-              ? 'FINAL QUESTION'
-              : `ROUND ${state.round} / ${CONFIG.GAME_RULES.TOTAL_ROUNDS}`}
+            {state.isClosingForArrest || state.isEndingInterrogation
+              ? 'CLOSING'
+              : state.isFinalFollowUp
+                ? 'FINAL QUESTION'
+                : `ROUND ${state.round} / ${CONFIG.GAME_RULES.TOTAL_ROUNDS}`}
           </div>
           <span className="case-code-chip">
             CASE {CONFIG.CASE_FILE.id} · {CONFIG.CASE_FILE.title.toUpperCase()}
@@ -237,7 +250,10 @@ export function InterrogationScreen({
                   ? 'Stand up and return to the hall'
                   : 'Available between questions'
               }
-              onClick={onLeaveRoom}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onLeaveRoom();
+              }}
             >
               Leave room
             </button>
@@ -246,7 +262,10 @@ export function InterrogationScreen({
             type="button"
             className="btn-secondary topbar-action-btn"
             disabled={state.isClosingForArrest || state.isEndingInterrogation}
-            onClick={controller.triggerEmergencyExit}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              controller.triggerEmergencyExit();
+            }}
           >
             End Early
           </button>

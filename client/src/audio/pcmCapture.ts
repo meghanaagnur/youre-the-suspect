@@ -93,6 +93,15 @@ export class PcmMicCapture {
   }
 
   /**
+   * Reports whether microphone capture is initialized and ready to stream synchronously.
+   *
+   * @returns True when the AudioWorklet graph is ready.
+   */
+  public isReady(): boolean {
+    return this.isInitialized && this.workletNode !== null;
+  }
+
+  /**
    * Begins emitting 16 kHz PCM chunks to the supplied callbacks while PTT is held.
    *
    * @param onChunk - Handler receiving Base64-encoded PCM chunks.

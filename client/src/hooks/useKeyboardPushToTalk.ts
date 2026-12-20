@@ -74,6 +74,13 @@ export function useKeyboardPushToTalk({
         return;
       }
       event.preventDefault();
+      if (
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body &&
+        !isEditableTarget(document.activeElement)
+      ) {
+        document.activeElement.blur();
+      }
       if (event.repeat || activeKeyRef.current !== null) {
         return;
       }
@@ -99,13 +106,13 @@ export function useKeyboardPushToTalk({
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    window.addEventListener('keyup', handleKeyUp, { capture: true });
     window.addEventListener('blur', handleBlur);
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      window.removeEventListener('keyup', handleKeyUp, { capture: true });
       window.removeEventListener('blur', handleBlur);
     };
   }, [enabled]);

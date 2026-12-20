@@ -61,7 +61,10 @@ export function EvidenceThumbnailRow({
             <button
               type="button"
               className={`evidence-polaroid-thumb ${isActive ? 'active' : ''}`}
-              onClick={() => onSelectEvidence?.(id)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onSelectEvidence?.(id);
+              }}
               title={`Open ${item.id}: ${item.label}`}
               aria-label={`Open evidence ${item.id}: ${item.label}`}
             >

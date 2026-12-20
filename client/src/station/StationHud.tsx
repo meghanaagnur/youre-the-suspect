@@ -141,7 +141,10 @@ export function StationHud({
           <button
             type="button"
             className={`interrogation-story-toggle ${interrogationStoryOpen ? 'active' : ''}`}
-            onClick={onToggleInterrogationStory}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleInterrogationStory();
+            }}
             aria-expanded={interrogationStoryOpen}
           >
             [C] {interrogationStoryOpen ? 'Hide story' : 'Agreed story'}

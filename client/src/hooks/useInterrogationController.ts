@@ -126,9 +126,19 @@ export function useInterrogationController(
   const turnCompletePendingRef = useRef(false);
   const pendingVerdictAfterAudioRef = useRef<string | null>(null);
   const pendingClosingLineRef = useRef<string | null>(null);
-  const queuedAnalystNoteRef = useRef<string | null>(null);
+  const pendingSilentNotesRef = useRef<string[]>([]);
   const hesitationIntervalRef = useRef<number | null>(null);
-  const hesitationPenalizedThisTurnRef = useRef(false);
+  const hesitationDeadlineRef = useRef<number | null>(null);
+  const pausedHesitationMsRef = useRef<number | null>(null);
+  const hesitationPenalizedRoundKeyRef = useRef<string | null>(null);
+  const hasAnsweredCurrentQuestionRef = useRef(false);
+  const pttStartedAtRef = useRef(0);
+  const answerSeqRef = useRef(0);
+  const finalFollowUpAskedSeqRef = useRef<number | null>(null);
+  const prefetchedFinalFollowUpRef = useRef<{ question: string; weakPoint: string } | null>(null);
+  const suppressIntermediateModelAudioRef = useRef(false);
+  const lastAnalyzedSignatureRef = useRef('');
+  const inInputSystemCueRef = useRef(false);
   const analystDebounceRef = useRef<number | null>(null);
   const activeAnalystPromiseRef = useRef<Promise<void> | null>(null);
   const pendingAnalystSlotRef = useRef<SuspectSlot | null>(null);
@@ -180,20 +190,38 @@ export function useInterrogationController(
       endReasonLoggedRef.current = true;
       const snap = stateRef.current;
       console.info(
-        `[INTERROGATION_ENDED] reason=${endReason} outcome=${outcome} round=${snap.round}/${CONFIG.GAME_RULES.TOTAL_ROUNDS} roundsAnswered=${snap.roundsAnswered} suspicion=${snap.suspicion}/100 contradictions=${snap.contradictions.length}`
+        `[INTERROGATION_ENDED] suspicion=${snap.suspicion}/100 verdict=${outcome} reason=${endReason} round=${snap.round}/${CONFIG.GAME_RULES.TOTAL_ROUNDS} roundsAnswered=${snap.roundsAnswered} contradictions=${snap.contradictions.length}`
       );
     },
     []
   );
 
-  /** Clears the active 5-second hesitation countdown timer. */
-  const clearHesitationTimer = useCallback(() => {
-    if (hesitationIntervalRef.current !== null) {
-      window.clearInterval(hesitationIntervalRef.current);
-      hesitationIntervalRef.current = null;
+  /** Clears the active hesitation countdown timer (and optionally any paused remainder). */
+  const clearHesitationTimer = useCallback(
+    (clearPaused = true) => {
+      if (hesitationIntervalRef.current !== null) {
+        window.clearInterval(hesitationIntervalRef.current);
+        hesitationIntervalRef.current = null;
+      }
+      hesitationDeadlineRef.current = null;
+      if (clearPaused) {
+        pausedHesitationMsRef.current = null;
+      }
+      dispatch({ type: 'SET_HESITATION_SECONDS', seconds: null });
+    },
+    [dispatch]
+  );
+
+  /** Pauses the active hesitation countdown while reconnecting without applying any penalty. */
+  const pauseHesitationTimer = useCallback(() => {
+    if (hesitationDeadlineRef.current !== null) {
+      pausedHesitationMsRef.current = Math.max(
+        1000,
+        hesitationDeadlineRef.current - Date.now()
+      );
     }
-    dispatch({ type: 'SET_HESITATION_SECONDS', seconds: null });
-  }, [dispatch]);
+    clearHesitationTimer(false);
+  }, [clearHesitationTimer]);
 
   /** Collects the full statement log including Rohan's prior Room 01 statements. */
   const collectAllStatements = useCallback((): AnalystStatementItem[] => {
@@ -327,25 +355,12 @@ export function useInterrogationController(
       setConnectionLostExhausted(false);
 
       const snapshot = stateRef.current;
-      const outcome: ClosingOutcome =
-        snapshot.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD ? 'ARRESTED' : 'WALK FREE';
-      const fallbackLine = buildImmediateClosingFallback(outcome);
-
-      logInterrogationEndReason(endReason, outcome);
-      logCall('useInterrogationController.concludeWithAccusation', {
-        endReason,
-        displayReason,
-        outcome,
-        suspicion: snapshot.suspicion,
-      });
-
       clearHesitationTimer();
       micRef.current?.stopTransmitting();
       closingAudioReceivedRef.current = false;
       closingTransitionStartedRef.current = false;
-      dispatch({ type: outcome === 'ARRESTED' ? 'BEGIN_ARREST_SEQUENCE' : 'BEGIN_END_SEQUENCE' });
 
-      // Flush any pending/in-flight Analyst check (max 2.5 s) so the final contradiction count is exact.
+      // Flush any pending/in-flight Analyst check (max 2.5 s) BEFORE computing final verdict/stats.
       if (analystDebounceRef.current !== null && pendingAnalystSlotRef.current !== null) {
         window.clearTimeout(analystDebounceRef.current);
         analystDebounceRef.current = null;
@@ -364,6 +379,20 @@ export function useInterrogationController(
       }
 
       const freshSnapshot = stateRef.current;
+      const outcome: ClosingOutcome =
+        freshSnapshot.suspicion >= CONFIG.ENDINGS.ACCUSATION_THRESHOLD ? 'ARRESTED' : 'WALK FREE';
+      const fallbackLine = buildImmediateClosingFallback(outcome);
+
+      logInterrogationEndReason(endReason, outcome);
+      logCall('useInterrogationController.concludeWithAccusation', {
+        endReason,
+        displayReason,
+        outcome,
+        suspicion: freshSnapshot.suspicion,
+      });
+
+      dispatch({ type: outcome === 'ARRESTED' ? 'BEGIN_ARREST_SEQUENCE' : 'BEGIN_END_SEQUENCE' });
+
       let closingLine: string = fallbackLine;
       try {
         const resp = await requestClosingLine({
@@ -398,6 +427,8 @@ export function useInterrogationController(
         return;
       }
 
+      suppressIntermediateModelAudioRef.current = false;
+      playerRef.current?.clear();
       pendingVerdictAfterAudioRef.current = displayReason;
       const verdictToolArg = outcome === 'ARRESTED' ? 'arrest' : 'release';
       liveClientRef.current?.sendContextText(
@@ -481,6 +512,7 @@ export function useInterrogationController(
       }
 
       finalFollowUpPhaseRef.current = 'awaiting_answer';
+      finalFollowUpAskedSeqRef.current = answerSeqRef.current;
       dispatch({
         type: 'ADD_NOTEBOOK_ENTRY',
         entry: {
@@ -495,8 +527,8 @@ export function useInterrogationController(
         ? 'Start by saying "Let\'s talk off the record." The CCTV is off and the handcuffs are on the table in front of them. Then ask '
         : 'Ask ';
       const promptCue = `[FINAL FOLLOW-UP QUESTION: Call set_current_suspect("${snapshot.suspects.suspect1}"). ${leadIn}${snapshot.suspects.suspect1} this one final question about the weakest point in their story: "${question}" Do NOT call end_interrogation() yet; wait for their answer.]`;
-      if (stateRef.current.isInspectorSpeaking) {
-        queuedAnalystNoteRef.current = promptCue;
+      if (stateRef.current.isInspectorSpeaking || Boolean(playerRef.current?.isPlaying())) {
+        pendingSilentNotesRef.current.push(promptCue);
       } else {
         liveClientRef.current?.sendContextText(promptCue, true);
       }
@@ -560,11 +592,11 @@ export function useInterrogationController(
         },
       });
 
-      if (!stateRef.current.isClosingForArrest && liveClientRef.current?.isConnected()) {
-        if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
-          queuedAnalystNoteRef.current = nextTier.inspectorCue;
+      if (!stateRef.current.isClosingForArrest && !concludingRef.current && liveClientRef.current?.isConnected()) {
+        if (fromTestJump && !stateRef.current.isInspectorSpeaking && !stateRef.current.isInspectorThinking) {
+          liveClientRef.current.sendContextText(nextTier.inspectorCue, true);
         } else {
-          liveClientRef.current.sendContextText(nextTier.inspectorCue, fromTestJump);
+          pendingSilentNotesRef.current.push(nextTier.inspectorCue);
         }
       }
     },
@@ -598,76 +630,106 @@ export function useInterrogationController(
   );
 
   /** Starts the tier-aware hesitation timer (5 s in Tiers 1-2, 3 s in Prime Suspect / Final Warning). */
-  const startHesitationTimer = useCallback(() => {
-    const current = stateRef.current;
-    if (
-      current.screen !== 'interrogation' ||
-      current.isClosingForArrest ||
-      current.isEndingInterrogation ||
-      current.activeSpeaker !== null ||
-      hesitationPenalizedThisTurnRef.current
-    ) {
-      return;
-    }
-
-    clearHesitationTimer();
-    const timeoutMs = getEscalationTier(current.suspicion).hesitationMs;
-    const timeoutSec = Math.ceil(timeoutMs / 1000);
-    const deadline = Date.now() + timeoutMs;
-    dispatch({
-      type: 'SET_HESITATION_SECONDS',
-      seconds: timeoutSec,
-    });
-
-    hesitationIntervalRef.current = window.setInterval(() => {
-      const latest = stateRef.current;
+  const startHesitationTimer = useCallback(
+    (overrideMs?: number) => {
+      const current = stateRef.current;
+      const roundKey = current.isFinalFollowUp ? 'final' : String(current.round);
       if (
-        latest.screen !== 'interrogation' ||
-        latest.activeSpeaker !== null ||
-        latest.isInspectorSpeaking ||
-        latest.isClosingForArrest ||
-        latest.isEndingInterrogation
+        current.screen !== 'interrogation' ||
+        current.connectionStatus !== 'connected' ||
+        !liveClientRef.current?.isConnected() ||
+        current.isClosingForArrest ||
+        current.isEndingInterrogation ||
+        concludingRef.current ||
+        current.activeSpeaker !== null ||
+        current.isInspectorSpeaking ||
+        Boolean(playerRef.current?.isPlaying()) ||
+        current.isInspectorThinking ||
+        hesitationPenalizedRoundKeyRef.current === roundKey
       ) {
-        clearHesitationTimer();
         return;
       }
 
-      const remainingMs = deadline - Date.now();
-      if (remainingMs <= 0) {
-        clearHesitationTimer();
-        hesitationPenalizedThisTurnRef.current = true;
-        const targetSlot = latest.currentSuspect ?? 'suspect1';
-        const targetName = latest.suspects[targetSlot];
-        logInfo('Hesitation timeout triggered', { targetName, timeoutSec });
-        dispatch({
-          type: 'ADD_NOTEBOOK_ENTRY',
-          entry: {
-            kind: 'system',
-            speaker: 'PENALTY',
-            text: `${targetName} hesitated too long (+${CONFIG.GAME_RULES.SUSPICION_DELTAS.HESITATED} suspicion)`,
-            isFinal: true,
-          },
-        });
-        applySuspicion(CONFIG.GAME_RULES.SUSPICION_DELTAS.HESITATED, 'hesitated');
-        liveClientRef.current?.sendContextText(
-          `[${targetName} hesitated for more than ${timeoutSec} seconds before answering.]`,
-          true
-        );
-        return;
-      }
-
+      const timeoutMs =
+        overrideMs ??
+        pausedHesitationMsRef.current ??
+        getEscalationTier(current.suspicion).hesitationMs;
+      clearHesitationTimer(true);
+      const timeoutSec = Math.ceil(timeoutMs / 1000);
+      const deadline = Date.now() + timeoutMs;
+      hesitationDeadlineRef.current = deadline;
       dispatch({
         type: 'SET_HESITATION_SECONDS',
-        seconds: Math.ceil(remainingMs / 1000),
+        seconds: timeoutSec,
       });
-    }, 250);
-  }, [applySuspicion, clearHesitationTimer, dispatch]);
+
+      hesitationIntervalRef.current = window.setInterval(() => {
+        const latest = stateRef.current;
+        const latestRoundKey = latest.isFinalFollowUp ? 'final' : String(latest.round);
+        if (
+          latest.connectionStatus !== 'connected' ||
+          !liveClientRef.current?.isConnected()
+        ) {
+          pauseHesitationTimer();
+          return;
+        }
+        if (
+          latest.screen !== 'interrogation' ||
+          latest.activeSpeaker !== null ||
+          latest.isInspectorSpeaking ||
+          Boolean(playerRef.current?.isPlaying()) ||
+          latest.isInspectorThinking ||
+          latest.isClosingForArrest ||
+          latest.isEndingInterrogation ||
+          concludingRef.current ||
+          hesitationPenalizedRoundKeyRef.current === latestRoundKey
+        ) {
+          clearHesitationTimer(true);
+          return;
+        }
+
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+          clearHesitationTimer(true);
+          hesitationPenalizedRoundKeyRef.current = latestRoundKey;
+          const targetSlot = latest.currentSuspect ?? 'suspect1';
+          const targetName = latest.suspects[targetSlot];
+          logInfo('Hesitation timeout triggered (silent penalty, max 1/round)', {
+            targetName,
+            roundKey: latestRoundKey,
+            timeoutSec,
+          });
+          dispatch({
+            type: 'ADD_NOTEBOOK_ENTRY',
+            entry: {
+              kind: 'system',
+              speaker: 'PENALTY',
+              text: `${targetName} hesitated too long (+${CONFIG.GAME_RULES.SUSPICION_DELTAS.HESITATED} suspicion)`,
+              isFinal: true,
+            },
+          });
+          applySuspicion(CONFIG.GAME_RULES.SUSPICION_DELTAS.HESITATED, 'hesitated');
+          // Do NOT trigger a new Moreau turn on hesitation; weave it silently into his next question.
+          pendingSilentNotesRef.current.push(
+            `${targetName} hesitated over ${timeoutSec}s before answering; you may mention it dryly in your next question.`
+          );
+          return;
+        }
+
+        dispatch({
+          type: 'SET_HESITATION_SECONDS',
+          seconds: Math.ceil(remainingMs / 1000),
+        });
+      }, 250);
+    },
+    [applySuspicion, clearHesitationTimer, dispatch, pauseHesitationTimer]
+  );
 
   /** Handles the post-turn transition once BOTH `turnComplete` and audio playback end. */
   const handleInspectorFullyIdle = useCallback(() => {
     logCall('useInterrogationController.handleInspectorFullyIdle', {
       hasPendingVerdict: Boolean(pendingVerdictAfterAudioRef.current),
-      hasQueuedNote: Boolean(queuedAnalystNoteRef.current),
+      pendingSilentNotesCount: pendingSilentNotesRef.current.length,
     });
     dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: false });
     dispatch({ type: 'FINALIZE_TRANSCRIPT_TURN', speaker: 'INSPECTOR' });
@@ -681,14 +743,6 @@ export function useInterrogationController(
           runFadeToVerdict(reason, pendingClosingLineRef.current ?? undefined);
         }, CONFIG.GAME_RULES.CLOSING_POST_AUDIO_HOLD_MS);
       }
-      return;
-    }
-
-    if (queuedAnalystNoteRef.current && !stateRef.current.isClosingForArrest) {
-      const note = queuedAnalystNoteRef.current;
-      queuedAnalystNoteRef.current = null;
-      dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
-      liveClientRef.current?.sendContextText(note, true);
       return;
     }
 
@@ -711,6 +765,19 @@ export function useInterrogationController(
     async (speakerSlot: SuspectSlot) => {
       const snapshot = stateRef.current;
       const latestSpeaker = snapshot.suspects[speakerSlot];
+      const latestSpeakerUpper = latestSpeaker.toUpperCase();
+      const lastSuspectEntry = [...snapshot.transcript]
+        .reverse()
+        .find((entry) => entry.kind === 'dialogue' && entry.speaker.toUpperCase() === latestSpeakerUpper && entry.text.trim().length > 0);
+      if (!lastSuspectEntry) {
+        return;
+      }
+      const sig = `${lastSuspectEntry.id}:${lastSuspectEntry.text.trim()}`;
+      if (sig === lastAnalyzedSignatureRef.current) {
+        return;
+      }
+      lastAnalyzedSignatureRef.current = sig;
+
       const statements = collectAllStatements();
 
       if (statements.length < 2) {
@@ -757,13 +824,10 @@ export function useInterrogationController(
             },
           });
 
-          if (!stateRef.current.isClosingForArrest) {
-            const followUpNote = `[Analyst travel-time follow-up: ${result.explanation}. Ask them directly how they got there in time according to the Museum Map.]`;
-            if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
-              queuedAnalystNoteRef.current = followUpNote;
-            } else {
-              liveClientRef.current?.sendContextText(followUpNote, true);
-            }
+          if (!stateRef.current.isClosingForArrest && !concludingRef.current) {
+            pendingSilentNotesRef.current.push(
+              `Analyst travel-time follow-up: ${result.explanation}. Ask directly how they got there in time according to the Museum Map.`
+            );
           }
           return;
         }
@@ -781,13 +845,10 @@ export function useInterrogationController(
           });
           applySuspicion(delta, 'vouched for partner');
 
-          if (!stateRef.current.isClosingForArrest) {
-            const vouchNote = `[Analyst vouching alert: ${result.explanation || `${latestSpeaker} claimed to know where their partner was despite claiming they were apart.`}. Pounce on this immediately with dry French wit: "For someone who was nowhere near him, you know a lot about where he was."]`;
-            if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
-              queuedAnalystNoteRef.current = vouchNote;
-            } else {
-              liveClientRef.current?.sendContextText(vouchNote, true);
-            }
+          if (!stateRef.current.isClosingForArrest && !concludingRef.current) {
+            pendingSilentNotesRef.current.push(
+              `Analyst vouching alert: ${result.explanation || `${latestSpeaker} claimed to know where their partner was despite claiming they were apart.`}. Pounce dryly: "For someone who was nowhere near him, you know a lot about where he was."`
+            );
           }
           return;
         }
@@ -817,13 +878,10 @@ export function useInterrogationController(
 
           applySuspicion(added, 'contradiction');
 
-          if (!stateRef.current.isClosingForArrest) {
-            const note = `[Analyst note: ${result.explanation}. Confront them about this now.]`;
-            if (stateRef.current.isInspectorSpeaking || stateRef.current.isInspectorThinking) {
-              queuedAnalystNoteRef.current = note;
-            } else {
-              liveClientRef.current?.sendContextText(note, true);
-            }
+          if (!stateRef.current.isClosingForArrest && !concludingRef.current) {
+            pendingSilentNotesRef.current.push(
+              `Analyst note: ${result.explanation}. Confront them about this in your next question.`
+            );
           }
           return;
         }
@@ -1043,8 +1101,11 @@ export function useInterrogationController(
 
       logCall('useInterrogationController.startTalking', { slot, speakerName });
 
-      clearHesitationTimer();
-      hesitationPenalizedThisTurnRef.current = false;
+      clearHesitationTimer(true);
+      turnCompletePendingRef.current = false;
+      inspectorSpokeThisTurnRef.current = false;
+      inInputSystemCueRef.current = false;
+      pttStartedAtRef.current = Date.now();
       lastSpeakerRef.current = slot;
 
       if (analystDebounceRef.current !== null) {
@@ -1052,47 +1113,54 @@ export function useInterrogationController(
         analystDebounceRef.current = null;
       }
 
-      // Stop Inspector audio cleanly if a suspect interrupts mid-sentence.
-      if (playerRef.current?.isPlaying()) {
-        playerRef.current.clear();
-      }
-
+      // Immediately cut Inspector playback so the player can always interrupt with Space.
+      playerRef.current?.clear();
+      dispatch({ type: 'SET_INSPECTOR_SPEAKING', speaking: false });
+      dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: false });
       dispatch({ type: 'SET_ACTIVE_SPEAKER', slot });
       dispatch({ type: 'FINALIZE_TRANSCRIPT_TURN', speaker: 'INSPECTOR' });
 
       liveClientRef.current?.beginPushToTalk(speakerName);
       const mic = micRef.current;
       if (mic) {
-        void mic
-          .init()
-          .then(() => {
-            if (stateRef.current.activeSpeaker === slot) {
-              mic.startTransmitting(
-                (base64Pcm) => liveClientRef.current?.sendAudioChunk(base64Pcm),
-                (rms) => setMicAudioLevel(rms)
-              );
-            }
-          })
-          .catch((error) => {
-            logError('Microphone unavailable when starting Push-to-Talk', error);
-            dispatch({
-              type: 'SET_CONNECTION_STATUS',
-              status: 'connected',
-              error: 'Microphone access unavailable — allow mic permission to answer by voice.',
+        if (mic.isReady()) {
+          mic.startTransmitting(
+            (base64Pcm) => liveClientRef.current?.sendAudioChunk(base64Pcm),
+            (rms) => setMicAudioLevel(rms)
+          );
+        } else {
+          void mic
+            .init()
+            .then(() => {
+              if (stateRef.current.activeSpeaker === slot) {
+                mic.startTransmitting(
+                  (base64Pcm) => liveClientRef.current?.sendAudioChunk(base64Pcm),
+                  (rms) => setMicAudioLevel(rms)
+                );
+              }
+            })
+            .catch((error) => {
+              logError('Microphone unavailable when starting Push-to-Talk', error);
+              dispatch({
+                type: 'SET_CONNECTION_STATUS',
+                status: 'connected',
+                error: 'Microphone access unavailable — allow mic permission to answer by voice.',
+              });
             });
-          });
+        }
       }
     },
     [clearHesitationTimer, dispatch]
   );
 
-  /** Handles Push-to-Talk release, flushes VAD, advances round, and queues Analyst check. */
+  /** Handles Push-to-Talk release, attaches silent turn context, guards round progress, and queues Analyst check. */
   const stopTalking = useCallback(
     (slot: SuspectSlot) => {
       if (stateRef.current.activeSpeaker !== slot) {
         return;
       }
-      logCall('useInterrogationController.stopTalking', { slot });
+      const holdMs = Date.now() - pttStartedAtRef.current;
+      logCall('useInterrogationController.stopTalking', { slot, holdMs });
       micRef.current?.stopTransmitting();
       setMicAudioLevel(0);
       dispatch({ type: 'SET_ACTIVE_SPEAKER', slot: null });
@@ -1101,18 +1169,109 @@ export function useInterrogationController(
         return;
       }
 
-      dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
-      liveClientRef.current.endPushToTalk();
+      // Ignore accidental < 250 ms taps so they never skip rounds.
+      if (holdMs < 250) {
+        liveClientRef.current.endPushToTalk();
+        return;
+      }
 
-      suspectAnswersCountRef.current += 1;
-      dispatch({ type: 'INCREMENT_ROUNDS_ANSWERED' });
-      const answersRequiredForRound5 = CONFIG.GAME_RULES.TOTAL_ROUNDS;
+      const mySeq = ++answerSeqRef.current;
+
+      // Case A: Player just answered the Final Follow-Up Question.
+      if (
+        finalFollowUpPhaseRef.current === 'awaiting_answer' &&
+        finalFollowUpAskedSeqRef.current !== null &&
+        mySeq > finalFollowUpAskedSeqRef.current
+      ) {
+        finalFollowUpPhaseRef.current = 'completed';
+        suppressIntermediateModelAudioRef.current = true;
+        pendingSilentNotesRef.current = [];
+        dispatch({ type: 'SET_FINAL_FOLLOWUP', active: false });
+        dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+        liveClientRef.current.endPushToTalk();
+
+        if (analystDebounceRef.current !== null) {
+          window.clearTimeout(analystDebounceRef.current);
+        }
+        pendingAnalystSlotRef.current = slot;
+        analystDebounceRef.current = window.setTimeout(() => {
+          analystDebounceRef.current = null;
+          const targetSlot = pendingAnalystSlotRef.current ?? slot;
+          pendingAnalystSlotRef.current = null;
+          dispatch({
+            type: 'FINALIZE_TRANSCRIPT_TURN',
+            speaker: stateRef.current.suspects[targetSlot].toUpperCase(),
+          });
+          const checkPromise = runAnalystCheck(targetSlot);
+          activeAnalystPromiseRef.current = checkPromise;
+          void concludeWithAccusation(
+            'round_5_complete',
+            `All ${CONFIG.GAME_RULES.TOTAL_ROUNDS} rounds and final follow-up completed.`
+          );
+        }, CONFIG.GAME_RULES.ANALYST_TRANSCRIPT_DEBOUNCE_MS);
+        return;
+      }
+
+      // Case B: Normal Rounds 1–5.
+      dispatch({ type: 'SET_INSPECTOR_THINKING', thinking: true });
+      if (!hasAnsweredCurrentQuestionRef.current) {
+        hasAnsweredCurrentQuestionRef.current = true;
+        suspectAnswersCountRef.current += 1;
+        dispatch({ type: 'INCREMENT_ROUNDS_ANSWERED' });
+      }
+
       const computedRound = Math.min(
         CONFIG.GAME_RULES.TOTAL_ROUNDS,
         suspectAnswersCountRef.current + 1
       );
       if (computedRound !== stateRef.current.round) {
         dispatch({ type: 'SET_ROUND', round: computedRound });
+      }
+
+      const drainedNotes = pendingSilentNotesRef.current.splice(0).join(' ');
+
+      // Round 5 just answered: attach the ONE final follow-up question in the same turn.
+      if (
+        finalFollowUpPhaseRef.current === 'idle' &&
+        suspectAnswersCountRef.current >= CONFIG.GAME_RULES.TOTAL_ROUNDS
+      ) {
+        finalFollowUpPhaseRef.current = 'awaiting_answer';
+        finalFollowUpAskedSeqRef.current = mySeq;
+        dispatch({ type: 'SET_FINAL_FOLLOWUP', active: true });
+
+        const snap = stateRef.current;
+        const prefetched = prefetchedFinalFollowUpRef.current;
+        prefetchedFinalFollowUpRef.current = null;
+        const weakPoint = prefetched?.weakPoint || 'Weakest point in your timeline';
+        const finalQuestion =
+          prefetched?.question ||
+          `${snap.suspects.suspect1}, before I close this file, explain the single biggest gap in your movements between the kitchen, the terrace, and 21:45.`;
+
+        dispatch({
+          type: 'ADD_NOTEBOOK_ENTRY',
+          entry: {
+            kind: 'followup',
+            speaker:
+              getEscalationTier(snap.suspicion).id === 'tier4'
+                ? 'OFF THE RECORD · FINAL Q'
+                : 'FINAL QUESTION',
+            text: `Focusing on: ${weakPoint}`,
+            isFinal: true,
+          },
+        });
+
+        const finalNote = `[Context for your next question — FINAL FOLLOW-UP QUESTION: ${drainedNotes ? `${drainedNotes} ` : ''}Call set_current_suspect("${snap.suspects.suspect1}"). Ask ${snap.suspects.suspect1} this ONE final question about the weakest point in their story: "${finalQuestion}" Do NOT call end_interrogation() yet; wait for their answer.]`;
+        liveClientRef.current.endPushToTalk(finalNote);
+      } else {
+        const unrevealed = CONFIG.CASE_FILE.evidence
+          .map((e) => e.id)
+          .filter((id) => !stateRef.current.revealedEvidence.includes(id));
+        const evidenceHint =
+          unrevealed.length > 0
+            ? `Unrevealed evidence available: ${unrevealed.join(', ')} (consider revealing one when relevant).`
+            : 'All evidence items are already revealed.';
+        const turnCue = `[Context for your next question — Now Round ${computedRound} of ${CONFIG.GAME_RULES.TOTAL_ROUNDS}. ${evidenceHint}${drainedNotes ? ` ${drainedNotes}` : ''} Ask ONE short question, then stop and wait.]`;
+        liveClientRef.current.endPushToTalk(turnCue);
       }
 
       if (analystDebounceRef.current !== null) {
@@ -1134,26 +1293,42 @@ export function useInterrogationController(
           if (activeAnalystPromiseRef.current === checkPromise) {
             activeAnalystPromiseRef.current = null;
           }
-          if (
-            stateRef.current.screen !== 'interrogation' ||
-            stateRef.current.isClosingForArrest
-          ) {
-            return;
-          }
-          if (finalFollowUpPhaseRef.current === 'awaiting_answer') {
-            finalFollowUpPhaseRef.current = 'completed';
-            dispatch({ type: 'SET_FINAL_FOLLOWUP', active: false });
-            void concludeWithAccusation('round_5_complete', 'Final follow-up answered.');
-          } else if (
-            finalFollowUpPhaseRef.current === 'idle' &&
-            suspectAnswersCountRef.current >= answersRequiredForRound5
-          ) {
-            void triggerFinalFollowUp();
-          }
         })();
+
+        // Prefetch Final Question in the background after Round 4 so Round 5 -> Final Question is instant.
+        if (
+          suspectAnswersCountRef.current === CONFIG.GAME_RULES.TOTAL_ROUNDS - 1 &&
+          !prefetchedFinalFollowUpRef.current &&
+          finalFollowUpPhaseRef.current === 'idle'
+        ) {
+          const snap = stateRef.current;
+          void requestFinalFollowUp({
+            suspects: snap.suspects,
+            caseSummary: CONFIG.CASE_FILE.summary,
+            revealedEvidence: collectRevealedEvidence(),
+            statements: collectAllStatements(),
+          })
+            .then((followUp) => {
+              if (followUp.question.trim()) {
+                prefetchedFinalFollowUpRef.current = {
+                  question: followUp.question.trim(),
+                  weakPoint: followUp.weakPoint.trim() || 'Unresolved timeline gap',
+                };
+              }
+            })
+            .catch((error) => {
+              logError('Background final follow-up prefetch failed', error);
+            });
+        }
       }, CONFIG.GAME_RULES.ANALYST_TRANSCRIPT_DEBOUNCE_MS);
     },
-    [concludeWithAccusation, dispatch, runAnalystCheck, triggerFinalFollowUp]
+    [
+      collectAllStatements,
+      collectRevealedEvidence,
+      concludeWithAccusation,
+      dispatch,
+      runAnalystCheck,
+    ]
   );
 
   /** Manually retries the Live API connection without losing round, suspicion, or notebook state. */
@@ -1305,8 +1480,18 @@ export function useInterrogationController(
     suspectAnswersCountRef.current = 0;
     pendingVerdictAfterAudioRef.current = null;
     pendingClosingLineRef.current = null;
-    queuedAnalystNoteRef.current = null;
-    hesitationPenalizedThisTurnRef.current = false;
+    pendingSilentNotesRef.current = [];
+    hesitationDeadlineRef.current = null;
+    pausedHesitationMsRef.current = null;
+    hesitationPenalizedRoundKeyRef.current = null;
+    hasAnsweredCurrentQuestionRef.current = false;
+    pttStartedAtRef.current = 0;
+    answerSeqRef.current = 0;
+    finalFollowUpAskedSeqRef.current = null;
+    prefetchedFinalFollowUpRef.current = null;
+    suppressIntermediateModelAudioRef.current = false;
+    lastAnalyzedSignatureRef.current = '';
+    inInputSystemCueRef.current = false;
     inspectorSpokeThisTurnRef.current = false;
     finalFollowUpPhaseRef.current = 'idle';
     concludingRef.current = false;
@@ -1372,7 +1557,7 @@ export function useInterrogationController(
       }
       handledFailureEpochRef.current = epoch;
 
-      clearHesitationTimer();
+      pauseHesitationTimer();
       mic.stopTransmitting();
       setMicAudioLevel(0);
       dispatch({ type: 'SET_ACTIVE_SPEAKER', slot: null });
@@ -1474,6 +1659,7 @@ export function useInterrogationController(
               setReconnectAttempt(0);
               setConnectionLostExhausted(false);
               pendingGoAwayReconnectRef.current = false;
+              hasAnsweredCurrentQuestionRef.current = false;
 
               dispatch({
                 type: 'SET_CONNECTION_STATUS',
@@ -1503,12 +1689,24 @@ export function useInterrogationController(
                   round: stateRef.current.round,
                   suspicion: stateRef.current.suspicion,
                 });
+                if (pausedHesitationMsRef.current !== null) {
+                  startHesitationTimer(pausedHesitationMsRef.current);
+                }
               }
             },
             onAudioChunk: (base64Pcm) => {
               if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
+              if (
+                stateRef.current.activeSpeaker !== null ||
+                suppressIntermediateModelAudioRef.current
+              ) {
+                return;
+              }
+              turnCompletePendingRef.current = false;
+              hasAnsweredCurrentQuestionRef.current = false;
+              clearHesitationTimer(true);
               inspectorSpokeThisTurnRef.current = true;
               if (pendingVerdictAfterAudioRef.current) {
                 closingAudioReceivedRef.current = true;
@@ -1520,16 +1718,42 @@ export function useInterrogationController(
               if (cancelled || myEpoch !== socketEpochRef.current) {
                 return;
               }
+              // Filter echoed bracketed desk context cues (`[Context for your next question ...]`)
+              // so internal instructions never appear in the Notebook or reach the Analyst.
+              let cleaned = '';
+              for (const ch of text) {
+                if (ch === '[') {
+                  inInputSystemCueRef.current = true;
+                  continue;
+                }
+                if (ch === ']') {
+                  inInputSystemCueRef.current = false;
+                  continue;
+                }
+                if (!inInputSystemCueRef.current) {
+                  cleaned += ch;
+                }
+              }
+              const trimmedClean = cleaned.replace(/\s{2,}/g, ' ').trim();
+              if (!trimmedClean) {
+                return;
+              }
               const speakerName = stateRef.current.suspects[lastSpeakerRef.current].toUpperCase();
               dispatch({
                 type: 'APPEND_TRANSCRIPT_DELTA',
                 speaker: speakerName,
-                text,
+                text: cleaned,
                 kind: 'dialogue',
               });
             },
             onOutputTranscription: (text) => {
               if (cancelled || myEpoch !== socketEpochRef.current) {
+                return;
+              }
+              if (
+                stateRef.current.activeSpeaker !== null ||
+                suppressIntermediateModelAudioRef.current
+              ) {
                 return;
               }
               inspectorSpokeThisTurnRef.current = true;
@@ -1550,6 +1774,10 @@ export function useInterrogationController(
             },
             onTurnComplete: () => {
               if (cancelled || myEpoch !== socketEpochRef.current) {
+                return;
+              }
+              hasAnsweredCurrentQuestionRef.current = false;
+              if (suppressIntermediateModelAudioRef.current) {
                 return;
               }
               if (player.isPlaying()) {
@@ -1632,6 +1860,10 @@ export function useInterrogationController(
         if (cancelled || myEpoch !== socketEpochRef.current || concludingRef.current) {
           return;
         }
+        if (handleToUse) {
+          // Clear potentially expired handle so next reconnect opens cleanly with a continuity recap.
+          resumptionHandleRef.current = null;
+        }
         const message =
           error instanceof Error
             ? error.message
@@ -1691,7 +1923,9 @@ export function useInterrogationController(
     dispatch,
     handleInspectorFullyIdle,
     handleToolCalls,
+    pauseHesitationTimer,
     runClosingSubtitleFallback,
+    startHesitationTimer,
   ]);
 
   return {
