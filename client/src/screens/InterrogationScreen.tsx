@@ -122,6 +122,12 @@ export function InterrogationScreen({
       if (event.code === 'KeyM') {
         event.preventDefault();
         controller.jumpToBookingForTest();
+        return;
+      }
+
+      if (event.code === 'KeyW') {
+        event.preventDefault();
+        controller.jumpToWalkFreeForTest();
       }
     };
 
@@ -133,6 +139,7 @@ export function InterrogationScreen({
     controller.jumpSuspicionForTest,
     controller.skipToFinalQuestionForTest,
     controller.jumpToBookingForTest,
+    controller.jumpToWalkFreeForTest,
   ]);
 
   const statusLabel = state.isClosingForArrest
@@ -303,6 +310,7 @@ export function InterrogationScreen({
           onJumpSuspicion={controller.jumpSuspicionForTest}
           onSkipToFinalQuestion={controller.skipToFinalQuestionForTest}
           onJumpToBooking={controller.jumpToBookingForTest}
+          onJumpToWalkFree={controller.jumpToWalkFreeForTest}
         />
       )}
     </main>

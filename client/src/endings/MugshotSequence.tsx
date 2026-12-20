@@ -26,7 +26,7 @@ import { MugshotSheetReveal } from '../booking/MugshotSheetReveal.js';
 import type { CharacterSpec } from '../characters/characterTypes.js';
 import { logCall } from '../utils/logger.js';
 import { formatPlacardDate } from './endingExport.js';
-import { TruthPanelContent } from './TruthPanelContent.js';
+import { FinalCaseScreen } from './FinalCaseScreen.js';
 
 interface MugshotSequenceProps {
   playerName: string;
@@ -111,17 +111,19 @@ export function MugshotSequence({
   }
 
   return (
-    <TruthPanelContent
+    <FinalCaseScreen
       variant="arrested"
       playerName={playerName}
       closingLine={closingLine}
-      roundsSurvived={roundsSurvived}
+      roundsAnswered={roundsSurvived}
       totalRounds={CONFIG.GAME_RULES.TOTAL_ROUNDS}
       contradictions={contradictions}
       revealedEvidence={revealedEvidence}
       transcript={transcript}
-      knockSucceeded={knockSucceeded}
       knockUsed={knockUsed}
+      knockSucceeded={knockSucceeded}
+      sheetDataUrl={sheetDataUrl}
+      capturedPhotos={capturedPhotos}
       downloadLabel="Download mugshot"
       onDownload={handleDownload}
       onPlayAgain={onPlayAgain}

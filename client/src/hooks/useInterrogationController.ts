@@ -48,6 +48,7 @@ export interface InterrogationController {
   jumpSuspicionForTest: (value: number) => void;
   skipToFinalQuestionForTest: () => void;
   jumpToBookingForTest: () => void;
+  jumpToWalkFreeForTest: () => void;
 }
 
 /**
@@ -1176,10 +1177,29 @@ export function useInterrogationController(
   const jumpToBookingForTest = useCallback(() => {
     logCall('useInterrogationController.jumpToBookingForTest', {});
     concludingRef.current = true;
+    if (stateRef.current.revealedEvidence.length === 0) {
+      dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: 'E1' });
+      dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: 'E2' });
+    }
     dispatch({ type: 'SET_SUSPICION', value: CONFIG.GAME_RULES.MAX_SUSPICION, reason: 'test -> booking' });
     finalizeVerdict(
       'Test mode jump to booking sequence.',
       buildImmediateClosingFallback('ARRESTED')
+    );
+  }, [buildImmediateClosingFallback, dispatch, finalizeVerdict]);
+
+  /** `?test=1` helper: jumps straight to the Walk-Free final screen (`W` key). */
+  const jumpToWalkFreeForTest = useCallback(() => {
+    logCall('useInterrogationController.jumpToWalkFreeForTest', {});
+    concludingRef.current = true;
+    if (stateRef.current.revealedEvidence.length === 0) {
+      dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: 'E1' });
+      dispatch({ type: 'REVEAL_EVIDENCE', evidenceId: 'E2' });
+    }
+    dispatch({ type: 'SET_SUSPICION', value: 45, reason: 'test -> walk free' });
+    finalizeVerdict(
+      'Test mode jump to walk free ending.',
+      buildImmediateClosingFallback('WALK FREE')
     );
   }, [buildImmediateClosingFallback, dispatch, finalizeVerdict]);
 
@@ -1429,5 +1449,6 @@ export function useInterrogationController(
     jumpSuspicionForTest,
     skipToFinalQuestionForTest,
     jumpToBookingForTest,
+    jumpToWalkFreeForTest,
   };
 }
