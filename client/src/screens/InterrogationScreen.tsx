@@ -36,6 +36,10 @@ interface InterrogationScreenProps {
   priorStatements?: AnalystStatementItem[];
   /** Optional mutable audio level bridge driving the 3D Inspector's talk animation. */
   inspectorAudioRef?: MutableRefObject<LiveAudioBridge>;
+  /** Optional leave-room callback placed cleanly in the top-right action bar. */
+  onLeaveRoom?: () => void;
+  /** Whether Leave room is enabled between questions. */
+  canLeaveRoom?: boolean;
 }
 
 /**
@@ -49,6 +53,8 @@ export function InterrogationScreen({
   dispatch,
   priorStatements,
   inspectorAudioRef,
+  onLeaveRoom,
+  canLeaveRoom = true,
 }: InterrogationScreenProps) {
   logCall('InterrogationScreen.render', {
     round: state.round,
@@ -175,16 +181,30 @@ export function InterrogationScreen({
 
         <div className="topbar-right">
           {state.isAnalystChecking && (
-            <span className="analyst-badge">ANALYST CHECKING...</span>
+            <span className="analyst-badge">ANALYST...</span>
           )}
           <div className="conn-badge">
             <span className={`status-dot ${connDotClass}`} />
             <span>{state.connectionStatus.toUpperCase()}</span>
           </div>
+          {onLeaveRoom && (
+            <button
+              type="button"
+              className="btn-secondary topbar-action-btn"
+              disabled={!canLeaveRoom}
+              title={
+                canLeaveRoom
+                  ? 'Stand up and return to the hall'
+                  : 'Available between questions'
+              }
+              onClick={onLeaveRoom}
+            >
+              Leave room
+            </button>
+          )}
           <button
             type="button"
-            className="btn-secondary"
-            style={{ padding: '0.35rem 0.7rem', fontSize: '0.72rem' }}
+            className="btn-secondary topbar-action-btn"
             onClick={controller.triggerEmergencyExit}
           >
             End Early

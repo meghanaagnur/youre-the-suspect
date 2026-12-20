@@ -36,7 +36,39 @@ function getEntryClass(entry: TranscriptEntry): string {
 }
 
 /**
- * Renders the narrow growing paper interrogation notebook on the left side of the screen.
+ * Strips raw markdown emphasis markers (`*text*`, `**text**`) from transcripts.
+ *
+ * @param text - Raw transcript or Analyst text.
+ * @returns Cleaned plain display string.
+ */
+function stripMarkdownStars(text: string): string {
+  return text.replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Condenses an Analyst contradiction entry into a crisp one-line red-pen note
+ * (e.g., `"Contradiction: terrace vs keycard 21:41"`).
+ *
+ * @param rawText - Full contradiction log entry string.
+ * @returns Short single-line summary for the compact bottom-right notebook.
+ */
+function formatShortNotebookText(entry: TranscriptEntry): string {
+  const cleaned = stripMarkdownStars(entry.text);
+  if (entry.kind === 'contradiction') {
+    const match = cleaned.match(/CONTRADICTION:\s*"([^"]+)"\s*vs\s*"([^"]+)"/i);
+    if (match) {
+      const left = match[1].trim().split(/\s+/).slice(0, 4).join(' ');
+      const right = match[2].trim().split(/\s+/).slice(0, 4).join(' ');
+      return `${left} vs ${right}`;
+    }
+    return cleaned.replace(/^CONTRADICTION:\s*/i, '').slice(0, 62);
+  }
+  return cleaned;
+}
+
+/**
+ * Renders the compact aged-paper notebook docked bottom-right (left of the suspicion meter).
+ * Shows the last 4 entries immediately (older entries scroll inside) and max 2 lines each.
  * When empty, renders only its title header.
  *
  * @param props - Chronological notebook entries and active contradiction flash ID.
@@ -62,14 +94,18 @@ export function InspectorNotebook({
 
   return (
     <aside
-      className={`notebook-panel paper-notebook ${isEmpty ? 'is-empty' : ''} ${
+      className={`notebook-panel paper-notebook docked-br ${isEmpty ? 'is-empty' : ''} ${
         contradictionFlashId ? 'flash-contradiction' : ''
       }`}
       aria-label="Inspector's Notebook"
     >
       <div className="notebook-header">
         <span className="notebook-title">Inspector&apos;s Notebook</span>
-        {!isEmpty && <span className="notebook-count">{entries.length}</span>}
+        {!isEmpty && (
+          <span className="notebook-count">
+            {entries.length > 4 ? `last 4 / ${entries.length}` : entries.length}
+          </span>
+        )}
       </div>
 
       {!isEmpty && (
@@ -77,26 +113,19 @@ export function InspectorNotebook({
           {entries.map((entry) => {
             const cls = getEntryClass(entry);
             const isContradiction = entry.kind === 'contradiction';
+            const displayText = formatShortNotebookText(entry);
             return (
               <div key={entry.id} className={`notebook-entry ${cls}`}>
-                {isContradiction && (
-                  <svg
-                    className="red-pen-circle"
-                    viewBox="0 0 260 96"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M14 48 C10 16, 78 6, 138 8 C206 10, 250 22, 248 50 C246 80, 188 90, 124 88 C60 86, 16 76, 14 46"
-                      fill="none"
-                      stroke="#E5484D"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                {isContradiction ? (
+                  <span className="entry-oneline-flag">
+                    Contradiction: {displayText}
+                  </span>
+                ) : (
+                  <>
+                    <span className="entry-speaker">{entry.speaker}:</span>
+                    <span className="entry-text clamped-2">{displayText}</span>
+                  </>
                 )}
-                <span className="entry-speaker">{entry.speaker}:</span>
-                <span className="entry-text">{entry.text}</span>
               </div>
             );
           })}

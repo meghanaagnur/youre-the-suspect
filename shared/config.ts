@@ -326,7 +326,7 @@ export const CONFIG = {
     /** Hall position where the player stands after leaving the interrogation room. */
     HALLWAY_RETURN_POSITION: { x: 2.95, z: 1.55 },
     /** Seated player coordinates inside the interrogation room (lower-left foreground from CCTV). */
-    SEATED_POSITION: { x: 0.35, z: -2.45 },
+    SEATED_POSITION: { x: 0.42, z: -2.25 },
     /** Seated player facing yaw inside the interrogation room (facing -X toward Inspector). */
     SEATED_ROTATION_Y: -Math.PI / 2,
     /** Fixed bench-prep camera framing both Leo and the player seated together on the bench. */
@@ -345,10 +345,14 @@ export const CONFIG = {
     SUSPECT_CHAIR_SEAT_TOP_Y: 0.475,
     /** Exact top Y surface of Inspector Deshmukh's chair (center 0.44 + thickness/2 0.04). */
     INSPECTOR_CHAIR_SEAT_TOP_Y: 0.48,
-    /** Fixed high-corner CCTV camera coordinates looking down past player toward Moreau & mirror wall. */
-    CCTV_CAMERA_POSITION: { x: 1.65, y: 2.92, z: -5.2 },
-    /** Fixed CCTV look-at target placing the player lower-left so Moreau's face & table stay clear. */
-    CCTV_CAMERA_TARGET: { x: -1.55, y: 1.25, z: -2.35 },
+    /** Fixed high-corner CCTV camera coordinates framing table & Moreau centered (~60% width). */
+    CCTV_CAMERA_POSITION: { x: 2.35, y: 2.65, z: -4.45 },
+    /** Fixed CCTV look-at target keeping player lower-left and Moreau/mirror clearly framed. */
+    CCTV_CAMERA_TARGET: { x: -0.95, y: 1.15, z: -2.45 },
+    /** Tighter CCTV lens field of view (degrees) eliminating empty right-hand margin. */
+    CCTV_FOV: 42,
+    /** Hall exploration / bench camera field of view (degrees). */
+    HALL_FOV: 52,
     /** Camera label displayed on the CCTV overlay. */
     CCTV_LABEL: 'CAM 02',
     /** Subtle dark blue-grey fog color and distance range for depth. */

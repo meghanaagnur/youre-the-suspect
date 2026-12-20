@@ -156,6 +156,13 @@ export function PlayerController({
     if (!group) return;
 
     const inInterrogation = isInterrogationMode(machineState);
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const targetFov = inInterrogation ? CONFIG.STATION.CCTV_FOV : CONFIG.STATION.HALL_FOV;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+    }
     const poseKey = inInterrogation
       ? 'interrogation'
       : alibiPrepActive

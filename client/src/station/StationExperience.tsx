@@ -348,6 +348,8 @@ export function StationExperience({
                 dispatch={gameDispatch}
                 priorStatements={eavesdrop.priorStatements}
                 inspectorAudioRef={inspectorAudioRef}
+                onLeaveRoom={handleLeaveRoom}
+                canLeaveRoom={canLeaveRoom}
               />
             </div>
           </>
@@ -375,7 +377,7 @@ export function StationExperience({
           isLiveVoiceAlibi={alibiPrep.mode === 'voice'}
           isGeneratingScript={alibiPrep.isGeneratingScript}
           canLeaveRoom={canLeaveRoom}
-          showLeaveButton={true}
+          showLeaveButton={false}
           onLeaveRoom={handleLeaveRoom}
         />
       )}
