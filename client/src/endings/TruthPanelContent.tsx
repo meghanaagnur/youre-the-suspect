@@ -1,21 +1,20 @@
 /**
- * Shared Truth Reveal Panel (`client/src/endings/TruthPanelContent.tsx`)
+ * Step 2 "THE TRUTH" Screen (`client/src/endings/TruthPanelContent.tsx`)
  *
  * Feature:
- *   Reusable right-side panel rendered on both the ARRESTED split screen and
- *   THE TRUTH page of the WALK FREE ending for "The Mona Lisa Switch".
+ *   Clean, zero-scroll Step 2 screen shared by BOTH the Arrested and Walk-Free
+ *   endings, sized to fit 1280×720 and 1920×1080 without scrollbars:
+ *   - Left column: the 5-line heist timeline from `/story/case.ts`.
+ *   - Right column: `"The clue that cracked you"` as two short side-by-side cards
+ *     (`"YOU SAID"`, max 2 lines vs `"EVIDENCE E1"` [or matching clue], max 2 lines;
+ *     NO third explanatory sentence), plus Leo's fate on ONE line beneath.
+ *   - Actions: `"Download mugshot"` (or `"Download front page"`) and `"Play again"`.
  *
  * Use cases:
- *   - Display the outcome stamp (`ARRESTED` + `"SUSPECT ARRESTED IN MONA LISA SWITCH"`
- *     press banner, or `WALK FREE` amber).
- *   - Show the 3 core stat cards (rounds survived, contradictions caught, knock heard).
- *   - Reveal `THE TRUTH` 5-step heist timeline from `/story/case.ts`, `"THE CLUE THAT CRACKED YOU"`
- *     (strongest transcript contradiction, or closest revealed evidence), and Leo's fate.
- *   - Provide PNG download and `PLAY AGAIN` buttons.
+ *   - Present the heist reveal cleanly after Step 1 (`BOOKED` or Newspaper front page).
  */
 
-import { CONFIG } from '../../../shared/config.js';
-import type { ContradictionRecord, EvidenceId } from '../../../shared/types.js';
+import type { ContradictionRecord, EvidenceId, TranscriptEntry } from '../../../shared/types.js';
 import { STORY_CASE } from '../story/case.js';
 import { logCall } from '../utils/logger.js';
 
@@ -27,202 +26,175 @@ interface TruthPanelContentProps {
   totalRounds: number;
   contradictions: ContradictionRecord[];
   revealedEvidence: EvidenceId[];
+  transcript?: TranscriptEntry[];
   knockSucceeded: boolean;
   knockUsed: boolean;
   downloadLabel: string;
   onDownload: () => void;
+  onBack?: () => void;
   onPlayAgain: () => void;
 }
 
 /**
- * Selects the strongest contradiction from the transcript; if none were caught,
- * picks the revealed evidence item that came closest to cracking the cover plan.
- *
- * @param contradictions - Contradictions logged during interrogation.
- * @param revealedEvidence - Evidence IDs revealed by Inspector Moreau.
- * @param playerName - Active player display name.
- * @returns Concise text explaining the decisive clue.
+ * Extracts the concise side-by-side `"YOU SAID"` quote and matching `"EVIDENCE E*"`
+ * card for `"The clue that cracked you"`.
  */
-function pickDecisiveClue(
+function pickSideBySideClue(
+  playerName: string,
   contradictions: ContradictionRecord[],
   revealedEvidence: EvidenceId[],
-  playerName: string
-): string {
+  transcript: TranscriptEntry[]
+): { youSaid: string; evidenceId: EvidenceId; evidenceText: string } {
+  const upperName = playerName.trim().toUpperCase();
+
+  // 1. Prefer the strongest contradiction quote spoken by the player.
+  let youSaid = '';
+  let matchedEvidenceId: EvidenceId | null = null;
+
   if (contradictions.length > 0) {
     const strongest = [...contradictions].sort(
       (a, b) => b.severity - a.severity || b.timestamp - a.timestamp
     )[0];
-    return `"${strongest.earlier_quote}" vs "${strongest.new_quote}" — ${strongest.explanation}`;
-  }
-
-  const priority: EvidenceId[] = ['E1', 'E5', 'E4', 'E2', 'E3'];
-  const closestId = priority.find((id) => revealedEvidence.includes(id));
-  if (closestId) {
-    const item = STORY_CASE.evidence.find((e) => e.id === closestId);
-    if (item) {
-      return `${item.label}: ${item.text.replace('Suspect 1', playerName)}`;
+    youSaid = strongest.new_quote?.trim() || strongest.earlier_quote?.trim() || '';
+    const joined = `${strongest.earlier_quote} ${strongest.explanation}`.toUpperCase();
+    for (const ev of STORY_CASE.evidence) {
+      if (joined.includes(ev.id) || joined.includes(ev.label.toUpperCase())) {
+        matchedEvidenceId = ev.id;
+        break;
+      }
     }
   }
 
-  return STORY_CASE.roles.defaultKeyClue;
+  // 2. Fallback to the player's latest spoken line from the transcript.
+  if (!youSaid) {
+    const playerLines = transcript.filter(
+      (entry) =>
+        entry.kind === 'dialogue' &&
+        entry.text.trim().length > 0 &&
+        (entry.speaker.toUpperCase() === upperName || entry.speaker === 'PLAYER')
+    );
+    if (playerLines.length > 0) {
+      youSaid = playerLines[playerLines.length - 1].text.trim();
+    } else {
+      youSaid = 'I was on the terrace the whole evening, nowhere near the gallery.';
+    }
+  }
+
+  // 3. Pick matching evidence (or closest revealed, defaulting to E1 keycard log).
+  const priority: EvidenceId[] = ['E1', 'E5', 'E4', 'E2', 'E3'];
+  const evidenceId: EvidenceId =
+    matchedEvidenceId ??
+    priority.find((id) => revealedEvidence.includes(id)) ??
+    'E1';
+  const evidenceItem =
+    STORY_CASE.evidence.find((e) => e.id === evidenceId) ?? STORY_CASE.evidence[0];
+
+  return {
+    youSaid,
+    evidenceId,
+    evidenceText: evidenceItem.text.replace('Suspect 1', playerName),
+  };
 }
 
 /**
- * Renders the shared truth reveal panel for both ARRESTED and WALK FREE endings.
+ * Renders the zero-scroll Step 2 `"THE TRUTH"` screen for both endings.
  *
- * @param props - Outcome variant, player name, closing quote, contradictions, evidence, stats, and handlers.
- * @returns Truth reveal JSX panel.
+ * @param props - Outcome variant, player info, contradictions, evidence, transcript, and handlers.
+ * @returns Full-viewport two-column Step 2 JSX.
  */
 export function TruthPanelContent({
   variant,
   playerName,
-  closingLine,
-  roundsSurvived,
-  totalRounds,
   contradictions,
   revealedEvidence,
+  transcript = [],
   knockSucceeded,
-  knockUsed,
   downloadLabel,
   onDownload,
+  onBack,
   onPlayAgain,
 }: TruthPanelContentProps) {
-  const contradictionsCount = contradictions.length;
   logCall('TruthPanelContent.render', {
     variant,
-    roundsSurvived,
-    contradictionsCount,
+    contradictionsCount: contradictions.length,
     knockSucceeded,
-    knockUsed,
   });
 
-  const knockCount = knockUsed ? 1 : 0;
-  const decisiveClue = pickDecisiveClue(contradictions, revealedEvidence, playerName);
+  const { youSaid, evidenceId, evidenceText } = pickSideBySideClue(
+    playerName,
+    contradictions,
+    revealedEvidence,
+    transcript
+  );
+
   // Exact 3-way Leo's Fate rule:
-  // - Leo didn't vouch (valid glass knock landed) -> "Leo walked free"
-  // - Leo vouched AND player was arrested -> "Leo was arrested too"
-  // - Otherwise (Leo vouched while player walked free) -> "Leo is under investigation"
   const leoVouched = !knockSucceeded;
-  const leoFateHeadline = !leoVouched
-    ? 'Leo walked free'
+  const leoFateText = !leoVouched
+    ? 'Leo walked free.'
     : variant === 'arrested'
-      ? 'Leo was arrested too'
-      : 'Leo is under investigation';
-  const leoFateDetail = !leoVouched
-    ? 'He stayed disciplined under Moreau’s questioning and never vouched for you.'
-    : variant === 'arrested'
-      ? 'His vouching slip tied you together, and his initials on the 21:55 delivery note sealed it.'
-      : 'His vouching slip kept Moreau’s eyes on him — and the loading-dock note still bears his initials.';
+      ? 'Leo was arrested too.'
+      : 'Leo is under investigation.';
 
   return (
-    <div className="ending-truth-panel">
-      <div className="ending-stamp-wrap">
-        {variant === 'arrested' ? (
-          <div className="ending-stamp-arrested">ARRESTED</div>
-        ) : (
-          <div className="ending-stamp-walkfree">WALK FREE</div>
-        )}
-      </div>
+    <div className="truth-step-screen ending-slide-in" role="dialog" aria-label="The truth reveal">
+      <div className="truth-step-container">
+        <header className="truth-step-header">
+          <div className="truth-step-kicker">CASE {STORY_CASE.crime.id} · CASE CLOSED</div>
+          <h2 className="truth-step-title">THE TRUTH</h2>
+        </header>
 
-      {variant === 'arrested' && (
-        <div
-          style={{
-            fontFamily: "'Oswald', sans-serif",
-            fontSize: '0.9rem',
-            letterSpacing: '0.1em',
-            color: '#F2B33D',
-            textTransform: 'uppercase',
-            marginBottom: '0.35rem',
-          }}
-        >
-          {CONFIG.ENDINGS.NEWSPAPER_NAME} · {CONFIG.ENDINGS.NEWSPAPER_ARREST_HEADLINE}
-        </div>
-      )}
+        <div className="truth-step-grid">
+          {/* LEFT: 5-line heist timeline */}
+          <section className="truth-timeline-card" aria-label="Actual timeline">
+            <h3 className="truth-section-label">WHAT REALLY HAPPENED</h3>
+            <div className="truth-timeline-list">
+              {STORY_CASE.roles.truthTimeline.map((item) => (
+                <div key={item.time} className="truth-timeline-row">
+                  <span className="truth-timeline-time">{item.time}</span>
+                  <span className="truth-timeline-event">{item.event}</span>
+                </div>
+              ))}
+            </div>
+            <div className="truth-summary-line">{STORY_CASE.roles.truthSummary}</div>
+          </section>
 
-      <p className="ending-booked-line">
-        {variant === 'arrested'
-          ? 'Booked for: theft and forgery switch of the Mona Lisa, Musée Lumière.'
-          : 'Released from the Préfecture de Police — for now.'}
-      </p>
+          {/* RIGHT: Two short side-by-side clue cards + single-line Leo's fate */}
+          <section className="truth-clue-column" aria-label="The clue that cracked you">
+            <h3 className="truth-section-label">THE CLUE THAT CRACKED YOU</h3>
 
-      {closingLine && (
-        <p className="ending-closing-quote">
-          &ldquo;{closingLine}&rdquo; <span>— {STORY_CASE.inspectorName}</span>
-        </p>
-      )}
-
-      <div className="ending-stats-row">
-        <div className="ending-stat-card">
-          <div className="ending-stat-value neutral">
-            {roundsSurvived} / {totalRounds}
-          </div>
-          <div className="ending-stat-label">rounds answered</div>
-        </div>
-
-        <div className="ending-stat-card">
-          <div className="ending-stat-value red">{contradictionsCount}</div>
-          <div className="ending-stat-label">
-            {contradictionsCount === 1 ? 'contradiction caught' : 'contradictions caught'}
-          </div>
-        </div>
-
-        <div className="ending-stat-card">
-          <div className="ending-stat-value amber">{knockCount}</div>
-          <div className="ending-stat-label">
-            {knockSucceeded ? 'knock saved answer' : knockUsed ? 'knock heard' : 'knock used'}
-          </div>
-        </div>
-      </div>
-
-      <div className="ending-truth-section">
-        <h3 className="ending-truth-heading">THE TRUTH</h3>
-        <div className="ending-timeline-list">
-          {STORY_CASE.roles.truthTimeline.map((item, idx) => {
-            const isLast = idx === STORY_CASE.roles.truthTimeline.length - 1;
-            return (
-              <div key={item.time} className="ending-timeline-row">
-                <span className="ending-timeline-time">{item.time}</span>
-                <span className="ending-timeline-event">
-                  {item.event}
-                  {isLast && (
-                    <>
-                      {' '}
-                      <strong className="ending-truth-culprit">
-                        {STORY_CASE.roles.truthSummary}
-                      </strong>
-                    </>
-                  )}
-                </span>
+            <div className="truth-compare-grid">
+              <div className="truth-compare-card you-said">
+                <div className="truth-compare-heading">YOU SAID</div>
+                <p className="truth-compare-quote">&ldquo;{youSaid}&rdquo;</p>
               </div>
-            );
-          })}
-        </div>
-      </div>
 
-      <div className="ending-clue-box">
-        <div className="ending-clue-label">THE CLUE THAT CRACKED YOU</div>
-        <p className="ending-clue-text">{decisiveClue}</p>
-        <div
-          style={{
-            marginTop: '0.55rem',
-            paddingTop: '0.5rem',
-            borderTop: '1px solid rgba(20, 24, 32, 0.16)',
-            fontSize: '0.8rem',
-            lineHeight: 1.4,
-            color: '#2d313a',
-          }}
-        >
-          <strong>LEO&apos;S FATE: {leoFateHeadline}</strong> — {leoFateDetail}
-        </div>
-      </div>
+              <div className="truth-compare-card evidence-card-mini">
+                <div className="truth-compare-heading">EVIDENCE {evidenceId}</div>
+                <p className="truth-compare-quote">{evidenceText}</p>
+              </div>
+            </div>
 
-      <div className="ending-actions-row">
-        <button type="button" className="ending-btn-amber" onClick={onDownload}>
-          {downloadLabel}
-        </button>
-        <button type="button" className="ending-btn-outline" onClick={onPlayAgain}>
-          PLAY AGAIN
-        </button>
+            <div className="truth-leo-fate-line">
+              <span>Leo&apos;s fate:</span> <strong>{leoFateText}</strong>
+            </div>
+          </section>
+        </div>
+
+        <footer className="truth-step-actions">
+          {onBack && (
+            <button type="button" className="truth-back-btn" onClick={onBack}>
+              ← {variant === 'arrested' ? 'Booked' : 'Front page'}
+            </button>
+          )}
+          <div className="truth-step-actions-right">
+            <button type="button" className="ending-btn-amber" onClick={onDownload}>
+              {downloadLabel}
+            </button>
+            <button type="button" className="ending-btn-outline" onClick={onPlayAgain}>
+              Play again
+            </button>
+          </div>
+        </footer>
       </div>
     </div>
   );

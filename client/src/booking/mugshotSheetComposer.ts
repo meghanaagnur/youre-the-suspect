@@ -164,6 +164,25 @@ export async function renderLandscapeMugshotSheetCanvas(
   ctx.lineWidth = 5;
   ctx.strokeRect(gridX, gridY, gridW, gridH);
 
+  // Exact linear projection matching captureBookingPhotos camera (y=1.24, visibleH=1.904 at z=-0.58).
+  // Height chart maps 80 cm -> Y=0.45 m and 200 cm -> Y=2.05 m.
+  const { CHART_MIN_CM, CHART_MAX_CM, CHART_STEP_CM } = CONFIG.BOOKING;
+  ctx.textBaseline = 'bottom';
+  for (let cm = CHART_MIN_CM; cm <= CHART_MAX_CM; cm += CHART_STEP_CM) {
+    const worldY = 0.45 + ((cm - CHART_MIN_CM) / (CHART_MAX_CM - CHART_MIN_CM)) * 1.6;
+    const yPx = gridY + photoH * (0.5 - (worldY - 1.24) / 1.904);
+    if (yPx < gridY + 18 || yPx > gridY + photoH - 6) {
+      continue;
+    }
+    const isMajor = cm % 20 === 0;
+    ctx.fillStyle = '#14171d';
+    ctx.font = `700 ${isMajor ? 28 : 24}px "Oswald", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillText(String(cm), gridX + 18, yPx - 4);
+    ctx.textAlign = 'right';
+    ctx.fillText(String(cm), gridX + gridW - 18, yPx - 4);
+  }
+
   // Subtle archival watermark footer strip.
   ctx.fillStyle = '#4a4e57';
   ctx.font = '400 18px "Special Elite", monospace';

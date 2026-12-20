@@ -54,7 +54,10 @@ function BookingStage3D({
   cue: BookingCue;
 }) {
   const built = useMemo(() => buildCharacter(subject.spec), [subject.spec]);
-  const wallTex = useMemo(() => createHeightChartWallTexture(), []);
+  const wallTex = useMemo(
+    () => createHeightChartWallTexture({ includeEdgeLabels: true, labelInsetPx: 130 }),
+    []
+  );
   const placardTex = useMemo(
     () => createBookingPlacardTexture(subject.name, subject.caseCode, subject.dateStr),
     [subject.name, subject.caseCode, subject.dateStr]
@@ -159,9 +162,15 @@ function BookingStage3D({
         </mesh>
       </group>
 
-      {/* Light grey-white height chart back wall (80–200 cm both sides) */}
-      <mesh position={[0, 1.15, -0.58]} receiveShadow>
-        <planeGeometry args={[3.2, 2.6]} />
+      {/* Full light grey-white backing plane behind height chart */}
+      <mesh position={[0, 1.5, -0.59]}>
+        <planeGeometry args={[6.0, 3.4]} />
+        <meshBasicMaterial color="#dddad2" />
+      </mesh>
+
+      {/* Light grey-white height chart back wall (80–200 cm labels inset inside 16:9 frame) */}
+      <mesh position={[0, 1.25, -0.58]} receiveShadow>
+        <planeGeometry args={[4.6, 1.74]} />
         <meshStandardMaterial map={wallTex} roughness={0.92} metalness={0.02} />
       </mesh>
 

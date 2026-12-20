@@ -718,7 +718,7 @@ body {
 /* Revealed Evidence Polaroid Thumbnail Row (top strip; sealed items never shown) */
 .evidence-thumb-row {
   position: fixed;
-  top: 4.55rem;
+  top: 5.35rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 33;

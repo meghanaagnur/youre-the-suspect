@@ -80,6 +80,7 @@ export function NewspaperEnding({
   roundsSurvived,
   contradictions,
   revealedEvidence,
+  transcript = [],
   knockUsed,
   knockSucceeded,
   onPlayAgain,
@@ -108,53 +109,22 @@ export function NewspaperEnding({
 
   if (view === 'truth') {
     return (
-      <div className="ending-split-screen ending-slide-in" role="dialog" aria-label="The truth reveal">
-        <div className="ending-split-inner">
-          <div className="ending-newspaper-mini-col">
-            <div className="newspaper-sheet compact">
-              <div className="newspaper-dateline">
-                <span>{dateLine}</span>
-                <span>{CONFIG.ENDINGS.NEWSPAPER_EDITION}</span>
-              </div>
-              <div className="newspaper-masthead compact">{CONFIG.ENDINGS.NEWSPAPER_NAME}</div>
-              <div className="newspaper-headline compact">{CONFIG.ENDINGS.NEWSPAPER_HEADLINE}</div>
-              <div className="newspaper-photo-wrap">
-                <PrefectureIllustration />
-              </div>
-              <p className="newspaper-caption">
-                The two catering staff leave the Préfecture de Police shortly after midnight.
-              </p>
-              <div className="newspaper-mini-stats">
-                <span>Final suspicion: {suspicion} / 100</span>
-                <span>Contradictions: {contradictionsCount}</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="ending-back-link"
-              onClick={() => setView('frontpage')}
-            >
-              ← Back to Front Page
-            </button>
-          </div>
-
-          <TruthPanelContent
-            variant="walk-free"
-            playerName={playerName}
-            closingLine={closingLine}
-            roundsSurvived={roundsSurvived}
-            totalRounds={CONFIG.GAME_RULES.TOTAL_ROUNDS}
-            contradictions={contradictions}
-            revealedEvidence={revealedEvidence}
-            knockSucceeded={knockSucceeded}
-            knockUsed={knockUsed}
-            downloadLabel="DOWNLOAD FRONT PAGE"
-            onDownload={handleDownload}
-            onPlayAgain={onPlayAgain}
-          />
-        </div>
-      </div>
+      <TruthPanelContent
+        variant="walk-free"
+        playerName={playerName}
+        closingLine={closingLine}
+        roundsSurvived={roundsSurvived}
+        totalRounds={CONFIG.GAME_RULES.TOTAL_ROUNDS}
+        contradictions={contradictions}
+        revealedEvidence={revealedEvidence}
+        transcript={transcript}
+        knockSucceeded={knockSucceeded}
+        knockUsed={knockUsed}
+        downloadLabel="Download front page"
+        onDownload={handleDownload}
+        onBack={() => setView('frontpage')}
+        onPlayAgain={onPlayAgain}
+      />
     );
   }
 

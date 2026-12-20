@@ -95,9 +95,19 @@ export function captureCharacterBookingPhotos(
     fill.position.set(-1.6, 1.9, 2.2);
     scene.add(hemi, key, fill);
 
-    // Height chart back wall (identical scale/framing across all 3 poses so lines align seamlessly).
-    wallTex = createHeightChartWallTexture();
-    const wallGeo = new THREE.PlaneGeometry(3.2, 2.6);
+    // Full light grey-white backing wall so no edge seams ever appear.
+    const backingGeo = new THREE.PlaneGeometry(6.0, 3.4);
+    const backingMat = new THREE.MeshBasicMaterial({ color: '#dddad2' });
+    geometries.push(backingGeo);
+    materials.push(backingMat);
+    const backingMesh = new THREE.Mesh(backingGeo, backingMat);
+    backingMesh.position.set(0, 1.5, -0.59);
+    scene.add(backingMesh);
+
+    // Height chart back wall (pure continuous 10 cm lines; outer 80..200 labels drawn on composite sheet).
+    // height = 1.74 m centered at Y = 1.25 m maps 80 cm -> Y = 0.45 m and 200 cm -> Y = 2.05 m.
+    wallTex = createHeightChartWallTexture({ includeEdgeLabels: false });
+    const wallGeo = new THREE.PlaneGeometry(4.6, 1.74);
     const wallMat = new THREE.MeshStandardMaterial({
       map: wallTex,
       roughness: 0.92,
@@ -106,7 +116,7 @@ export function captureCharacterBookingPhotos(
     geometries.push(wallGeo);
     materials.push(wallMat);
     const wallMesh = new THREE.Mesh(wallGeo, wallMat);
-    wallMesh.position.set(0, 1.15, -0.58);
+    wallMesh.position.set(0, 1.25, -0.58);
     scene.add(wallMesh);
 
     // Subtle concrete floor strip beneath feet.
@@ -150,10 +160,11 @@ export function captureCharacterBookingPhotos(
     placardGroup.position.set(0, 0.82, 0.36);
     scene.add(placardGroup);
 
-    // Fixed booking camera framing head, shoulders, hair, face, outfit, placard, and height chart.
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 15);
-    camera.position.set(0, 1.18, 2.38);
-    camera.lookAt(0, 1.07, 0);
+    // Purely horizontal booking camera (zero perspective tilt so chart lines stay flat across all 3 poses).
+    // At z = -0.58, visible height is 2 * 2.93 * tan(18 deg) = 1.904 m (Y = 0.288..2.192 m).
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 15);
+    camera.position.set(0, 1.24, 2.35);
+    camera.lookAt(0, 1.24, 0);
 
     const outCanvas = document.createElement('canvas');
     outCanvas.width = width;

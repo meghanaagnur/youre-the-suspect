@@ -4,24 +4,39 @@
  * Feature:
  *   Generates crisp HTML5 Canvas textures for the 3D booking room:
  *   - Light grey-white height chart wall (`80–200 cm`, black lines every `10 cm`,
- *     labelled on both left and right sides matching the reference photo).
+ *     with optional inset edge labels for the live 16:9 scene or pure continuous
+ *     lines for the 3-panel composite mugshot sheet).
  *   - Dark navy booking placard (`PRÉFECTURE DE POLICE · PARIS / [NAME] / CASE 1503 / [date]`).
  *
  * Use cases:
- *   - Share exact pixel-aligned ruler markings between the live 3D booking scene
- *     and the reusable offscreen capture pipeline.
+ *   - Share exact pixel-aligned ruler markings between the live 3D booking scene,
+ *     the reusable offscreen capture pipeline, and the `1920×1080` landscape sheet.
  */
 
 import * as THREE from 'three';
 import { CONFIG } from '../../../shared/config.js';
 import { logCall } from '../utils/logger.js';
 
-/** Vertical UV helper returning the wall Y fraction for a given centimetre mark. */
+export interface HeightChartWallOptions {
+  /** Whether to draw `80..200` numeric labels directly on the wall texture. */
+  includeEdgeLabels?: boolean;
+  /** Horizontal pixel inset from texture edges for the numeric labels. */
+  labelInsetPx?: number;
+}
+
+/**
+ * Computes the vertical canvas pixel Y for a given centimetre mark (`80..200`).
+ * Maps `200 cm` to `0.04 * h` and `80 cm` to `0.96 * h`, so on a `1.74 m` wall
+ * centered at `Y = 1.25 m`, `80 cm = 0.45 m` and `200 cm = 2.05 m` exactly.
+ *
+ * @param markCm - Height value in centimetres.
+ * @param heightPx - Canvas height in pixels.
+ * @returns Vertical pixel coordinate from top of canvas.
+ */
 export function getChartLineY(markCm: number, heightPx: number): number {
   const { CHART_MIN_CM, CHART_MAX_CM } = CONFIG.BOOKING;
   const t = (markCm - CHART_MIN_CM) / (CHART_MAX_CM - CHART_MIN_CM);
-  // Leave balanced top/bottom wall margins matching the booking wall reference.
-  const topPx = heightPx * 0.08;
+  const topPx = heightPx * 0.04;
   const botPx = heightPx * 0.96;
   return botPx - t * (botPx - topPx);
 }
@@ -29,10 +44,19 @@ export function getChartLineY(markCm: number, heightPx: number): number {
 /**
  * Generates the light grey-white police booking wall height chart (`80–200 cm`).
  *
+ * @param options - Controls whether edge labels are drawn and their horizontal inset.
  * @returns Configured `THREE.CanvasTexture` in `SRGBColorSpace`.
  */
-export function createHeightChartWallTexture(): THREE.CanvasTexture {
-  logCall('bookingTextures.createHeightChartWallTexture', {});
+export function createHeightChartWallTexture(
+  options: HeightChartWallOptions = {}
+): THREE.CanvasTexture {
+  const includeEdgeLabels = options.includeEdgeLabels ?? true;
+  const labelInsetPx = options.labelInsetPx ?? 130;
+  logCall('bookingTextures.createHeightChartWallTexture', {
+    includeEdgeLabels,
+    labelInsetPx,
+  });
+
   const w = 1024;
   const h = 1024;
   const canvas = document.createElement('canvas');
@@ -41,14 +65,8 @@ export function createHeightChartWallTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Soft light grey-white plaster wall with gentle vignette at edges.
+    // Clean light grey-white booking wall.
     ctx.fillStyle = '#dddad2';
-    ctx.fillRect(0, 0, w, h);
-
-    const grad = ctx.createRadialGradient(w / 2, h * 0.38, 120, w / 2, h * 0.5, 760);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
-    grad.addColorStop(1, 'rgba(60, 62, 68, 0.14)');
-    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
     const { CHART_MIN_CM, CHART_MAX_CM, CHART_STEP_CM } = CONFIG.BOOKING;
@@ -58,7 +76,7 @@ export function createHeightChartWallTexture(): THREE.CanvasTexture {
       const y = getChartLineY(cm, h);
       const isMajor = cm % 20 === 0;
 
-      // Subtle minor 5 cm tick between lines.
+      // Subtle minor 5 cm tick between 10 cm lines.
       if (cm < CHART_MAX_CM) {
         const yMid = getChartLineY(cm + CHART_STEP_CM / 2, h);
         ctx.strokeStyle = 'rgba(24, 26, 30, 0.2)';
@@ -69,7 +87,7 @@ export function createHeightChartWallTexture(): THREE.CanvasTexture {
         ctx.stroke();
       }
 
-      // Crisp black 10 cm height line.
+      // Crisp black 10 cm height line spanning edge-to-edge continuously.
       ctx.strokeStyle = isMajor ? 'rgba(18, 20, 24, 0.72)' : 'rgba(24, 26, 30, 0.45)';
       ctx.lineWidth = isMajor ? 3 : 2;
       ctx.beginPath();
@@ -77,13 +95,14 @@ export function createHeightChartWallTexture(): THREE.CanvasTexture {
       ctx.lineTo(w, y);
       ctx.stroke();
 
-      // Number labels on BOTH sides of the wall.
-      ctx.fillStyle = '#1b1d22';
-      ctx.font = `700 ${isMajor ? 28 : 24}px "Oswald", sans-serif`;
-      ctx.textAlign = 'left';
-      ctx.fillText(String(cm), 26, y - 5);
-      ctx.textAlign = 'right';
-      ctx.fillText(String(cm), w - 26, y - 5);
+      if (includeEdgeLabels) {
+        ctx.fillStyle = '#1b1d22';
+        ctx.font = `700 ${isMajor ? 28 : 24}px "Oswald", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText(String(cm), labelInsetPx, y - 5);
+        ctx.textAlign = 'right';
+        ctx.fillText(String(cm), w - labelInsetPx, y - 5);
+      }
     }
   }
 
