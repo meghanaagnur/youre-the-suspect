@@ -681,6 +681,8 @@ export const CONFIG = {
     /** Auto-advance wait in the "In" phase before transitioning to TitleScreen (ms). */
     AUTO_ADVANCE_MS: 3000,
     /** Smooth exit fade-to-dark duration when transitioning to TitleScreen (ms). */
-    EXIT_FADE_MS: 450,
+    EXIT_FADE_MS: 320,
+    /** Smooth ease-in-out glide duration moving the hanging lamp from centre to left half (ms). */
+    HANDOFF_GLIDE_MS: 1000,
   },
 } as const;

@@ -47,6 +47,7 @@ export function App() {
   );
   const [inStation, setInStation] = useState(false);
   const [showIntro, setShowIntro] = useState<boolean>(() => shouldPlayIntroOnLoad());
+  const [titleFromIntro, setTitleFromIntro] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
   const [playerLook, setPlayerLook] = useState<PlayerLook>(() => loadSavedPlayerLook());
 
@@ -59,16 +60,18 @@ export function App() {
     playerLookId: playerSpec.id,
   });
 
-  /** Marks the intro seen for this session and reveals the Title screen. */
-  const handleIntroComplete = useCallback(() => {
-    logCall('App.handleIntroComplete', {});
+  /** Marks the intro seen for this session and reveals the Title screen (optionally gliding the lamp left). */
+  const handleIntroComplete = useCallback((handoff = false) => {
+    logCall('App.handleIntroComplete', { handoff });
     markIntroSeenThisSession();
+    setTitleFromIntro(handoff);
     setShowIntro(false);
   }, []);
 
   /** Replays the Pull-the-Lamp intro on demand from the Title screen corner button. */
   const handleReplayIntro = useCallback(() => {
     logCall('App.handleReplayIntro', {});
+    setTitleFromIntro(false);
     setShowIntro(true);
   }, []);
 
@@ -112,6 +115,7 @@ export function App() {
           initialSuspects={state.suspects}
           playerLook={playerLook}
           playerSpec={playerSpec}
+          fromIntro={titleFromIntro}
           onSaveLook={handleSaveLook}
           onReplayIntro={handleReplayIntro}
           onStart={handleStartInHall}

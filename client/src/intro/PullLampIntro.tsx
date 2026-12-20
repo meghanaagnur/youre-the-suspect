@@ -34,8 +34,8 @@ const CASE_TEXT = 'CASE 1503 · PARIS';
 type IntroStage = 'idle' | 'pulling' | 'click-pull' | 'lit' | 'in' | 'exiting';
 
 interface PullLampIntroProps {
-  /** Invoked once the intro completes naturally, auto-advances, or is skipped. */
-  onComplete: () => void;
+  /** Invoked once the intro completes naturally (`handoff = true`) or is skipped (`false`). */
+  onComplete: (handoff?: boolean) => void;
 }
 
 /**
@@ -140,15 +140,15 @@ export function PullLampIntro({ onComplete }: PullLampIntroProps) {
   }, []);
 
   const finishImmediately = useCallback(
-    (reason: string) => {
+    (reason: string, handoff = false) => {
       if (finishedRef.current) {
         return;
       }
       finishedRef.current = true;
-      logCall('PullLampIntro.finishImmediately', { reason });
+      logCall('PullLampIntro.finishImmediately', { reason, handoff });
       clearScheduledTimers();
       audioRef.current?.fadeOutAndDispose();
-      onComplete();
+      onComplete(handoff);
     },
     [clearScheduledTimers, onComplete]
   );
@@ -163,7 +163,7 @@ export function PullLampIntro({ onComplete }: PullLampIntroProps) {
       clearScheduledTimers();
       setStage('exiting');
       audioRef.current?.fadeOutAndDispose();
-      scheduleTimeout(() => finishImmediately(reason), CONFIG.INTRO.EXIT_FADE_MS);
+      scheduleTimeout(() => finishImmediately(reason, true), CONFIG.INTRO.EXIT_FADE_MS);
     },
     [clearScheduledTimers, finishImmediately, scheduleTimeout]
   );

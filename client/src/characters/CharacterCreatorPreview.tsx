@@ -59,24 +59,8 @@ function TurntableStage({ spec, yawRef, isDraggingRef, variant }: TurntableStage
   });
 
   return (
-    <group position={[0, variant === 'spotlight' ? -0.84 : -0.82, 0]}>
-      {variant === 'spotlight' ? (
-        /* Soft warm amber lamp pool on the dark floor (no boxy pedestal) */
-        <>
-          <mesh position={[0, -0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <circleGeometry args={[0.74, 32]} />
-            <meshBasicMaterial color="#f2b33d" transparent opacity={0.075} depthWrite={false} />
-          </mesh>
-          <mesh position={[0, -0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <circleGeometry args={[0.52, 32]} />
-            <meshBasicMaterial color="#f2b33d" transparent opacity={0.14} depthWrite={false} />
-          </mesh>
-          <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.48, 0.52, 36]} />
-            <meshBasicMaterial color="#f2b33d" transparent opacity={0.28} depthWrite={false} />
-          </mesh>
-        </>
-      ) : (
+    <group position={[0, variant === 'spotlight' ? -0.78 : -0.82, 0]}>
+      {variant === 'spotlight' ? null : (
         <>
           <mesh position={[0, -0.045, 0]} receiveShadow>
             <cylinderGeometry args={[0.58, 0.65, 0.09, 16]} />
@@ -161,25 +145,25 @@ export function CharacterCreatorPreview({
         dpr={[1, 1.5]}
         camera={
           variant === 'spotlight'
-            ? { position: [0, 0.22, 3.38], fov: 35, near: 0.1, far: 20 }
+            ? { position: [0, 0.06, 2.82], fov: 36, near: 0.1, far: 20 }
             : { position: [0, 0.24, 3.18], fov: 36, near: 0.1, far: 20 }
         }
         gl={{ antialias: true, alpha: true }}
       >
         {variant === 'spotlight' ? (
+          /* Overhead lamp light only: warm glowing head & shoulders falling off to shadow at feet */
           <>
-            <hemisphereLight args={['#e8d5b0', '#181412', 1.15]} />
+            <hemisphereLight args={['#8a652d', '#0b0c10', 0.58]} />
             <spotLight
-              position={[0, 4.6, 1.6]}
-              angle={0.55}
-              penumbra={0.75}
-              intensity={22}
+              position={[0, 3.6, 1.05]}
+              angle={0.56}
+              penumbra={0.85}
+              intensity={68}
               color="#f2b33d"
-              distance={9}
-              decay={1.5}
+              distance={8.5}
+              decay={1.8}
             />
-            <directionalLight position={[1.8, 3.2, 2.8]} intensity={1.15} color="#fff0d1" />
-            <directionalLight position={[-1.6, 1.8, -2.4]} intensity={0.42} color="#8ba6d1" />
+            <directionalLight position={[0, 3.4, 1.5]} intensity={1.05} color="#ffe0a3" />
           </>
         ) : (
           <>

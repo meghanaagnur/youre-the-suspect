@@ -28,8 +28,17 @@
   transition: opacity 450ms ease;
 }
 
+/* Keep the lamp & cone steady on exit so the Title Screen can glide them left seamlessly */
+.intro-root.intro-exiting .intro-title-stack,
+.intro-root.intro-exiting .intro-gemini-line,
+.intro-root.intro-exiting .intro-vignette,
+.intro-root.intro-exiting .intro-floor,
+.intro-root.intro-exiting .intro-skip-btn {
+  opacity: 0 !important;
+  transition: opacity 280ms ease;
+}
+
 .intro-root.intro-exiting {
-  opacity: 0;
   pointer-events: none;
 }
 
@@ -99,7 +108,7 @@
 .intro-wire {
   --intro-pull-px: 0px;
   width: 3px;
-  height: calc(clamp(64px, 12vh, 132px) + var(--intro-pull-px));
+  height: calc(clamp(58px, 10.5vh, 118px) + var(--intro-pull-px));
   background: linear-gradient(180deg, #0f1218 0%, #262b36 100%);
   box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
   pointer-events: none;
@@ -213,7 +222,7 @@
 /* Unlit centered prompt under the hanging lamp */
 .intro-pull-hint {
   position: absolute;
-  top: calc(clamp(64px, 12vh, 132px) + 116px);
+  top: calc(clamp(58px, 10.5vh, 118px) + 116px);
   left: 50%;
   transform: translateX(-50%);
   font-family: var(--font-typewriter);

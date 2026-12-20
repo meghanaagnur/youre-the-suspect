@@ -1,17 +1,17 @@
 /**
- * Lamp-Lit Title Screen (`client/src/screens/TitleScreen.tsx`)
+ * Split Lamp-Lit Title Screen (`client/src/screens/TitleScreen.tsx`)
  *
  * Feature:
- *   Full-screen `#06070A` police-noir entry screen continuing seamlessly from the
- *   Pull-the-Lamp intro. Keeps the exact same hanging dome lamp and amber cone at
- *   top centre, frames the player's rotating 3D suspect in a floor pool on the left,
- *   collects the player's name on the right (with Leo fixed as the AI partner), and
- *   offers `"CUSTOMIZE"`, `"How to play"`, and `"Replay intro"` controls.
+ *   Full-screen `#06070A` split-layout entry screen continuing seamlessly from the
+ *   Pull-the-Lamp intro. On natural handoff, the hanging lamp glides smoothly from
+ *   centre (`50%`) to the left half (`26.5%`, `≈ x=340` at `1280px`) over 1 s while
+ *   the player's overhead-lit 3D suspect fades in below it and the case-file form
+ *   fades in on the right half (`≈ x=660`, `520px` wide).
  *
  * Use cases:
- *   - Seamless visual cut straight from the Pull-the-Lamp intro into gameplay setup.
- *   - Customize skin, hair, outfit, and accessories before stepping into the Hall.
- *   - Alert the player discreetly in the bottom-right corner if the backend/API key is missing.
+ *   - Showcase the player's customized 3D suspect under a single dramatic overhead lamp.
+ *   - Collect the player's name (with Leo fixed as the AI partner) and launch the Hall.
+ *   - Offer `CUSTOMIZE`, `How to play`, and `REPLAY INTRO` without visual clutter.
  */
 
 import { useEffect, useState, type FormEvent } from 'react';
@@ -27,21 +27,24 @@ interface TitleScreenProps {
   initialSuspects: SuspectsPair;
   playerLook: PlayerLook;
   playerSpec: CharacterSpec;
+  /** True when transitioning straight from the Pull-the-Lamp intro (triggers 1 s lamp glide). */
+  fromIntro?: boolean;
   onSaveLook: (look: PlayerLook) => void;
   onReplayIntro?: () => void;
   onStart: (suspects: SuspectsPair) => void;
 }
 
 /**
- * Renders the full-screen lamp-lit noir Title Screen matching the Pull-the-Lamp intro.
+ * Renders the full-screen split lamp-lit Title Screen matching the intro theme.
  *
- * @param props - Initial suspect names, current custom look/spec, and navigation callbacks.
- * @returns Full-viewport title screen JSX.
+ * @param props - Suspect names, custom look/spec, intro-handoff flag, and callbacks.
+ * @returns Full-viewport split Title Screen JSX.
  */
 export function TitleScreen({
   initialSuspects,
   playerLook,
   playerSpec,
+  fromIntro = false,
   onSaveLook,
   onReplayIntro,
   onStart,
@@ -51,13 +54,29 @@ export function TitleScreen({
   const [howToPlayOpen, setHowToPlayOpen] = useState(false);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [glideSettled, setGlideSettled] = useState(!fromIntro);
 
   logCall('TitleScreen.render', {
     playerName,
+    fromIntro,
+    glideSettled,
     creatorOpen,
     howToPlayOpen,
     apiKeyConfigured: health?.apiKeyConfigured,
   });
+
+  // Trigger the 1 s ease-in-out lamp glide & fade-in right after first paint when coming from the intro.
+  useEffect(() => {
+    if (!fromIntro) {
+      setGlideSettled(true);
+      return;
+    }
+    setGlideSettled(false);
+    const id = window.setTimeout(() => {
+      setGlideSettled(true);
+    }, 24);
+    return () => window.clearTimeout(id);
+  }, [fromIntro]);
 
   useEffect(() => {
     let active = true;
@@ -116,14 +135,22 @@ export function TitleScreen({
         : 'Server online · Add GEMINI_API_KEY in server/.env';
 
   return (
-    <main className="screen-frame title-screen-noir">
-      {/* Dark floor horizon band matching the Pull-the-Lamp intro */}
-      <div className="title-floor" aria-hidden="true">
-        <div className="title-floor-pool" />
-      </div>
+    <main
+      className={`screen-frame title-screen-noir ${
+        fromIntro ? 'is-from-intro' : ''
+      } ${glideSettled ? 'is-settled' : 'is-handoff-start'}`.trim()}
+    >
+      {/* Soft dark floor gradient ONLY — no hard line cutting across text or buttons */}
+      <div className="title-floor-gradient" aria-hidden="true" />
 
-      {/* Exact same hanging dome lamp rig as PullLampIntro for a seamless cut */}
-      <div className="title-lamp-rig" aria-hidden="true">
+      {/* Hanging dome lamp: starts at 50% on intro handoff and glides left over 1 s */}
+      <div
+        className="title-lamp-rig"
+        style={{
+          transitionDuration: `${CONFIG.INTRO.HANDOFF_GLIDE_MS}ms`,
+        }}
+        aria-hidden="true"
+      >
         <div className="title-wire" />
         <div className="title-lamp-shade-wrap">
           <svg className="title-lamp-svg" viewBox="0 0 180 76" width="180" height="76">
@@ -159,78 +186,82 @@ export function TitleScreen({
             onReplayIntro();
           }}
         >
-          Replay intro
+          REPLAY INTRO
         </button>
       )}
 
-      {/* Main full-screen content sitting inside the warm lamp cone */}
-      <section className="title-noir-content">
-        <header className="title-cone-header">
-          <p className="title-case-eyebrow">
-            PRÉFECTURE DE POLICE · PARIS · CASE FILE {CONFIG.CASE_FILE.id}
-          </p>
-          <h1 className="title-noir-heading">YOU&apos;RE THE SUSPECT</h1>
-          <p className="title-noir-tagline">
-            The Mona Lisa was switched tonight. You did it. Now convince the Inspector you
-            didn&apos;t.
-          </p>
-        </header>
+      {/* LEFT HALF: 3D suspect standing directly under the lamp + CSS soft amber floor pool + inline look summary & CUSTOMIZE */}
+      <div className="title-left-stage">
+        <div className="title-spotlight-stage">
+          <div className="title-character-floor-pool" aria-hidden="true" />
+          {!creatorOpen && (
+            <CharacterCreatorPreview
+              spec={playerSpec}
+              interactive={true}
+              variant="spotlight"
+              className="title-spotlight-canvas"
+            />
+          )}
+        </div>
+        <div className="title-character-footer">
+          <span className="title-character-summary-noir">{playerSpec.outfitSummary}</span>
+          <button
+            type="button"
+            className="title-customize-pill"
+            onClick={() => {
+              logCall('TitleScreen.openCharacterCreator', {});
+              setCreatorOpen(true);
+            }}
+          >
+            CUSTOMIZE
+          </button>
+        </div>
+      </div>
 
-        <div className="title-columns">
-          {/* Left column: 3D suspect in a floor pool of lamp light + summary + CUSTOMIZE */}
-          <div className="title-character-col">
-            <div className="title-spotlight-stage">
-              {!creatorOpen && (
-                <CharacterCreatorPreview
-                  spec={playerSpec}
-                  interactive={true}
-                  variant="spotlight"
-                  className="title-spotlight-canvas"
-                />
-              )}
-            </div>
-            <p className="title-character-summary-noir">{playerSpec.outfitSummary}</p>
-            <button
-              type="button"
-              className="title-customize-btn title-customize-btn-noir"
-              onClick={() => {
-                logCall('TitleScreen.openCharacterCreator', {});
-                setCreatorOpen(true);
-              }}
-            >
-              CUSTOMIZE
-            </button>
+      {/* RIGHT HALF: Left-aligned case file header, single name field, Start & How to play */}
+      <section className="title-right-column">
+        <p className="title-case-eyebrow">
+          PRÉFECTURE DE POLICE · PARIS · CASE FILE {CONFIG.CASE_FILE.id}
+        </p>
+        <h1 className="title-noir-heading-split">
+          YOU&apos;RE THE
+          <br />
+          SUSPECT
+        </h1>
+        <p className="title-noir-tagline-split">
+          The Mona Lisa was switched tonight. You did it.
+          <br />
+          Now convince the Inspector you didn&apos;t.
+        </p>
+
+        <form className="title-form-split" onSubmit={handleSubmit}>
+          <div className="field-group title-name-group">
+            <label htmlFor="suspect-1-input" className="field-label title-name-label">
+              YOUR NAME FOR THE RECORD
+            </label>
+            <input
+              id="suspect-1-input"
+              type="text"
+              className="text-input title-name-input-split"
+              maxLength={24}
+              placeholder={CONFIG.DEFAULTS.SUSPECT_1_PLACEHOLDER}
+              value={playerName}
+              onChange={(e) => setPlayerName(e.target.value)}
+              required
+            />
           </div>
 
-          {/* Right column: single player name field + Start + How to play */}
-          <form className="title-form-col" onSubmit={handleSubmit}>
-            <div className="field-group title-name-group">
-              <label htmlFor="suspect-1-input" className="field-label title-name-label">
-                YOUR NAME FOR THE RECORD
-              </label>
-              <input
-                id="suspect-1-input"
-                type="text"
-                className="text-input title-name-input"
-                maxLength={24}
-                placeholder={CONFIG.DEFAULTS.SUSPECT_1_PLACEHOLDER}
-                value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
-                required
-              />
-            </div>
-
+          <div className="title-cta-row">
             <button
               type="submit"
-              className="btn-primary title-start-btn"
+              className="btn-primary title-start-btn-split"
               disabled={!canStart}
             >
               START INTERROGATION
             </button>
-
             <button
               type="button"
-              className="title-how-link"
+              className="title-how-link-split"
               onClick={() => {
                 logCall('TitleScreen.openHowToPlay', {});
                 setHowToPlayOpen(true);
@@ -238,11 +269,11 @@ export function TitleScreen({
             >
               How to play
             </button>
-          </form>
-        </div>
+          </div>
+        </form>
       </section>
 
-      {/* Tiny corner footer lines */}
+      {/* Tiny grey bottom corner utility lines */}
       <p className="title-corner-left">Headphones recommended</p>
       <p className="title-corner-right" role="status">
         <span
